@@ -143,6 +143,11 @@ public final class WorldSpawnProtection {
 				if (lobby != null) {
 					newPlayer.level().getServer().execute(() -> {
 						teleportToLobbySpawn(newPlayer, lobby, false);
+						// Death/respawn can hit the same "teleport dropped while the
+						// client loads the lobby" race as a normal join, so keep
+						// re-sending the spawn for a few seconds as well.
+						lobbyTeleportRetryUntil.put(newPlayer.getUUID(),
+								newPlayer.level().getServer().getTickCount() + 200L);
 					});
 					return;
 				}
