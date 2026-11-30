@@ -62,10 +62,11 @@
 - ได้ **custom spawner ชุดเดียวกับ main** (แก้จากเดิมที่ส่ง `List.of()` ทำให้ phantom/patrol/trader/cat ไม่เกิด):
   `PhantomSpawner, PatrolSpawner, CatSpawner, VillageSiege, WanderingTraderSpawner`
 - gamerule ระดับ server (`spawn_mobs`, `spawn_monsters`) เปิด → mob เกิดเหมือน main
+- **จุดเกิดแบบสุ่ม 10000×10000**: `worlds/find/world.json` ตั้ง `random_spawn: true`, `random_spawn_radius: 5000` (±5000 บล็อก) — ผู้เล่นที่เข้า find ครั้งแรกจะถูกสุ่มเกิดในช่วงนี้ (ผู้ที่มีตำแหน่งบันทึกไว้จะกลับจุดเดิม)
 
 ### 3.3 Lobby — ไม่มี mob เลย (3 ชั้นป้องกัน)
 1. **LobbySpawnMixin** — ยกเลิก `NaturalSpawner.spawnForChunk` เฉพาะ level lobby (ไม่แตะโลกอื่น)
-2. **Lobby mob guard** — ทุก 1 วินาที ลบ `Mob` ทุกตัวใน lobby (ทั้ง monster, ambient อย่างค้างคาว และสัตว์ประดับของแมพ)
+2. **Lobby mob guard** — ทุก 0.5 วินาที (10 ticks) ลบ `Mob` ทุกตัวใน lobby (ทั้ง monster, ambient อย่างค้างคาว และสัตว์ประดับของแมพ)
 3. **Difficulty Peaceful** ของโลก lobby — monster สร้างไม่ได้ตั้งแต่ต้น
 - Lobby ยังใช้ custom spawner เป็น `List.of()` (ไม่มี phantom/patrol/trader)
 

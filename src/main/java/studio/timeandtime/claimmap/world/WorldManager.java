@@ -294,10 +294,12 @@ public final class WorldManager {
 		}
 		// Keep the lobby clock pinned to the external real-world time and drive
 		// lobby weather from the live conditions at the configured coordinates.
+		if (s.getTickCount() % 10 == 0) {
+			guardLobbyMobs();
+		}
 		if (s.getTickCount() % 20 == 0) {
 			syncLobbyClock();
 			applyLobbyWeather();
-			guardLobbyMobs();
 		}
 		int now = s.getTickCount();
 		for (WorldDefinition def : new ArrayList<>(worlds.values())) {
