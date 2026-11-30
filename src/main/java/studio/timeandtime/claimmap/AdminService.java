@@ -187,7 +187,7 @@ public final class AdminService {
 		details.put("reason", reason);
 		String id = PriceService.normalize(item);
 		if (!validReason(reason) || id == null || id.isBlank()
-				|| (base != null && (base < 1 || base > EconomyManager.MAX_MONEY))) {
+				|| (base != null && (base < 1 || base > Money.MAX_WHOLE))) {
 			audit.write(actor, "prices.override", details, ip, false);
 			return new PriceOutcome(Result.BAD_REQUEST, 0);
 		}
@@ -353,6 +353,7 @@ public final class AdminService {
 		totals.addProperty("escrow", escrow);
 		totals.addProperty("systemNet", systemNet);
 		totals.addProperty("invariantOk", sumPlayers + escrow + systemNet == 0);
+		totals.addProperty("scale", Money.SCALE); // 1 eria = 100 units
 		out.add("totals", totals);
 		JsonObject market = new JsonObject();
 		market.addProperty("economyDisabled", economy.isDisabled());
@@ -361,6 +362,7 @@ public final class AdminService {
 		market.addProperty("pricesStale", prices.staleForApi());
 		market.addProperty("pricesUpdatedAt", prices.updatedAt());
 		market.addProperty("currency", config.currencyName);
+		market.addProperty("currencyScale", Money.SCALE);
 		out.add("market", market);
 		audit.write(actor, "admin.overview", Map.of(), ip, true);
 		return out;

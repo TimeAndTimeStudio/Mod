@@ -55,23 +55,23 @@ class ShopBuyTest {
 
 	@Test
 	void successfulPurchaseChargesOnceAndFillsTheMailbox() {
-		ShopManager.BuyOutcome o = shop.commitBuy(alice, plan(2, 13, "r1", 1));
+		ShopManager.BuyOutcome o = shop.commitBuy(alice, plan(2, 1_300, "r1", 1));
 
 		assertEquals(ShopManager.Result.OK, o.result());
 		assertEquals(2, o.bought());
-		assertEquals(26, o.spent());
-		assertEquals(974, o.balance());
-		assertEquals(974, economy.balance(alice));
+		assertEquals(2_600, o.spent());
+		assertEquals(97_400, o.balance());
+		assertEquals(97_400, economy.balance(alice));
 		assertEquals(1, mailbox.count(alice));
 		assertEquals(0, economy.sumPlayerBalances() + economy.sumEscrow() + economy.systemNet());
 	}
 
 	@Test
 	void insufficientFundsChangesNothing() {
-		ShopManager.BuyOutcome o = shop.commitBuy(alice, plan(100, 13, "r2", 1));
+		ShopManager.BuyOutcome o = shop.commitBuy(alice, plan(100, 1_300, "r2", 1));
 
 		assertEquals(ShopManager.Result.INSUFFICIENT, o.result());
-		assertEquals(1000, economy.balance(alice));
+		assertEquals(100_000, economy.balance(alice));
 		assertEquals(0, mailbox.count(alice));
 	}
 
@@ -82,21 +82,21 @@ class ShopBuyTest {
 		small.load();
 		ShopManager smallShop = new ShopManager(cfg, economy, small, prices, () -> 5000L);
 
-		ShopManager.BuyOutcome first = smallShop.commitBuy(alice, plan(64, 13, "r3", 1));
+		ShopManager.BuyOutcome first = smallShop.commitBuy(alice, plan(64, 1_300, "r3", 1));
 		assertEquals(ShopManager.Result.OK, first.result());
 		assertEquals(1, small.count(alice));
 
-		ShopManager.BuyOutcome second = smallShop.commitBuy(alice, plan(64, 13, "r4", 1));
+		ShopManager.BuyOutcome second = smallShop.commitBuy(alice, plan(64, 1_300, "r4", 1));
 		assertEquals(ShopManager.Result.MAILBOX_FULL, second.result());
-		assertEquals(1000 - 64 * 13, economy.balance(alice));
+		assertEquals(100_000 - 64 * 1_300, economy.balance(alice));
 	}
 
 	@Test
 	void frozenAccountsCannotBuy() {
 		economy.setFrozen(alice, true);
-		ShopManager.BuyOutcome o = shop.commitBuy(alice, plan(1, 13, "r5", 1));
+		ShopManager.BuyOutcome o = shop.commitBuy(alice, plan(1, 1_300, "r5", 1));
 		assertEquals(ShopManager.Result.FROZEN, o.result());
-		assertEquals(1000, economy.balance(alice));
+		assertEquals(100_000, economy.balance(alice));
 	}
 
 	@Test
@@ -104,21 +104,21 @@ class ShopBuyTest {
 		cfg.shopDailyBuyQty = 5;
 		ShopManager quotaShop = new ShopManager(cfg, economy, mailbox, prices, () -> 5000L);
 
-		assertEquals(ShopManager.Result.OK, quotaShop.commitBuy(alice, plan(3, 13, "r6", 1)).result());
-		assertEquals(ShopManager.Result.OK, quotaShop.commitBuy(alice, plan(2, 13, "r7", 1)).result());
-		ShopManager.BuyOutcome over = quotaShop.commitBuy(alice, plan(1, 13, "r8", 1));
+		assertEquals(ShopManager.Result.OK, quotaShop.commitBuy(alice, plan(3, 1_300, "r6", 1)).result());
+		assertEquals(ShopManager.Result.OK, quotaShop.commitBuy(alice, plan(2, 1_300, "r7", 1)).result());
+		ShopManager.BuyOutcome over = quotaShop.commitBuy(alice, plan(1, 1_300, "r8", 1));
 		assertEquals(ShopManager.Result.LIMIT_REACHED, over.result());
-		assertEquals(1000 - 5 * 13, economy.balance(alice));
+		assertEquals(100_000 - 5 * 1_300, economy.balance(alice));
 	}
 
 	@Test
 	void retryingTheSamePlanIsIdempotent() {
-		ShopManager.BuyPlan p = plan(2, 13, "r9", 1);
+		ShopManager.BuyPlan p = plan(2, 1_300, "r9", 1);
 		assertEquals(ShopManager.Result.OK, shop.commitBuy(alice, p).result());
 		ShopManager.BuyOutcome retry = shop.commitBuy(alice, p);
 		assertEquals(ShopManager.Result.OK, retry.result());
 		assertEquals(1, mailbox.count(alice), "duplicate mailbox ids are not added twice");
-		assertEquals(974, economy.balance(alice), "a retry must not charge a second time");
+		assertEquals(97_400, economy.balance(alice), "a retry must not charge a second time");
 		assertTrue(retry.spent() == 0);
 	}
 }

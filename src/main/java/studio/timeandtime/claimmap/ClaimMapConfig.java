@@ -36,7 +36,7 @@ public final class ClaimMapConfig {
 	public int sessionHours = 24;
 	/** Display name of the currency. */
 	public String currencyName = "เหรียญ";
-	/** Money granted to a brand new player account. */
+	/** Money granted to a brand new player account, in whole eria (multiplied by 100 internally). */
 	public long startingBalance = 0L;
 	/** PBKDF2 work factor for in-game / web passwords. */
 	public int pbkdf2Iterations = 210_000;

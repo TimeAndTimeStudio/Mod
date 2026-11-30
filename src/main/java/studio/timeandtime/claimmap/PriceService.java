@@ -65,7 +65,7 @@ public final class PriceService {
 		try {
 			BigDecimal bd = new BigDecimal(v.getAsString());
 			long base = bd.setScale(0, RoundingMode.HALF_UP).longValueExact();
-			if (base < 1 || base > EconomyManager.MAX_MONEY) return null;
+			if (base < 1 || base > Money.MAX_WHOLE) return null;
 			return base;
 		} catch (RuntimeException e) {
 			return null;
@@ -345,7 +345,7 @@ public final class PriceService {
 		Map<String, Long> clean = new HashMap<>();
 		for (Map.Entry<String, Long> e : prices.entrySet()) {
 			Long v = e.getValue();
-			if (v == null || v < 1 || v > EconomyManager.MAX_MONEY) continue;
+			if (v == null || v < 1 || v > Money.MAX_WHOLE) continue;
 			clean.put(normalize(e.getKey()), v);
 		}
 		if (clean.isEmpty()) return false;
@@ -529,18 +529,20 @@ public final class PriceService {
 		return Math.max(sell + 0.01, Math.round(raw * 100.0) / 100.0);
 	}
 
+	/** Buy price in minor units (0.01 eria). */
 	public OptionalLong buyPrice(String itemId) {
 		if (isBlocked(itemId)) return OptionalLong.empty();
 		double bp = buyPriceDouble(itemId);
 		if (bp <= 0.0) return OptionalLong.empty();
-		return OptionalLong.of(Math.max(1L, Math.round(bp)));
+		return OptionalLong.of(Math.max(1L, Money.fromEria(bp)));
 	}
 
+	/** Sell price in minor units (0.01 eria). */
 	public OptionalLong sellPrice(String itemId) {
 		if (isBlocked(itemId)) return OptionalLong.empty();
 		double sp = sellPriceDouble(itemId);
 		if (sp <= 0.0) return OptionalLong.empty();
-		return OptionalLong.of(Math.max(1L, Math.round(sp)));
+		return OptionalLong.of(Math.max(1L, Money.fromEria(sp)));
 	}
 
 	public boolean isBlocked(String itemId) {
@@ -618,7 +620,7 @@ public final class PriceService {
 			if (baseOrNull == null) {
 				copy.remove(id);
 			} else {
-				long v = Math.max(1L, Math.min(EconomyManager.MAX_MONEY, baseOrNull));
+				long v = Math.max(1L, Math.min(Money.MAX_WHOLE, baseOrNull));
 				copy.put(id, v);
 			}
 			overrides = Map.copyOf(copy);

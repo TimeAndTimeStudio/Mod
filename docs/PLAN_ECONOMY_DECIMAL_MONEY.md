@@ -1,6 +1,7 @@
 # แผน: ค่าธรรมเนียมประมูล + ระบบเงินทศนิยม 2 ตำแหน่ง
 
-> สถานะ: **เขียนแผนก่อน — ยังไม่ลงมือ** (ตามคำสั่ง)
+> สถานะ: **ทำเสร็จแล้ว** (commit ตามลำดับในหัวข้อ 7) — ระบบเงินเก็บเป็นหน่วยย่อย 1/100 eria
+> ไฟล์ข้อมูลเดิมจะถูก migrate อัตโนมัติครั้งแรกที่เซิร์ฟเวอร์เริ่มทำงาน
 
 ---
 
@@ -115,3 +116,49 @@ fee = price × auctionFeePercent / 100   (หารแบบจำนวนเ�
 - ราคาใน config ที่เป็นจำนวนเต็ม (เช่น `startingBalance=0`) ต้องตีความว่า "eria" แล้วคูณ 100 ตอนใช้
 - ฟอร์แมตการแสดงผลต้องใช้ locale เดียวกันทุกจุด (เช่น `#,##0.00`)
 - ต้อง backup ก่อน migrate เสมอ
+
+---
+
+## 7. สรุปการทำจริง (implemented)
+
+### 7.1 แกนกลาง
+- เพิ่ม `Money` utility (`src/main/java/studio/timeandtime/claimmap/Money.java`)
+  - `SCALE = 100` (1 eria = 100 หน่วยย่อย)
+  - `format(long)` → `1,234.56`; `format(long, currency)`
+  - `parse(String)` / `parseOrNull(String)` → รับ `12`, `12.3`, `12.34`, `1,234.56`
+  - `percentFloor` (ค่าธรรมเนียม/ยอดขาย) และ `percentCeil` (ขั้นต่ำบิด)
+  - `MAX_MONEY = 1e12 eria`, `MAX_BALANCE = 1e15 eria`
+- `EconomyManager` เก็บทุกยอดเป็นหน่วยย่อย
+  - `economy.json` เขียน `version: 2`, `scale: 100`
+  - โหลดไฟล์เก่า (ไม่มี `scale`) → คูณ 100 ครั้งเดียวแล้วเขียนทับทันที
+  - `ledger.jsonl` แถวใหม่มี `scale: 100`; แถวเก่าที่ไม่มี `scale` ถือเป็น eria แล้วคูณ 100 ตอน replay
+- `startingBalance` ใน `timesmp.properties` ยังเป็น **eria เต็มจำนวน** แล้วคูณ 100 ตอนสร้างบัญชี
+
+### 7.2 ระบบที่แก้
+- **ประมูล** (`AuctionManager`): `startPrice/highBid/buyout/finalPrice` เป็นหน่วยย่อย
+  - ค่าธรรมเนียม `floor(price × 5 / 100)` → ราคา 1.00 eria = 0.05 eria (ไม่เป็น 0)
+  - ขั้นต่ำบิด `ceil(highBid × 5 / 100)` อย่างน้อย 0.01
+  - `auctions.json` migrate จาก eria → หน่วยย่อย
+- **ร้านค้า** (`PriceService`, `ShopManager`): ราคาซื้อ/ขายคืนเป็นหน่วยย่อย
+  - ตาราง `prices.json` / `price-overrides.json` ยังกรอกเป็น **eria เต็มจำนวน** (ราคาฐาน)
+  - `buyPercent`/`sellPercent` คำนวณแล้วแปลงเป็นหน่วยย่อย (ทศนิยม 2 ตำแหน่ง)
+- **ตลาดผู้เล่น** (`PlayerMarket`): `price` หน่วยย่อย + migrate `player-market.json`
+- **ที่ดิน** (`LandPriceService`): ค่าคงที่และไฟล์เป็นหน่วยย่อย + migrate `land-price.json`
+  - พื้น 100,000 eria, เพดาน 1,000,000 eria, เพิ่ม 30,000/ครั้ง, ลด 15,000/ชั่วโมง
+- **SalesTracker**: `earned`/`unitPrice` หน่วยย่อย; แถวเก่าแปลงตอนอ่าน
+- **คำสั่ง/ผู้ดูแล**: `/pay`, `/ah sell`, `/ah bid`, `/claim at`, `/eco give|take|set`, `/buy sell`
+  รับทศนิยม 2 ตำแหน่ง
+- **GUI/ข้อความทั้งหมด** แสดงด้วย `Money.format(...)` (ทศนิยม 2 ตำแหน่ง + comma)
+- **Admin JSON** เพิ่ม `currencyScale: 100` และ `totals.scale: 100`
+
+### 7.3 ไฟล์ที่ migrate อัตโนมัติ
+`economy.json`, `ledger.jsonl` (แถวเก่า), `auctions.json`, `player-market.json`,
+`land-price.json`, `sales.jsonl` (แถวเก่า) — ไฟล์ราคา `prices*.json` คงหน่วย eria
+
+### 7.4 เทสต์
+- `MoneyTest`: format/parse/ปัดเศษ
+- `EconomyManagerTest`: migrate snapshot เก่า, migrate ledger เก่า, ไม่คูณซ้ำ
+- `LandPriceServiceTest`: migrate ราคาที่ดินเก่า
+- `AuctionManagerTest`: ประมูล 1.00 eria → ค่าธรรมเนียม 0.05 eria
+- ปรับ expected values ของ `ShopBuyTest` / `AdminServiceTest` / `PriceServiceTest`
+

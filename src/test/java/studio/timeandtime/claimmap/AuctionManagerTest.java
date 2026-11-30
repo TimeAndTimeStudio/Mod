@@ -392,4 +392,18 @@ class AuctionManagerTest {
 		assertFalse(econ.isFrozen(bob));
 		assertEquals(0L, invariant());
 	}
+
+	@Test
+	void oneEriaAuctionPaysAFivePercentFeeInMinorUnits() {
+		long aliceBefore = econ.balance(alice);
+		String id = list(alice, 100, null, 24);           // 1.00 eria
+		assertEquals(AuctionManager.Result.OK, auctions.bid(bob, "Bob", id, 100).result());
+
+		clock += 25L * 3_600_000L;
+		auctions.closeExpired(clock);
+
+		assertEquals(aliceBefore + 95, econ.balance(alice), "1.00 eria minus 5% = 0.95 eria");
+		assertEquals(0L, econ.escrowBalance(id));
+		assertEquals(0L, invariant());
+	}
 }

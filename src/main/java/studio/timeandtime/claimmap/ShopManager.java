@@ -112,10 +112,18 @@ public final class ShopManager {
 		return economy.isDisabled() || mailbox.isDisabled() || (a != null && a.isDisabled());
 	}
 
-	/** Unit sell price, or 0 when the item has no sell price. */
+	/** Unit sell price in minor units, or 0 when the item has no sell price. */
 	public long sellUnitPrice(String itemId) {
 		var p = prices.sellPrice(itemId);
 		return p.isEmpty() ? 0L : p.getAsLong();
+	}
+
+	private static long multiplyMoney(long unit, int qty) {
+		try {
+			return Math.multiplyExact(unit, (long) qty);
+		} catch (ArithmeticException e) {
+			return Long.MAX_VALUE;
+		}
 	}
 
 	// ---- buying -------------------------------------------------------------
@@ -271,13 +279,14 @@ public final class ShopManager {
 			if (isDisabled()) return new SellOutcome(Result.DISABLED, 0, 0, economy.balance(uuid));
 			if (economy.isFrozen(uuid)) return new SellOutcome(Result.FROZEN, 0, 0, economy.balance(uuid));
 			if (prices.isBlocked(itemId)) return new SellOutcome(Result.BLOCKED, 0, 0, economy.balance(uuid));
-			double unit = prices.sellPriceDouble(itemId);
-			if (unit <= 0.0) return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
+			long unit = prices.sellPrice(itemId).orElse(0L);
+			if (unit < 1) return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
 
 			int have = countPlain(inventory, itemId);
 			if (have < qty) return new SellOutcome(Result.NOT_ENOUGH_ITEMS, 0, 0, economy.balance(uuid));
 
-			long total = Math.max(1L, Math.round(unit * (double) qty));
+			long total = multiplyMoney(unit, qty);
+			if (total < 1) return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
 			if (economy.balance(uuid) > EconomyManager.MAX_BALANCE - total) {
 				return new SellOutcome(Result.OVERFLOW, 0, 0, economy.balance(uuid));
 			}
@@ -305,7 +314,7 @@ public final class ShopManager {
 			prices.recordSale(itemId, qty);
 			SalesTracker st = salesTracker;
 			if (st != null) {
-				st.record(uuid, playerName(uuid), itemId, itemId, qty, total, Math.max(1L, Math.round(unit)), "inventory");
+				st.record(uuid, playerName(uuid), itemId, itemId, qty, total, Math.max(1L, unit), "inventory");
 			}
 			return new SellOutcome(Result.OK, qty, total, economy.balance(uuid));
 		}
@@ -325,13 +334,14 @@ public final class ShopManager {
 			if (isDisabled()) return new SellOutcome(Result.DISABLED, 0, 0, economy.balance(uuid));
 			if (economy.isFrozen(uuid)) return new SellOutcome(Result.FROZEN, 0, 0, economy.balance(uuid));
 			if (prices.isBlocked(itemId)) return new SellOutcome(Result.BLOCKED, 0, 0, economy.balance(uuid));
-			double unit = prices.sellPriceDouble(itemId);
-			if (unit <= 0.0) return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
+			long unit = prices.sellPrice(itemId).orElse(0L);
+			if (unit < 1) return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
 			ItemStack before = source.get().copy();
 			if (before.isEmpty() || !ItemCodecs.isPlain(before) || before.getCount() < qty) {
 				return new SellOutcome(Result.NOT_ENOUGH_ITEMS, 0, 0, economy.balance(uuid));
 			}
-			long total = Math.max(1L, Math.round(unit * (double) qty));
+			long total = multiplyMoney(unit, qty);
+			if (total < 1) return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
 			if (economy.balance(uuid) > EconomyManager.MAX_BALANCE - total) {
 				return new SellOutcome(Result.OVERFLOW, 0, 0, economy.balance(uuid));
 			}
@@ -347,7 +357,7 @@ public final class ShopManager {
 			prices.recordSale(itemId, qty);
 			SalesTracker st = salesTracker;
 			if (st != null) {
-				st.record(uuid, playerName(uuid), itemId, itemId, qty, total, Math.max(1L, Math.round(unit)), "inventory");
+				st.record(uuid, playerName(uuid), itemId, itemId, qty, total, Math.max(1L, unit), "inventory");
 			}
 			return new SellOutcome(Result.OK, qty, total, economy.balance(uuid));
 		}
@@ -398,8 +408,8 @@ public final class ShopManager {
 					continue;
 				}
 
-				double unit = prices.sellPriceDouble(itemId);
-				if (unit <= 0.0) {
+				long unit = prices.sellPrice(itemId).orElse(0L);
+				if (unit < 1) {
 					returnedItems += stack.getCount();
 					giveOrDrop(player, stack);
 					container.setItem(i, ItemStack.EMPTY);
@@ -407,7 +417,13 @@ public final class ShopManager {
 				}
 
 				int qty = stack.getCount();
-				long stackTotal = Math.max(1L, Math.round(unit * (double) qty));
+				long stackTotal = multiplyMoney(unit, qty);
+				if (stackTotal < 1) {
+					returnedItems += stack.getCount();
+					giveOrDrop(player, stack);
+					container.setItem(i, ItemStack.EMPTY);
+					continue;
+				}
 				if (economy.balance(uuid) + totalEarned > EconomyManager.MAX_BALANCE - stackTotal) {
 					returnedItems += stack.getCount();
 					giveOrDrop(player, stack);
@@ -426,7 +442,7 @@ public final class ShopManager {
 				prices.recordSale(itemId, qty);
 				SalesTracker st = salesTracker;
 				if (st != null) {
-					st.record(uuid, playerName(uuid), itemId, itemId, qty, stackTotal, Math.max(1L, Math.round(unit)), "chest_gui");
+					st.record(uuid, playerName(uuid), itemId, itemId, qty, stackTotal, Math.max(1L, unit), "chest_gui");
 				}
 
 				soldItems += qty;

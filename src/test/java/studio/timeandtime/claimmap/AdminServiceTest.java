@@ -75,11 +75,11 @@ class AdminServiceTest {
 	void giveTakeSetKeepTheInvariantAndWriteAudit() throws Exception {
 		AdminService.MoneyOutcome give = admin.money("Alice", "127.0.0.1", "Bob", "give", 250, "ทดสอบให้เงิน");
 		assertEquals(AdminService.Result.OK, give.result());
-		assertEquals(1250, give.balance());
+		assertEquals(100_250, give.balance());
 
 		AdminService.MoneyOutcome take = admin.money("Alice", "127.0.0.1", "Bob", "take", 50, "ทดสอบหักเงิน");
 		assertEquals(AdminService.Result.OK, take.result());
-		assertEquals(1200, take.balance());
+		assertEquals(100_200, take.balance());
 
 		AdminService.MoneyOutcome set = admin.money("Alice", "127.0.0.1", "Bob", "set", 700, "ทดสอบตั้งยอด");
 		assertEquals(AdminService.Result.OK, set.result());
@@ -98,7 +98,7 @@ class AdminServiceTest {
 	@Test
 	void takeOverBalanceIsRejectedAndAudited() {
 		long before = econ.balance(bob);
-		AdminService.MoneyOutcome o = admin.money("Alice", "1.2.3.4", "Bob", "take", 10_000, "หักเกินยอด");
+		AdminService.MoneyOutcome o = admin.money("Alice", "1.2.3.4", "Bob", "take", 1_000_000, "หักเกินยอด");
 		assertEquals(AdminService.Result.INSUFFICIENT, o.result());
 		assertEquals(before, econ.balance(bob));
 		assertEquals(0L, invariant());

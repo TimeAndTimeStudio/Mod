@@ -120,6 +120,8 @@ public final class AuctionManager {
 			try {
 				JsonObject root = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class);
 				if (root == null) throw new IllegalStateException("empty auctions.json");
+				long storedScale = root.has("scale") ? root.get("scale").getAsLong() : 1L;
+				boolean needsScale = storedScale != Money.SCALE;
 				JsonArray arr = root.getAsJsonArray("auctions");
 				if (arr != null) {
 					for (JsonElement el : arr) {
@@ -133,8 +135,19 @@ public final class AuctionManager {
 						} else if (a.itemJson == null) {
 							throw new IllegalStateException("invalid auction row");
 						}
+						if (needsScale) {
+							a.startPrice = rescale(a.startPrice, storedScale);
+							a.highBid = rescale(a.highBid, storedScale);
+							if (a.buyout != null) a.buyout = rescale(a.buyout, storedScale);
+							if (a.finalPrice != null) a.finalPrice = rescale(a.finalPrice, storedScale);
+						}
 						auctions.add(a);
 					}
+				}
+				if (needsScale && !auctions.isEmpty()) {
+					ClaimMap.LOGGER.info("[timesmp] Migrating auctions.json from scale {} to {}",
+							storedScale, Money.SCALE);
+					save();
 				}
 			} catch (Exception e) {
 				corrupt("cannot read auctions.json: " + e.getMessage());
@@ -144,6 +157,17 @@ public final class AuctionManager {
 		}
 		// Economy is always loaded before auctions, so the escrow check can run here.
 		validateEscrow();
+	}
+
+	/** Converts an auction amount from a stored scale to {@link Money#SCALE}. */
+	private static long rescale(long value, long fromScale) {
+		if (fromScale == Money.SCALE) return value;
+		if (fromScale <= 0) throw new IllegalStateException("bad money scale " + fromScale);
+		try {
+			return Math.multiplyExact(value, (long) Money.SCALE) / fromScale;
+		} catch (ArithmeticException e) {
+			throw new IllegalStateException("auction amount too large at scale " + fromScale, e);
+		}
 	}
 
 	private void corrupt(String why) {
@@ -162,7 +186,8 @@ public final class AuctionManager {
 	private void save() {
 		try {
 			JsonObject root = new JsonObject();
-			root.addProperty("version", 1);
+			root.addProperty("version", 2);
+			root.addProperty("scale", Money.SCALE);
 			JsonArray arr = new JsonArray();
 			for (Auction a : auctions) arr.add(GSON.toJsonTree(a));
 			root.add("auctions", arr);
@@ -700,7 +725,7 @@ public final class AuctionManager {
 				a.itemDelivered = true;
 				save();
 			}
-			ClaimMap.LOGGER.info("[timesmp] Auction {} sold to {} for {}", a.id, a.highBidderName, a.highBid);
+			ClaimMap.LOGGER.info("[timesmp] Auction {} sold to {} for {}", a.id, a.highBidderName, Money.format(a.highBid));
 		} else {
 			if (!a.itemDelivered) {
 				if (!deliverSeller(a)) return;

@@ -210,9 +210,9 @@ class EconomyManagerTest {
 
 		UUID dave = UUID.fromString("44444444-4444-4444-8444-444444444444");
 		assertTrue(econ.ensureAccount(dave));
-		assertEquals(1000L, econ.balance(dave));
+		assertEquals(Money.fromEria(1000L), econ.balance(dave));
 		assertFalse(econ.ensureAccount(dave));
-		assertEquals(1000L, econ.balance(dave));
+		assertEquals(Money.fromEria(1000L), econ.balance(dave));
 		assertEquals(0L, invariant());
 	}
 
@@ -268,6 +268,41 @@ class EconomyManagerTest {
 		assertEquals(econ.balance(bob), reloaded.balance(bob));
 		assertEquals(econ.balance(carol), reloaded.balance(carol));
 		assertEquals(0L, reloaded.sumPlayerBalances() + reloaded.sumEscrow() + reloaded.systemNet());
+	}
+
+	@Test
+	void legacyWholeEriaSnapshotIsMigratedToMinorUnitsOnce() throws Exception {
+		Path snapshot = tmp.resolve("economy.json");
+		Files.writeString(snapshot, "{\"version\":1,\"lastSeq\":0,\"balances\":{\""
+				+ alice + "\":1000},\"escrow\":{},\"frozen\":[],\"systemNet\":-1000}", StandardCharsets.UTF_8);
+
+		EconomyManager legacy = new EconomyManager(tmp, cfg, () -> clock);
+		legacy.load();
+
+		assertFalse(legacy.isDisabled());
+		assertEquals(Money.fromEria(1000L), legacy.balance(alice), "old balances are multiplied by 100");
+		String migrated = Files.readString(snapshot, StandardCharsets.UTF_8);
+		assertTrue(migrated.contains("\"scale\":100"), "snapshot is rewritten with the new scale");
+
+		// A second load must not multiply the already-migrated balance again.
+		EconomyManager again = new EconomyManager(tmp, cfg, () -> clock);
+		again.load();
+		assertEquals(Money.fromEria(1000L), again.balance(alice));
+	}
+
+	@Test
+	void legacyLedgerAmountsAreScaledWhenReplayed() throws Exception {
+		Path ledger = tmp.resolve("ledger.jsonl");
+		Files.writeString(ledger, "{\"seq\":1,\"id\":\"tx_1\",\"batch\":\"b\",\"t\":1,"
+				+ "\"from\":\"SYSTEM\",\"to\":\"P:" + alice + "\",\"amount\":250,"
+				+ "\"reason\":\"signup\",\"ref\":\"\"}\n", StandardCharsets.UTF_8);
+
+		EconomyManager legacy = new EconomyManager(tmp, cfg, () -> clock);
+		legacy.load();
+
+		assertFalse(legacy.isDisabled());
+		assertEquals(Money.fromEria(250L), legacy.balance(alice), "legacy ledger rows are in whole eria");
+		assertEquals(0L, legacy.sumPlayerBalances() + legacy.sumEscrow() + legacy.systemNet());
 	}
 
 	@Test

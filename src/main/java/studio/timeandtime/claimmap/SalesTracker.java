@@ -91,8 +91,23 @@ public final class SalesTracker {
 		int count = o.has("count") ? o.get("count").getAsInt() : 0;
 		long earned = o.has("earned") ? o.get("earned").getAsLong() : 0L;
 		long unitPrice = o.has("unitPrice") ? o.get("unitPrice").getAsLong() : (count > 0 ? earned / count : 0L);
+		long storedScale = o.has("scale") ? o.get("scale").getAsLong() : 1L;
+		if (storedScale != Money.SCALE) {
+			earned = rescale(earned, storedScale);
+			unitPrice = rescale(unitPrice, storedScale);
+		}
 		String source = o.has("source") ? o.get("source").getAsString() : "shop";
 		return new SaleRecord(id, t, player, uuid, itemId, label, count, earned, unitPrice, source);
+	}
+
+	private static long rescale(long value, long fromScale) {
+		if (fromScale == Money.SCALE) return value;
+		if (fromScale <= 0) return value;
+		try {
+			return Math.multiplyExact(value, (long) Money.SCALE) / fromScale;
+		} catch (ArithmeticException e) {
+			return value;
+		}
 	}
 
 	public SaleRecord record(UUID playerUuid, String playerName, String itemId, String label,
@@ -129,6 +144,7 @@ public final class SalesTracker {
 		o.addProperty("count", record.count());
 		o.addProperty("earned", record.earned());
 		o.addProperty("unitPrice", record.unitPrice());
+		o.addProperty("scale", Money.SCALE);
 		o.addProperty("source", record.source());
 
 		String line = GSON.toJson(o) + "\n";

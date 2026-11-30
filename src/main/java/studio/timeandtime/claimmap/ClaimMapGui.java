@@ -36,7 +36,7 @@ public final class ClaimMapGui {
 
 		long landPrice = ClaimMap.instance() != null && ClaimMap.instance().landPrices() != null
 				? ClaimMap.instance().landPrices().currentPrice()
-				: 100_000L;
+				: LandPriceService.MIN_PRICE;
 
 		SimpleContainer container = new SimpleContainer(54);
 
@@ -92,7 +92,7 @@ public final class ClaimMapGui {
 				} else {
 					boolean isFree = myClaimCount < config.freeCellsPerPlayer;
 					lore.add(Component.literal("§eสถานะ: §a" + (isFree ? "รับฟรี (" + (myClaimCount + 1) + "/" + config.freeCellsPerPlayer + " ช่อง)"
-							: "ราคาซื้อ: " + landPrice + " " + config.currencyName)));
+							: "ราคาซื้อ: " + Money.format(landPrice) + " " + config.currencyName)));
 					lore.add(Component.literal("§7------------------------"));
 					lore.add(Component.literal("§a[คลิก] " + (isFree ? "รับสิทธิ์ครอบครองฟรี" : "ซื้อที่ดินเขตนี้")));
 				}
@@ -109,8 +109,8 @@ public final class ClaimMapGui {
 				List.of(
 						Component.literal("§7ถือครองแล้ว: §f" + myClaimCount + " ช่อง"),
 						Component.literal("§7สิทธิ์ฟรี: §a" + Math.min(myClaimCount, config.freeCellsPerPlayer) + "/" + config.freeCellsPerPlayer + " ช่อง (ซื้อเพิ่มได้ไม่จำกัด)"),
-						Component.literal("§7ราคาที่ดินปัจจุบัน: §6" + landPrice + " " + config.currencyName),
-						Component.literal("§7เงินของคุณ: §6" + economy.balance(player.getUUID()) + " " + config.currencyName)
+						Component.literal("§7ราคาที่ดินปัจจุบัน: §6" + Money.format(landPrice) + " " + config.currencyName),
+						Component.literal("§7เงินของคุณ: §6" + Money.format(economy.balance(player.getUUID())) + " " + config.currencyName)
 				)
 		);
 		container.setItem(0, info);
@@ -204,11 +204,11 @@ public final class ClaimMapGui {
 								} else {
 									long price = ClaimMap.instance() != null && ClaimMap.instance().landPrices() != null
 											? ClaimMap.instance().landPrices().currentPrice()
-											: 100_000L;
+											: LandPriceService.MIN_PRICE;
 									long bal = economy.balance(sp.getUUID());
 									if (bal < price) {
-										sp.sendSystemMessage(Component.literal("§cเงินไม่พอซื้อที่ดิน ต้องการ " + price
-												+ " " + config.currencyName + " (คุณมี " + bal + " " + config.currencyName + ")"));
+										sp.sendSystemMessage(Component.literal("§cเงินไม่พอซื้อที่ดิน ต้องการ " + Money.format(price)
+												+ " " + config.currencyName + " (คุณมี " + Money.format(bal) + " " + config.currencyName + ")"));
 										return;
 									}
 									TxResult tx = economy.withdraw(sp.getUUID(), price, "land.purchase:" + id, id);
@@ -225,7 +225,7 @@ public final class ClaimMapGui {
 									if (ClaimMap.instance() != null && ClaimMap.instance().landPrices() != null) {
 										ClaimMap.instance().landPrices().onCellPurchased();
 									}
-									sp.sendSystemMessage(Component.literal("§aซื้อกรรมสิทธิ์เขต " + id + " สำเร็จ! จ่าย " + price + " " + config.currencyName));
+									sp.sendSystemMessage(Component.literal("§aซื้อกรรมสิทธิ์เขต " + id + " สำเร็จ! จ่าย " + Money.format(price) + " " + config.currencyName));
 									open(sp, regions, config, economy, centerCx, centerCz);
 								}
 							}
@@ -355,14 +355,14 @@ public final class ClaimMapGui {
 								sp.sendSystemMessage(Component.literal("§cเขตนี้กำลังอยู่ระหว่างการประมูล"));
 								return;
 							}
-							long defaultStart = 50_000L;
+							long defaultStart = Money.fromEria(50_000L);
 							if (ClaimMap.instance().landPrices() != null) {
-								defaultStart = Math.max(10_000L, ClaimMap.instance().landPrices().currentPrice() / 2);
+								defaultStart = Math.max(Money.fromEria(10_000L), ClaimMap.instance().landPrices().currentPrice() / 2);
 							}
 							var outcome = am.createCellAuction(cell.id, sp.getUUID().toString(), sp.getGameProfile().name(), defaultStart, null, 24);
 							if (outcome.result() == AuctionManager.Result.OK) {
 								sp.sendSystemMessage(Component.literal("§aเปิดประมูลเขต " + cell.id + " สำเร็จ! (รหัส " + outcome.auctionId()
-										+ " ราคาเริ่ม " + defaultStart + " " + config.currencyName + " ระยะเวลา 24 ชม.)"));
+										+ " ราคาเริ่ม " + Money.format(defaultStart) + " " + config.currencyName + " ระยะเวลา 24 ชม.)"));
 								sp.sendSystemMessage(Component.literal("§7คุณสามารถกำหนดราคาเองได้ด้วย: §e/claim auction <ราคาเริ่ม> [ชั่วโมง]"));
 								sp.closeContainer();
 							} else {

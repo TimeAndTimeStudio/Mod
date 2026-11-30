@@ -138,12 +138,12 @@ public final class HelpGui {
 				GuiButtons.COIN,
 				Component.literal("§6/bal & /pay §f- ระบบการเงิน"),
 				List.of(
-						Component.literal("§7ยอดเงินปัจจุบันของคุณ: §a" + bal + " " + cur),
+						Component.literal("§7ยอดเงินปัจจุบันของคุณ: §a" + Money.format(bal) + " " + cur),
 						Component.literal("§7--------------------------------"),
 						Component.literal("§eคำสั่งที่ใช้งานได้:"),
 						Component.literal("§f/bal §7(หรือ /balance) - เช็คยอดเงินคงเหลือ"),
 						Component.literal("§f/pay <ชื่อผู้เล่น> <จำนวน> §7- โอนเงินให้เพื่อน"),
-						Component.literal("§7ตัวอย่าง: §b/pay Steve 1000")
+						Component.literal("§7ตัวอย่าง: §b/pay Steve 1000 หรือ 12.34")
 				)
 		);
 		container.setItem(30, ecoItem);

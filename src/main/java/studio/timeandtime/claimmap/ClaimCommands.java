@@ -509,7 +509,7 @@ public final class ClaimCommands {
 			return 0;
 		}
 		economy.ensureAccount(player.getUUID());
-		player.sendSystemMessage(Component.literal("ยอดเงิน: " + economy.balance(player.getUUID())
+		player.sendSystemMessage(Component.literal("ยอดเงิน: " + Money.format(economy.balance(player.getUUID()))
 				+ " " + config.currencyName));
 		return 1;
 	}
@@ -522,12 +522,12 @@ public final class ClaimCommands {
 			return 0;
 		}
 		long amount;
-		try {
-			amount = Long.parseLong(amountText);
-		} catch (NumberFormatException e) {
-			player.sendSystemMessage(Component.literal("จำนวนเงินต้องเป็นจำนวนเต็ม"));
+		Long parsed = Money.parseOrNull(amountText);
+		if (parsed == null) {
+			player.sendSystemMessage(Component.literal("จำนวนเงินไม่ถูกต้อง (ใส่ทศนิยมได้ 2 ตำแหน่ง เช่น 12.34)"));
 			return 0;
 		}
+		amount = parsed;
 		if (amount < 1 || amount > EconomyManager.MAX_MONEY) {
 			player.sendSystemMessage(Component.literal("จำนวนเงินไม่ถูกต้อง"));
 			return 0;
@@ -548,8 +548,8 @@ public final class ClaimCommands {
 		economy.ensureAccount(player.getUUID());
 		TxResult r = economy.transfer(player.getUUID(), target.get(), amount, "pay", "");
 		switch (r) {
-			case OK -> player.sendSystemMessage(Component.literal("โอน " + amount + " " + config.currencyName
-					+ " ให้ " + targetName + " แล้ว (คงเหลือ " + economy.balance(player.getUUID()) + ")"));
+			case OK -> player.sendSystemMessage(Component.literal("โอน " + Money.format(amount) + " " + config.currencyName
+					+ " ให้ " + targetName + " แล้ว (คงเหลือ " + Money.format(economy.balance(player.getUUID())) + ")"));
 			case INSUFFICIENT -> player.sendSystemMessage(Component.literal("ยอดเงินไม่พอ"));
 			case FROZEN -> player.sendSystemMessage(Component.literal("บัญชีนี้ถูกระงับการโอน"));
 			case NO_ACCOUNT -> player.sendSystemMessage(Component.literal("ผู้รับยังไม่เคยเข้าเกม"));
@@ -572,8 +572,8 @@ public final class ClaimCommands {
 		int qty = hand.getCount();
 		ShopManager.SellOutcome o = shop.sell(player, itemId, qty, "cmd_hand");
 		if (o.result() == ShopManager.Result.OK) {
-			player.sendSystemMessage(Component.literal("ขาย " + qty + " ชิ้น ได้ " + o.earned() + " "
-					+ config.currencyName + " (คงเหลือ " + o.balance() + ")"));
+			player.sendSystemMessage(Component.literal("ขาย " + qty + " ชิ้น ได้ " + Money.format(o.earned()) + " "
+					+ config.currencyName + " (คงเหลือ " + Money.format(o.balance()) + ")"));
 		} else {
 			player.sendSystemMessage(Component.literal("ขายไม่ได้: " + sellErrorText(o.result())));
 		}
@@ -598,14 +598,14 @@ public final class ClaimCommands {
 			total += value;
 			stacks += e.getValue();
 			sb.append("- ").append(ItemRegistryAdapter.label(e.getKey())).append(" x").append(e.getValue())
-					.append(" = ").append(value).append('\n');
+					.append(" = ").append(Money.format(value)).append('\n');
 		}
 		if (stacks == 0) {
 			player.sendSystemMessage(Component.literal("ไม่มีของที่ขายได้"));
 			return 0;
 		}
 		sellAllPlans.put(player.getUUID(), new SellAllPlan(Map.copyOf(summary), System.currentTimeMillis() + 30_000L));
-		sb.append("รวม ").append(stacks).append(" ชิ้น ได้ ").append(total).append(' ').append(config.currencyName)
+		sb.append("รวม ").append(stacks).append(" ชิ้น ได้ ").append(Money.format(total)).append(' ').append(config.currencyName)
 				.append("\nพิมพ์ /sell all confirm ภายใน 30 วินาที");
 		player.sendSystemMessage(Component.literal(sb.toString()));
 		return 1;
@@ -638,8 +638,8 @@ public final class ClaimCommands {
 			sold += o.sold();
 			earned += o.earned();
 		}
-		player.sendSystemMessage(Component.literal("ขายแล้ว " + sold + " ชิ้น ได้ " + earned + " "
-				+ config.currencyName + " (คงเหลือ " + economy.balance(player.getUUID()) + ")"));
+		player.sendSystemMessage(Component.literal("ขายแล้ว " + sold + " ชิ้น ได้ " + Money.format(earned) + " "
+				+ config.currencyName + " (คงเหลือ " + Money.format(economy.balance(player.getUUID())) + ")"));
 		return 1;
 	}
 
@@ -669,14 +669,14 @@ public final class ClaimCommands {
 			return 0;
 		}
 		long price;
-		try {
-			price = Long.parseLong(priceText);
-		} catch (NumberFormatException e) {
-			player.sendSystemMessage(Component.literal("§cกรุณาระบุราคาเป็นตัวเลขจำนวนเต็มที่ถูกต้อง"));
+		Long parsedPrice = Money.parseOrNull(priceText);
+		if (parsedPrice == null) {
+			player.sendSystemMessage(Component.literal("§cกรุณาระบุราคาเป็นตัวเลขที่ถูกต้อง (ทศนิยม 2 ตำแหน่ง เช่น 12.34)"));
 			return 0;
 		}
+		price = parsedPrice;
 		if (price < 1 || price > EconomyManager.MAX_MONEY) {
-			player.sendSystemMessage(Component.literal("§cราคาต้องอยู่ระหว่าง 1 ถึง " + EconomyManager.MAX_MONEY));
+			player.sendSystemMessage(Component.literal("§cราคาต้องอยู่ระหว่าง 0.01 ถึง " + Money.format(EconomyManager.MAX_MONEY)));
 			return 0;
 		}
 		ItemStack hand = player.getMainHandItem();
@@ -715,7 +715,7 @@ public final class ClaimCommands {
 			return 0;
 		}
 		player.sendSystemMessage(Component.literal("§a[ตลาดผู้เล่น] ลงขายสำเร็จ! §f" + label + " x" + count
-				+ " §aราคา §6" + price + " " + config.currencyName + " §7(ตรวจสอบได้ที่ /buy)"));
+				+ " §aราคา §6" + Money.format(price) + " " + config.currencyName + " §7(ตรวจสอบได้ที่ /buy)"));
 		return 1;
 	}
 
@@ -893,8 +893,8 @@ public final class ClaimCommands {
 			if (active >= 10) { sb.append("... และอีก ").append(active + 1).append(" รายการ\n"); break; }
 			active++;
 			sb.append("- ").append(a.id).append(' ').append(a.label).append(" x").append(a.count)
-					.append(" เริ่ม ").append(a.startPrice);
-			if (a.highBid > 0) sb.append(" ล่าสุด ").append(a.highBid);
+					.append(" เริ่ม ").append(Money.format(a.startPrice));
+			if (a.highBid > 0) sb.append(" ล่าสุด ").append(Money.format(a.highBid));
 			long mins = Math.max(0, (a.endsAt - System.currentTimeMillis()) / 60_000L);
 			sb.append(" เหลือ ").append(mins).append(" นาที\n");
 		}
@@ -916,10 +916,12 @@ public final class ClaimCommands {
 		long start;
 		int hours;
 		try {
-			start = Long.parseLong(startText);
+			Long parsedStart = Money.parseOrNull(startText);
+			if (parsedStart == null) throw new NumberFormatException("amount");
+			start = parsedStart;
 			hours = Integer.parseInt(hoursText);
 		} catch (NumberFormatException e) {
-			player.sendSystemMessage(Component.literal("ตัวเลขไม่ถูกต้อง"));
+			player.sendSystemMessage(Component.literal("ตัวเลขไม่ถูกต้อง (ราคารับทศนิยม 2 ตำแหน่ง)"));
 			return 0;
 		}
 		ItemStack hand = player.getMainHandItem();
@@ -957,7 +959,7 @@ public final class ClaimCommands {
 			return 0;
 		}
 		player.sendSystemMessage(Component.literal("ลงประมูลแล้ว " + o.auctionId() + " " + label + " x" + count
-				+ " ราคาเริ่ม " + start + " " + config.currencyName));
+				+ " ราคาเริ่ม " + Money.format(start) + " " + config.currencyName));
 		return 1;
 	}
 
@@ -988,14 +990,16 @@ public final class ClaimCommands {
 		long start;
 		int hours;
 		try {
-			start = Long.parseLong(startText);
+			Long parsedStart = Money.parseOrNull(startText);
+			if (parsedStart == null) throw new NumberFormatException("amount");
+			start = parsedStart;
 			hours = Integer.parseInt(hoursText);
 		} catch (NumberFormatException e) {
-			player.sendSystemMessage(Component.literal("ราคาและชั่วโมงต้องเป็นตัวเลขจำนวนเต็ม"));
+			player.sendSystemMessage(Component.literal("ราคาและชั่วโมงต้องเป็นตัวเลขที่ถูกต้อง (ราคารับทศนิยม 2 ตำแหน่ง)"));
 			return 0;
 		}
 		if (start < 0 || start > EconomyManager.MAX_MONEY) {
-			player.sendSystemMessage(Component.literal("ราคาเริ่มต้นต้องระหว่าง 0 ถึง " + EconomyManager.MAX_MONEY));
+			player.sendSystemMessage(Component.literal("ราคาเริ่มต้นต้องระหว่าง 0 ถึง " + Money.format(EconomyManager.MAX_MONEY)));
 			return 0;
 		}
 		Long buyout = null;
@@ -1010,7 +1014,7 @@ public final class ClaimCommands {
 			return 0;
 		}
 		player.sendSystemMessage(Component.literal("เปิดประมูลเขต " + cellId + " แล้ว (รหัส " + o.auctionId()
-				+ ") ราคาเริ่ม " + start + " " + config.currencyName
+				+ ") ราคาเริ่ม " + Money.format(start) + " " + config.currencyName
 				+ " ระยะเวลา " + hours + " ชม."));
 		return 1;
 	}
@@ -1019,18 +1023,18 @@ public final class ClaimCommands {
 		ServerPlayer player = src.getPlayer();
 		if (player == null) return 0;
 		long amount;
-		try {
-			amount = Long.parseLong(amountText);
-		} catch (NumberFormatException e) {
-			player.sendSystemMessage(Component.literal("จำนวนเงินต้องเป็นจำนวนเต็ม"));
+		Long parsedBid = Money.parseOrNull(amountText);
+		if (parsedBid == null) {
+			player.sendSystemMessage(Component.literal("จำนวนเงินไม่ถูกต้อง (ทศนิยม 2 ตำแหน่ง)"));
 			return 0;
 		}
+		amount = parsedBid;
 		AuctionManager.BidOutcome o = auctions.bid(player.getUUID(), player.getGameProfile().name(), id, amount);
 		if (o.result() == AuctionManager.Result.OK) {
-			player.sendSystemMessage(Component.literal("ประมูล " + id + " ที่ " + amount + " " + config.currencyName
-					+ " (คงเหลือ " + economy.balance(player.getUUID()) + ")"));
+			player.sendSystemMessage(Component.literal("ประมูล " + id + " ที่ " + Money.format(amount) + " " + config.currencyName
+					+ " (คงเหลือ " + Money.format(economy.balance(player.getUUID())) + ")"));
 		} else if (o.result() == AuctionManager.Result.BID_TOO_LOW) {
-			player.sendSystemMessage(Component.literal("ต้องประมูลอย่างน้อย " + o.minBid()));
+			player.sendSystemMessage(Component.literal("ต้องประมูลอย่างน้อย " + Money.format(o.minBid()) + " " + config.currencyName));
 		} else {
 			player.sendSystemMessage(Component.literal("ประมูลไม่ได้: " + auctionErrorText(o.result())));
 		}
@@ -1108,17 +1112,17 @@ public final class ClaimCommands {
 			return 0;
 		}
 		long amount;
-		try {
-			amount = Long.parseLong(amountText);
-		} catch (NumberFormatException e) {
-			src.sendFailure(Component.literal("จำนวนเงินต้องเป็นจำนวนเต็ม"));
+		Long parsedEco = Money.parseOrNull(amountText);
+		if (parsedEco == null) {
+			src.sendFailure(Component.literal("จำนวนเงินไม่ถูกต้อง (ทศนิยม 2 ตำแหน่ง)"));
 			return 0;
 		}
+		amount = parsedEco;
 		String actor = player == null ? "CONSOLE" : player.getGameProfile().name();
 		AdminService.MoneyOutcome o = admin.money(actor, null, playerName, op, amount, reason);
 		switch (o.result()) {
 			case OK -> src.sendSuccess(() -> Component.literal("สำเร็จ: " + playerName + " คงเหลือ "
-					+ o.balance() + " " + config.currencyName), true);
+					+ Money.format(o.balance()) + " " + config.currencyName), true);
 			case NO_ACCOUNT -> src.sendFailure(Component.literal("ไม่พบบัญชีผู้เล่นนี้"));
 			case INSUFFICIENT -> src.sendFailure(Component.literal("ยอดเงินไม่พอ (ห้ามติดลบ)"));
 			case DISABLED -> src.sendFailure(Component.literal("ระบบเงินถูกปิดชั่วคราว"));
@@ -1184,11 +1188,12 @@ public final class ClaimCommands {
 		int totalClaimed = regions.ownerMap().size();
 		long price = ClaimMap.instance() != null && ClaimMap.instance().landPrices() != null
 				? ClaimMap.instance().landPrices().currentPrice()
-				: Math.min(1_000_000L, Math.max(100_000L, 100_000L + ((long) totalClaimed * 15_000L)));
+				: Math.min(LandPriceService.MAX_PRICE, Math.max(LandPriceService.MIN_PRICE,
+						Money.fromEria(100_000L + ((long) totalClaimed * 15_000L))));
 		long bal = economy.balance(player.getUUID());
 		if (bal < price) {
-			player.sendSystemMessage(Component.literal("§cเงินไม่พอซื้อที่ดิน ต้องการ " + price + " " + config.currencyName
-					+ " (คุณมี " + bal + " " + config.currencyName + ")"));
+			player.sendSystemMessage(Component.literal("§cเงินไม่พอซื้อที่ดิน ต้องการ " + Money.format(price) + " " + config.currencyName
+					+ " (คุณมี " + Money.format(bal) + " " + config.currencyName + ")"));
 			return 0;
 		}
 		TxResult tx = economy.withdraw(player.getUUID(), price, "land.purchase:" + id, id);
@@ -1206,8 +1211,8 @@ public final class ClaimCommands {
 		if (ClaimMap.instance() != null && ClaimMap.instance().landPrices() != null) {
 			ClaimMap.instance().landPrices().onCellPurchased();
 		}
-		player.sendSystemMessage(Component.literal("§aซื้อกรรมสิทธิ์เขต " + id + " สำเร็จ! จ่าย " + price + " "
-				+ config.currencyName + " (คงเหลือ " + economy.balance(player.getUUID()) + " " + config.currencyName
+		player.sendSystemMessage(Component.literal("§aซื้อกรรมสิทธิ์เขต " + id + " สำเร็จ! จ่าย " + Money.format(price) + " "
+				+ config.currencyName + " (คงเหลือ " + Money.format(economy.balance(player.getUUID())) + " " + config.currencyName
 				+ ", รวมถือครอง " + regions.countClaimedBy(uuid) + " ช่อง)"));
 		return 1;
 	}

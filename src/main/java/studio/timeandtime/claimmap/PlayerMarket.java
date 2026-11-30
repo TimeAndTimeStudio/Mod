@@ -98,6 +98,8 @@ public final class PlayerMarket {
 			try {
 				JsonObject root = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class);
 				if (root == null) throw new IllegalStateException("empty player-market.json");
+				long storedScale = root.has("scale") ? root.get("scale").getAsLong() : 1L;
+				boolean needsScale = storedScale != Money.SCALE;
 				JsonArray arr = root.getAsJsonArray("listings");
 				if (arr != null) {
 					for (JsonElement el : arr) {
@@ -106,8 +108,14 @@ public final class PlayerMarket {
 								|| l.status == null || l.count < 1 || l.price < 1) {
 							throw new IllegalStateException("invalid market row");
 						}
+						if (needsScale) l.price = rescale(l.price, storedScale);
 						listings.add(l);
 					}
+				}
+				if (needsScale && !listings.isEmpty()) {
+					ClaimMap.LOGGER.info("[timesmp] Migrating player-market.json from scale {} to {}",
+							storedScale, Money.SCALE);
+					save();
 				}
 			} catch (Exception e) {
 				corrupt("cannot read player-market.json: " + e.getMessage());
@@ -117,8 +125,18 @@ public final class PlayerMarket {
 		}
 	}
 
-	private void corrupt(String why) {
-		disabled = true;
+	/** Converts a listing price from a stored scale to {@link Money#SCALE}. */
+	private static long rescale(long value, long fromScale) {
+		if (fromScale == Money.SCALE) return value;
+		if (fromScale <= 0) throw new IllegalStateException("bad money scale " + fromScale);
+		try {
+			return Math.multiplyExact(value, (long) Money.SCALE) / fromScale;
+		} catch (ArithmeticException e) {
+			throw new IllegalStateException("listing price too large at scale " + fromScale, e);
+		}
+	}
+
+	private void corrupt(String why) {		disabled = true;
 		listings.clear();
 		ClaimMap.LOGGER.error("[timesmp] PLAYER MARKET DISABLED — player-market.json: {}", why);
 		try {
@@ -132,7 +150,8 @@ public final class PlayerMarket {
 	private void save() {
 		try {
 			JsonObject root = new JsonObject();
-			root.addProperty("version", 1);
+			root.addProperty("version", 2);
+			root.addProperty("scale", Money.SCALE);
 			JsonArray arr = new JsonArray();
 			for (Listing l : listings) arr.add(GSON.toJsonTree(l));
 			root.add("listings", arr);

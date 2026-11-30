@@ -43,8 +43,10 @@ import java.util.function.LongSupplier;
  * <p>Does not depend on any Minecraft class (R9) so it is unit-testable.
  */
 public final class EconomyManager {
-	public static final long MAX_MONEY = 1_000_000_000_000L;       // per transaction
-	public static final long MAX_BALANCE = 1_000_000_000_000_000L; // per account ceiling
+	/** Per transaction, in minor units (1 unit = 0.01 eria). */
+	public static final long MAX_MONEY = Money.MAX_MONEY;
+	/** Per account ceiling, in minor units. */
+	public static final long MAX_BALANCE = Money.MAX_BALANCE;
 	public static final int HISTORY_PER_PLAYER = 50;
 
 	public record TxView(long seq, long t, String id, String dir, Acct other, long amount, String reason, String ref) {
@@ -66,6 +68,7 @@ public final class EconomyManager {
 	private long systemNet;
 	private long lastSeq;
 	private boolean disabled;
+	private boolean migrated;
 
 	public EconomyManager(Path dir, ClaimMapConfig cfg, LongSupplier now) {
 		this.dir = dir;
@@ -87,6 +90,7 @@ public final class EconomyManager {
 			systemNet = 0;
 			lastSeq = 0;
 			disabled = false;
+			migrated = false;
 
 			if (!readSnapshot()) return;      // disabled already set on corruption
 			if (!replayLedger()) return;
@@ -94,8 +98,13 @@ public final class EconomyManager {
 				corrupt(economyFile, "ledger replay broke the money invariant");
 				return;
 			}
-			ClaimMap.LOGGER.info("[timesmp] Economy loaded: {} accounts, {} escrow pots, lastSeq={}, systemNet={}",
-					balances.size(), escrow.size(), lastSeq, systemNet);
+			if (migrated) {
+				// Persist the new scale immediately; otherwise a second load
+				// before the next transaction would multiply the balances again.
+				writeSnapshot();
+			}
+			ClaimMap.LOGGER.info("[timesmp] Economy loaded: {} accounts, {} escrow pots, lastSeq={}, systemNet={} (scale={})",
+					balances.size(), escrow.size(), lastSeq, systemNet, Money.SCALE);
 		}
 	}
 
@@ -105,12 +114,14 @@ public final class EconomyManager {
 			String json = Files.readString(economyFile, StandardCharsets.UTF_8);
 			JsonObject root = gson.fromJson(json, JsonObject.class);
 			if (root == null) throw new IllegalStateException("empty snapshot");
+			long snapshotScale = root.has("scale") ? root.get("scale").getAsLong() : 1L;
+			boolean needsScale = snapshotScale != Money.SCALE;
 			lastSeq = root.get("lastSeq").getAsLong();
 			JsonObject b = root.getAsJsonObject("balances");
 			if (b != null) {
 				for (Map.Entry<String, JsonElement> e : b.entrySet()) {
 					UUID u = UUID.fromString(e.getKey());
-					long v = e.getValue().getAsLong();
+					long v = rescale(e.getValue().getAsLong(), snapshotScale);
 					if (v < 0 || v > MAX_BALANCE) throw new IllegalStateException("bad balance");
 					balances.put(u, v);
 				}
@@ -118,7 +129,7 @@ public final class EconomyManager {
 			JsonObject eo = root.getAsJsonObject("escrow");
 			if (eo != null) {
 				for (Map.Entry<String, JsonElement> e : eo.entrySet()) {
-					long v = e.getValue().getAsLong();
+					long v = rescale(e.getValue().getAsLong(), snapshotScale);
 					if (v < 0 || v > MAX_BALANCE) throw new IllegalStateException("bad escrow");
 					escrow.put(e.getKey(), v);
 				}
@@ -127,7 +138,12 @@ public final class EconomyManager {
 			if (f != null) {
 				for (JsonElement e : f) frozen.add(UUID.fromString(e.getAsString()));
 			}
-			systemNet = root.has("systemNet") ? root.get("systemNet").getAsLong() : 0L;
+			systemNet = rescale(root.has("systemNet") ? root.get("systemNet").getAsLong() : 0L, snapshotScale);
+			if (needsScale) {
+				migrated = true;
+				ClaimMap.LOGGER.info("[timesmp] Migrating economy.json from scale {} to {} (balances x{})",
+						snapshotScale, Money.SCALE, Money.SCALE / Math.max(1L, snapshotScale));
+			}
 			return true;
 		} catch (Exception e) {
 			corrupt(economyFile, "cannot read economy.json: " + e.getMessage());
@@ -135,8 +151,18 @@ public final class EconomyManager {
 		}
 	}
 
-	private boolean replayLedger() {
-		if (!Files.exists(ledgerFile)) return true;
+	/** Converts a stored amount from {@code fromScale} to {@link Money#SCALE}. */
+	private static long rescale(long value, long fromScale) {
+		if (fromScale == Money.SCALE) return value;
+		if (fromScale <= 0) throw new IllegalStateException("bad money scale " + fromScale);
+		try {
+			return Math.multiplyExact(value, (long) Money.SCALE) / fromScale;
+		} catch (ArithmeticException e) {
+			throw new IllegalStateException("money value too large at scale " + fromScale, e);
+		}
+	}
+
+	private boolean replayLedger() {		if (!Files.exists(ledgerFile)) return true;
 		List<String> lines;
 		try {
 			lines = Files.readAllLines(ledgerFile, StandardCharsets.UTF_8);
@@ -170,7 +196,8 @@ public final class EconomyManager {
 				long t = o.has("t") ? o.get("t").getAsLong() : 0L;
 				Acct from = Acct.parse(o.get("from").getAsString());
 				Acct to = Acct.parse(o.get("to").getAsString());
-				long amount = o.get("amount").getAsLong();
+				long rowScale = o.has("scale") ? o.get("scale").getAsLong() : 1L;
+				long amount = rescale(o.get("amount").getAsLong(), rowScale);
 				String reason = o.has("reason") ? o.get("reason").getAsString() : "";
 				String ref = o.has("ref") ? o.get("ref").getAsString() : "";
 				if (from == null || to == null || amount < 1 || amount > MAX_MONEY) {
@@ -361,7 +388,7 @@ public final class EconomyManager {
 		synchronized (Market.LOCK) {
 			if (disabled) return false;
 			if (balances.containsKey(u)) return false;
-			long start = Math.max(0L, Math.min(MAX_BALANCE, cfg.startingBalance));
+			long start = Math.max(0L, Math.min(MAX_BALANCE, Money.fromEria(cfg.startingBalance)));
 			balances.put(u, 0L);
 			if (start > 0) {
 				TxResult r = apply(List.of(new Move(Acct.SYSTEM, Acct.player(u), start, "signup", "")), true);
@@ -511,6 +538,7 @@ public final class EconomyManager {
 			o.addProperty("from", m.from().toString());
 			o.addProperty("to", m.to().toString());
 			o.addProperty("amount", m.amount());
+			o.addProperty("scale", Money.SCALE);
 			o.addProperty("reason", m.reason());
 			o.addProperty("ref", m.ref());
 			sb.append(gson.toJson(o)).append('\n');
@@ -548,7 +576,8 @@ public final class EconomyManager {
 	private boolean writeSnapshot() {
 		try {
 			JsonObject root = new JsonObject();
-			root.addProperty("version", 1);
+			root.addProperty("version", 2);
+			root.addProperty("scale", Money.SCALE);
 			root.addProperty("lastSeq", lastSeq);
 			JsonObject b = new JsonObject();
 			for (Map.Entry<UUID, Long> e : balances.entrySet()) b.addProperty(e.getKey().toString(), e.getValue());

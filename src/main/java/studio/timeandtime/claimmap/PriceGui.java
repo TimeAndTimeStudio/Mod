@@ -122,17 +122,17 @@ public final class PriceGui {
 
 			List<Component> lore = new ArrayList<>();
 			lore.add(Component.literal("§7------------------------"));
-			lore.add(Component.literal("§eราคารับซื้อ: §a" + sellPrice + " " + currency));
-			lore.add(Component.literal("§7  • 1 กอง (64x): §a" + (sellPrice * 64) + " " + currency));
+			lore.add(Component.literal("§eราคารับซื้อ: §a" + Money.format(sellPrice) + " " + currency));
+			lore.add(Component.literal("§7  • 1 กอง (64x): §a" + Money.format(sellPrice * 64) + " " + currency));
 			if (buyPrice > 0) {
-				lore.add(Component.literal("§cราคาขายออก: §f" + buyPrice + " " + currency));
+				lore.add(Component.literal("§cราคาขายออก: §f" + Money.format(buyPrice) + " " + currency));
 			} else {
 				lore.add(Component.literal("§cราคาขายออก: §7ไม่มีขาย"));
 			}
 			lore.add(Component.literal("§eความต้องการตลาด: " + demandText));
 			if (inInv > 0) {
 				lore.add(Component.literal("§7------------------------"));
-				lore.add(Component.literal("§bในกระเป๋าของคุณ: §f" + inInv + " ชิ้น §7(รวม §a" + (sellPrice * inInv) + " " + currency + "§7)"));
+				lore.add(Component.literal("§bในกระเป๋าของคุณ: §f" + inInv + " ชิ้น §7(รวม §a" + Money.format(sellPrice * inInv) + " " + currency + "§7)"));
 			}
 			lore.add(Component.literal("§7------------------------"));
 			lore.add(Component.literal("§e[คลิก] §7เพื่อดูรายละเอียดเพิ่มเติม"));
@@ -168,7 +168,7 @@ public final class PriceGui {
 				List.of(
 						Component.literal("§7รายการในหมวดนี้: §f" + allDetails.size() + " ชิ้น"),
 						Component.literal("§7หน้า " + (curPage + 1) + "/" + maxPages),
-						Component.literal("§6ยอดเงินของคุณ: §f" + bal + " " + currency),
+						Component.literal("§6ยอดเงินของคุณ: §f" + Money.format(bal) + " " + currency),
 						Component.literal("§7พิมพ์ §e/sell §7เพื่อเปิดเมนูขายของทันที")
 				)
 		);
@@ -248,21 +248,21 @@ public final class PriceGui {
 		lore.add(Component.literal("§7รหัสไอเท็ม: §8" + validId));
 		lore.add(Component.literal("§7------------------------"));
 		lore.add(Component.literal("§eราคารับซื้อ (เซิร์ฟเวอร์จ่าย):"));
-		lore.add(Component.literal("§a  • 1 ชิ้น: " + sellPrice + " " + currency));
-		lore.add(Component.literal("§a  • 16 ชิ้น: " + (sellPrice * 16) + " " + currency));
-		lore.add(Component.literal("§a  • 64 ชิ้น: " + (sellPrice * 64) + " " + currency));
+		lore.add(Component.literal("§a  • 1 ชิ้น: " + Money.format(sellPrice) + " " + currency));
+		lore.add(Component.literal("§a  • 16 ชิ้น: " + Money.format(sellPrice * 16) + " " + currency));
+		lore.add(Component.literal("§a  • 64 ชิ้น: " + Money.format(sellPrice * 64) + " " + currency));
 		lore.add(Component.literal("§7------------------------"));
 		if (buyPrice > 0) {
 			lore.add(Component.literal("§cราคาขายออก (เซิร์ฟเวอร์ขาย):"));
-			lore.add(Component.literal("§f  • 1 ชิ้น: " + buyPrice + " " + currency));
-			lore.add(Component.literal("§f  • 16 ชิ้น: " + (buyPrice * 16) + " " + currency));
-			lore.add(Component.literal("§f  • 64 ชิ้น: " + (buyPrice * 64) + " " + currency));
+			lore.add(Component.literal("§f  • 1 ชิ้น: " + Money.format(buyPrice) + " " + currency));
+			lore.add(Component.literal("§f  • 16 ชิ้น: " + Money.format(buyPrice * 16) + " " + currency));
+			lore.add(Component.literal("§f  • 64 ชิ้น: " + Money.format(buyPrice * 64) + " " + currency));
 		} else {
 			lore.add(Component.literal("§cราคาขายออก: §7เซิร์ฟเวอร์ไม่มีขาย"));
 		}
 		lore.add(Component.literal("§7------------------------"));
 		lore.add(Component.literal("§eแนวโน้มตลาด: " + demandText));
-		lore.add(Component.literal("§bของในตัวคุณ: §f" + inInv + " ชิ้น §7(ประเมินรวม: §a" + (sellPrice * inInv) + " " + currency + "§7)"));
+		lore.add(Component.literal("§bของในตัวคุณ: §f" + inInv + " ชิ้น §7(ประเมินรวม: §a" + Money.format(sellPrice * inInv) + " " + currency + "§7)"));
 		icon.set(DataComponents.LORE, new ItemLore(lore));
 		container.setItem(13, icon);
 

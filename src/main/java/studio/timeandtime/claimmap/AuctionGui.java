@@ -72,9 +72,9 @@ public final class AuctionGui {
 			List<Component> lore = new ArrayList<>();
 			lore.add(Component.literal("§7------------------------"));
 			lore.add(Component.literal("§eผู้ลงขาย: §f" + a.sellerName));
-			lore.add(Component.literal("§eราคาประมูลปัจจุบัน: §6" + currentPrice + " " + currency
+			lore.add(Component.literal("§eราคาประมูลปัจจุบัน: §6" + Money.format(currentPrice) + " " + currency
 					+ (a.highBidderName != null ? " §7(" + a.highBidderName + ")" : " §7(ยังไม่มีผู้ประมูล)")));
-			lore.add(Component.literal("§eราคาเสนอขั้นต่ำ: §a" + minNextBid + " " + currency));
+			lore.add(Component.literal("§eราคาเสนอขั้นต่ำ: §a" + Money.format(minNextBid) + " " + currency));
 			lore.add(Component.literal("§eเวลาที่เหลือ: §f" + timeStr));
 			lore.add(Component.literal("§7------------------------"));
 			lore.add(Component.literal("§a[คลิก] ดูรายละเอียด & เลือกจำนวนเงินเสนอราคา"));
@@ -120,7 +120,7 @@ public final class AuctionGui {
 		long balance = economy.balance(player.getUUID());
 		ItemStack info = GuiButtons.button(
 				GuiButtons.COIN,
-				Component.literal("§6[ยอดเงินของคุณ]: " + balance + " " + currency),
+				Component.literal("§6[ยอดเงินของคุณ]: " + Money.format(balance) + " " + currency),
 				List.of(
 						Component.literal("§7หน้า " + (curPage + 1) + "/" + maxPages + " (ทั้งหมด " + active.size() + " รายการ)"),
 						Component.literal("§eคลิกเพื่อรีเฟรช")
@@ -240,10 +240,10 @@ public final class AuctionGui {
 		List<Component> lore = new ArrayList<>();
 		lore.add(Component.literal("§7------------------------"));
 		lore.add(Component.literal("§eผู้ลงประมูล: §f" + a.sellerName));
-		lore.add(Component.literal("§eราคาเริ่มต้น: §7" + a.startPrice + " " + currency));
-		lore.add(Component.literal("§eราคาประมูลปัจจุบัน: §6" + currentPrice + " " + currency));
+		lore.add(Component.literal("§eราคาเริ่มต้น: §7" + Money.format(a.startPrice) + " " + currency));
+		lore.add(Component.literal("§eราคาประมูลปัจจุบัน: §6" + Money.format(currentPrice) + " " + currency));
 		lore.add(Component.literal("§eผู้เสนอราคาสูงสุด: §f" + (a.highBidderName != null ? a.highBidderName : "ยังไม่มีผู้ประมูล")));
-		lore.add(Component.literal("§eราคาขั้นต่ำครั้งถัดไป: §a" + minNextBid + " " + currency));
+		lore.add(Component.literal("§eราคาขั้นต่ำครั้งถัดไป: §a" + Money.format(minNextBid) + " " + currency));
 		lore.add(Component.literal("§eเวลาที่เหลือ: §f" + timeStr));
 		lore.add(Component.literal("§7------------------------"));
 		displayStack.set(DataComponents.LORE, new ItemLore(lore));
@@ -252,7 +252,7 @@ public final class AuctionGui {
 		// Slot 8: Balance info
 		ItemStack balItem = GuiButtons.button(
 				GuiButtons.COIN,
-				Component.literal("§6[ยอดเงินของคุณ]: " + balance + " " + currency),
+				Component.literal("§6[ยอดเงินของคุณ]: " + Money.format(balance) + " " + currency),
 				List.of()
 		);
 		container.setItem(8, balItem);
@@ -263,7 +263,7 @@ public final class AuctionGui {
 			cancelLore.add(Component.literal("§7คุณเป็นเจ้าของรายการประมูลนี้"));
 			cancelLore.add(Component.literal("§7------------------------"));
 			if (a.highBidder != null) {
-				cancelLore.add(Component.literal("§eมีผู้เสนอราคาสูงสุด: §f" + a.highBidderName + " (" + a.highBid + " " + currency + ")"));
+				cancelLore.add(Component.literal("§eมีผู้เสนอราคาสูงสุด: §f" + a.highBidderName + " (" + Money.format(a.highBid) + " " + currency + ")"));
 				cancelLore.add(Component.literal("§7มีผู้เสนอราคาแล้ว ไม่สามารถยกเลิกได้"));
 				cancelLore.add(Component.literal("§7รอเวลาสิ้นสุด ระบบจะส่งเงินให้คุณอัตโนมัติ"));
 				cancelLore.add(Component.literal("§7------------------------"));
@@ -291,7 +291,7 @@ public final class AuctionGui {
 						GuiButtons.TAG,
 						Component.literal("§aคุณเป็นผู้เสนอราคาสูงสุดอยู่แล้ว"),
 						List.of(
-								Component.literal("§7ยอดเสนอราคาของคุณ: §6" + a.highBid + " " + currency),
+								Component.literal("§7ยอดเสนอราคาของคุณ: §6" + Money.format(a.highBid) + " " + currency),
 								Component.literal("§7รอผู้เล่นอื่นเสนอราคาแข่ง หรือรอเจ้าของกดปิดประมูล")
 						)
 				);
@@ -301,35 +301,35 @@ public final class AuctionGui {
 				// Option 1: Minimum required bid (Slot 10)
 				ItemStack b1 = GuiButtons.button(
 						GuiButtons.COIN,
-						Component.literal("§aเสนอราคาขั้นต่ำ (" + minNextBid + " " + currency + ")"),
-						List.of(Component.literal("§7คลิกเพื่อเสนอราคาขั้นต่ำทันที: §6" + minNextBid + " " + currency))
+						Component.literal("§aเสนอราคาขั้นต่ำ (" + Money.format(minNextBid) + " " + currency + ")"),
+						List.of(Component.literal("§7คลิกเพื่อเสนอราคาขั้นต่ำทันที: §6" + Money.format(minNextBid) + " " + currency))
 				);
 				container.setItem(10, b1);
 
-				// Option 2: Min + 500 (Slot 12)
-				long bid2 = minNextBid + 500L;
+				// Option 2: Min + 500
+				long bid2 = minNextBid + Money.fromEria(500L);
 				ItemStack b2 = GuiButtons.button(
 						GuiButtons.COIN,
-						Component.literal("§aเพิ่มอีก +500 (" + bid2 + " " + currency + ")"),
-						List.of(Component.literal("§7คลิกเพื่อเสนอราคา: §6" + bid2 + " " + currency))
+						Component.literal("§aเพิ่มอีก +500.00 (" + Money.format(bid2) + " " + currency + ")"),
+						List.of(Component.literal("§7คลิกเพื่อเสนอราคา: §6" + Money.format(bid2) + " " + currency))
 				);
 				container.setItem(12, b2);
 
-				// Option 3: Min + 1,000 (Slot 14)
-				long bid3 = minNextBid + 1_000L;
+				// Option 3: Min + 1,000
+				long bid3 = minNextBid + Money.fromEria(1_000L);
 				ItemStack b3 = GuiButtons.button(
 						GuiButtons.COIN,
-						Component.literal("§aเพิ่มอีก +1,000 (" + bid3 + " " + currency + ")"),
-						List.of(Component.literal("§7คลิกเพื่อเสนอราคา: §6" + bid3 + " " + currency))
+						Component.literal("§aเพิ่มอีก +1,000.00 (" + Money.format(bid3) + " " + currency + ")"),
+						List.of(Component.literal("§7คลิกเพื่อเสนอราคา: §6" + Money.format(bid3) + " " + currency))
 				);
 				container.setItem(14, b3);
 
-				// Option 4: Min + 5,000 (Slot 16)
-				long bid4 = minNextBid + 5_000L;
+				// Option 4: Min + 5,000
+				long bid4 = minNextBid + Money.fromEria(5_000L);
 				ItemStack b4 = GuiButtons.button(
 						GuiButtons.COIN,
-						Component.literal("§aเพิ่มอีก +5,000 (" + bid4 + " " + currency + ")"),
-						List.of(Component.literal("§7คลิกเพื่อเสนอราคา: §6" + bid4 + " " + currency))
+						Component.literal("§aเพิ่มอีก +5,000.00 (" + Money.format(bid4) + " " + currency + ")"),
+						List.of(Component.literal("§7คลิกเพื่อเสนอราคา: §6" + Money.format(bid4) + " " + currency))
 				);
 				container.setItem(16, b4);
 			}
@@ -341,7 +341,7 @@ public final class AuctionGui {
 					List.of(
 							Component.literal("§7หากต้องการเสนอราคาอื่น สามารถพิมพ์ในแชท:"),
 							Component.literal("§a/ah bid " + a.id + " <จำนวนเงิน>"),
-							Component.literal("§7(ยอดเงินต้องไม่ต่ำกว่า " + minNextBid + " " + currency + ")")
+							Component.literal("§7(ยอดเงินต้องไม่ต่ำกว่า " + Money.format(minNextBid) + " " + currency + ")")
 					)
 			);
 			container.setItem(22, custom);
@@ -375,18 +375,18 @@ public final class AuctionGui {
 						sp.sendSystemMessage(prompt);
 					} else if (!isOwner && (slotIndex == 10 || slotIndex == 12 || slotIndex == 14 || slotIndex == 16)) {
 						long targetBid = minNextBid;
-						if (slotIndex == 12) targetBid += 500L;
-						else if (slotIndex == 14) targetBid += 1_000L;
-						else if (slotIndex == 16) targetBid += 5_000L;
+						if (slotIndex == 12) targetBid += Money.fromEria(500L);
+						else if (slotIndex == 14) targetBid += Money.fromEria(1_000L);
+						else if (slotIndex == 16) targetBid += Money.fromEria(5_000L);
 
 						long bal = economy.balance(sp.getUUID());
 						if (bal < targetBid) {
-							sp.sendSystemMessage(Component.literal("§cเงินของคุณไม่พอ ต้องการ " + targetBid + " " + currency + " (คุณมี " + bal + " " + currency + ")"));
+							sp.sendSystemMessage(Component.literal("§cเงินของคุณไม่พอ ต้องการ " + Money.format(targetBid) + " " + currency + " (คุณมี " + Money.format(bal) + " " + currency + ")"));
 							return;
 						}
 						AuctionManager.BidOutcome bo = auctions.bid(sp.getUUID(), sp.getGameProfile().name(), a.id, targetBid);
 						if (bo.result() == AuctionManager.Result.OK) {
-							sp.sendSystemMessage(Component.literal("§aเสนอราคาประมูลสำเร็จ! ยอดเสนอ " + targetBid + " " + currency));
+							sp.sendSystemMessage(Component.literal("§aเสนอราคาประมูลสำเร็จ! ยอดเสนอ " + Money.format(targetBid) + " " + currency));
 							AuctionManager.Auction updated = auctions.byId(a.id);
 							if (updated != null && updated.isActive()) {
 								openAuctionDetail(sp, updated, auctions, economy, currency, returnPage, returnMode);
@@ -431,7 +431,7 @@ public final class AuctionGui {
 			long currentPrice = a.highBid > 0 ? a.highBid : a.startPrice;
 			List<Component> lore = new ArrayList<>();
 			lore.add(Component.literal("§7------------------------"));
-			lore.add(Component.literal("§eราคาประมูลปัจจุบัน: §6" + currentPrice + " " + currency));
+			lore.add(Component.literal("§eราคาประมูลปัจจุบัน: §6" + Money.format(currentPrice) + " " + currency));
 			lore.add(Component.literal("§eผู้เสนอราคาสูงสุด: §f" + (a.highBidderName != null ? a.highBidderName : "ยังไม่มี")));
 			lore.add(Component.literal("§7------------------------"));
 			lore.add(Component.literal("§c[คลิก] เพื่อดูรายละเอียด & ขอยกเลิกรายการ"));

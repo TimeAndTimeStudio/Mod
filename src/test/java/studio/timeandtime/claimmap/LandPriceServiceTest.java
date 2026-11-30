@@ -15,14 +15,14 @@ class LandPriceServiceTest {
 		LandPriceService service = new LandPriceService(file, 0);
 
 		assertEquals(LandPriceService.MIN_PRICE, service.currentPrice());
-		assertEquals(100_000L, service.currentPrice());
+		assertEquals(Money.fromEria(100_000L), service.currentPrice());
 
 		// Purchase increments price
 		service.onCellPurchased();
-		assertEquals(130_000L, service.currentPrice());
+		assertEquals(Money.fromEria(130_000L), service.currentPrice());
 
 		service.onCellPurchased();
-		assertEquals(160_000L, service.currentPrice());
+		assertEquals(Money.fromEria(160_000L), service.currentPrice());
 	}
 
 	@Test
@@ -34,7 +34,7 @@ class LandPriceServiceTest {
 			service.onCellPurchased();
 		}
 		assertEquals(LandPriceService.MAX_PRICE, service.currentPrice());
-		assertEquals(1_000_000L, service.currentPrice());
+		assertEquals(Money.fromEria(1_000_000L), service.currentPrice());
 	}
 
 	@Test
@@ -50,5 +50,16 @@ class LandPriceServiceTest {
 		// Reload from file
 		LandPriceService reloaded = new LandPriceService(file, 0);
 		assertEquals(p1, reloaded.currentPrice());
+	}
+
+	@Test
+	void legacyWholeEriaPriceIsMigrated(@TempDir Path tmp) throws Exception {
+		Path file = tmp.resolve("land-price.json");
+		java.nio.file.Files.writeString(file, "{\"price\":100000,\"lastUpdateTime\":" + System.currentTimeMillis() + "}");
+
+		LandPriceService service = new LandPriceService(file, 0);
+
+		assertEquals(Money.fromEria(100_000L), service.currentPrice());
+		assertTrue(java.nio.file.Files.readString(file).contains("\"scale\":100"));
 	}
 }

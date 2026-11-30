@@ -76,7 +76,7 @@ public final class SellGui {
 		long balance = economy.balance(player.getUUID());
 		ItemStack gold = GuiButtons.button(
 				GuiButtons.COIN,
-				Component.literal("§6[ยอดเงินของคุณ]: " + balance + " " + currency),
+				Component.literal("§6[ยอดเงินของคุณ]: " + Money.format(balance) + " " + currency),
 				List.of(Component.literal("§7ยอดเงินคงเหลือปัจจุบันของคุณ"))
 		);
 		container.setItem(49, gold);
@@ -137,8 +137,8 @@ public final class SellGui {
 		if (outcome.soldCount() > 0) {
 			sp.sendSystemMessage(Component.literal(
 					"§aขายไอเท็มสำเร็จ " + outcome.soldCount() + " ชิ้น! รวมเป็นเงิน +"
-							+ outcome.totalEarned() + " " + currency
-							+ " §7(ยอดเงินคงเหลือ: " + outcome.balance() + ")"));
+							+ Money.format(outcome.totalEarned()) + " " + currency
+							+ " §7(ยอดเงินคงเหลือ: " + Money.format(outcome.balance()) + ")"));
 		}
 		if (outcome.returnedCount() > 0) {
 			sp.sendSystemMessage(Component.literal(

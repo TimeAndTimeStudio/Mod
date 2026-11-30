@@ -10,16 +10,18 @@ import java.nio.file.Path;
 
 /**
  * Manages dynamic land/cell pricing with natural market fluctuations.
- * Floor price: 100,000 coins (minimum price when nobody has bought for a long time).
- * Ceiling price: 1,000,000 coins.
- * When a cell is purchased, price increases (+30,000 coins).
- * Over time without purchases, price gradually decays (15,000 coins per hour) down to 100,000 coins.
+ * All amounts are stored in minor units (1 unit = 0.01 eria).
+ *
+ * <p>Floor price: 100,000 eria (minimum price when nobody has bought for a long time).
+ * Ceiling price: 1,000,000 eria.
+ * When a cell is purchased, price increases (+30,000 eria).
+ * Over time without purchases, price gradually decays (15,000 eria per hour) down to 100,000 eria.
  */
 public class LandPriceService {
-	public static final long MIN_PRICE = 100_000L;
-	public static final long MAX_PRICE = 1_000_000L;
-	public static final long PURCHASE_INCREMENT = 30_000L;
-	public static final long DECAY_PER_HOUR = 15_000L; // 15,000 coins drop per hour of inactivity
+	public static final long MIN_PRICE = Money.fromEria(100_000L);
+	public static final long MAX_PRICE = Money.fromEria(1_000_000L);
+	public static final long PURCHASE_INCREMENT = Money.fromEria(30_000L);
+	public static final long DECAY_PER_HOUR = Money.fromEria(15_000L); // 15,000 eria drop per hour of inactivity
 	public static final double DECAY_PER_MS = (double) DECAY_PER_HOUR / (60.0 * 60.0 * 1000.0);
 
 	private final Path file;
@@ -62,7 +64,8 @@ public class LandPriceService {
 	private void load(int initialClaimedCount) {
 		if (file == null || !Files.exists(file)) {
 			// Seed initial price based on current claimed cells if starting fresh
-			currentPrice = Math.min(MAX_PRICE, Math.max(MIN_PRICE, 100_000L + ((long) initialClaimedCount * 15_000L)));
+			long seed = Money.fromEria(100_000L + ((long) initialClaimedCount * 15_000L));
+			currentPrice = Math.min(MAX_PRICE, Math.max(MIN_PRICE, seed));
 			lastUpdateTime = System.currentTimeMillis();
 			save();
 			return;
@@ -70,9 +73,17 @@ public class LandPriceService {
 		try {
 			String json = Files.readString(file, StandardCharsets.UTF_8);
 			JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
-			if (obj.has("price")) currentPrice = Math.min(MAX_PRICE, Math.max(MIN_PRICE, obj.get("price").getAsLong()));
+			long storedScale = obj.has("scale") ? obj.get("scale").getAsLong() : 1L;
+			if (obj.has("price")) {
+				long stored = obj.get("price").getAsLong();
+				if (storedScale != Money.SCALE) {
+					stored = Math.multiplyExact(stored, (long) Money.SCALE) / Math.max(1L, storedScale);
+				}
+				currentPrice = Math.min(MAX_PRICE, Math.max(MIN_PRICE, stored));
+			}
 			if (obj.has("lastUpdateTime")) lastUpdateTime = obj.get("lastUpdateTime").getAsLong();
 			applyDecay(System.currentTimeMillis());
+			if (storedScale != Money.SCALE) save();
 		} catch (Exception e) {
 			ClaimMap.LOGGER.warn("[timesmp] Could not read land-price.json: {}", e.getMessage());
 		}
@@ -82,6 +93,8 @@ public class LandPriceService {
 		if (file == null) return;
 		try {
 			JsonObject obj = new JsonObject();
+			obj.addProperty("version", 2);
+			obj.addProperty("scale", Money.SCALE);
 			obj.addProperty("price", currentPrice);
 			obj.addProperty("lastUpdateTime", lastUpdateTime);
 			if (file.getParent() != null) Files.createDirectories(file.getParent());

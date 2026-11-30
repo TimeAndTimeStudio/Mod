@@ -106,8 +106,10 @@ class PriceServiceTest {
 		prices.applyFetched(Map.of("diamond", 10L));
 		prices.setOverride("diamond", 100L);
 		assertEquals(100L, prices.base("diamond").getAsLong());
-		assertEquals(PriceMath.buyPrice(100, cfg.sellPercent, cfg.buyPercent), prices.buyPrice("diamond").getAsLong());
-		assertEquals(PriceMath.sellPrice(100, cfg.sellPercent), prices.sellPrice("diamond").getAsLong());
+		assertEquals(Money.fromEria(PriceMath.buyPrice(100, cfg.sellPercent, cfg.buyPercent)),
+				prices.buyPrice("diamond").getAsLong());
+		assertEquals(Money.fromEria(PriceMath.sellPrice(100, cfg.sellPercent)),
+				prices.sellPrice("diamond").getAsLong());
 
 		PriceService reloaded = new PriceService(tmp, cfg, () -> clock[0]);
 		reloaded.loadCache();

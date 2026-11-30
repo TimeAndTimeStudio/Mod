@@ -54,7 +54,7 @@ public final class BuyGui {
 			List<Component> lore = new ArrayList<>();
 			lore.add(Component.literal("§7------------------------"));
 			lore.add(Component.literal("§eผู้ลงขาย: §f" + l.sellerName));
-			lore.add(Component.literal("§eราคา: §6" + l.price + " " + currency));
+			lore.add(Component.literal("§eราคา: §6" + Money.format(l.price) + " " + currency));
 			lore.add(Component.literal("§7------------------------"));
 
 			if (l.seller.equals(player.getUUID().toString())) {
@@ -63,7 +63,7 @@ public final class BuyGui {
 				lore.add(Component.literal("§a[คลิก] ดูรายละเอียด & ซื้อทันที"));
 				long bal = economy.balance(player.getUUID());
 				if (bal < l.price) {
-					lore.add(Component.literal("§c(เงินของคุณไม่พอ: " + bal + " " + currency + ")"));
+					lore.add(Component.literal("§c(เงินของคุณไม่พอ: " + Money.format(bal) + " " + currency + ")"));
 				}
 			}
 
@@ -112,7 +112,7 @@ public final class BuyGui {
 		long balance = economy.balance(player.getUUID());
 		ItemStack info = GuiButtons.button(
 				GuiButtons.COIN,
-				Component.literal("§6[ยอดเงินของคุณ]: " + balance + " " + currency),
+				Component.literal("§6[ยอดเงินของคุณ]: " + Money.format(balance) + " " + currency),
 				List.of(
 						Component.literal("§7หน้า " + (curPage + 1) + "/" + maxPages + " (ทั้งหมด " + active.size() + " รายการ)"),
 						Component.literal("§eคลิกเพื่อรีเฟรช")
@@ -197,8 +197,8 @@ public final class BuyGui {
 				List.of(
 						Component.literal("§eผู้ลงขาย: §f" + listing.sellerName),
 						Component.literal("§eจำนวน: §f" + listing.count + " ชิ้น"),
-						Component.literal("§eราคาขาย: §6" + listing.price + " " + currency),
-						Component.literal("§eยอดเงินของคุณ: §a" + balance + " " + currency)
+						Component.literal("§eราคาขาย: §6" + Money.format(listing.price) + " " + currency),
+						Component.literal("§eยอดเงินของคุณ: §a" + Money.format(balance) + " " + currency)
 				)
 		);
 		container.setItem(4, banner);
@@ -227,7 +227,7 @@ public final class BuyGui {
 					GuiButtons.CART,
 					Component.literal("§a[ยืนยันการซื้อทันที]"),
 					List.of(
-							Component.literal("§7คลิกเพื่อซื้อสินค้านี้ในราคา §6" + listing.price + " " + currency),
+							Component.literal("§7คลิกเพื่อซื้อสินค้านี้ในราคา §6" + Money.format(listing.price) + " " + currency),
 							Component.literal("§eไอเท็มจะถูกส่งไปยังกล่องพัสดุ (/mail) ของคุณทันที")
 					)
 			);
@@ -262,14 +262,14 @@ public final class BuyGui {
 							long bal = economy.balance(player.getUUID());
 							if (bal < listing.price) {
 								player.sendSystemMessage(Component.literal("§c[ตลาดผู้เล่น] เงินในบัญชีไม่พอ (ราคา "
-										+ listing.price + " " + currency + ", มียอดคงเหลือ: " + bal + ")"));
+										+ Money.format(listing.price) + " " + currency + ", มียอดคงเหลือ: " + Money.format(bal) + ")"));
 								open(player, market, economy, currency, returnPage, returnMyOnly);
 								return;
 							}
 							PlayerMarket.Result r = market.buy(player.getUUID(), player.getGameProfile().name(), listing.id);
 							if (r == PlayerMarket.Result.OK) {
 								player.sendSystemMessage(Component.literal("§a[ตลาดผู้เล่น] ซื้อไอเท็ม " + listing.label
-										+ " x" + listing.count + " สำเร็จ! จ่ายไป " + listing.price + " " + currency
+										+ " x" + listing.count + " สำเร็จ! จ่ายไป " + Money.format(listing.price) + " " + currency
 										+ " §7(ตรวจสอบไอเท็มได้ที่ /mail)"));
 							} else {
 								player.sendSystemMessage(Component.literal("§c[ตลาดผู้เล่น] ไม่สามารถซื้อได้: " + marketError(r)));
