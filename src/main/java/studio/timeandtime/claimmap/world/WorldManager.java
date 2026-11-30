@@ -709,10 +709,10 @@ public final class WorldManager {
 	}
 
 	/**
-	 * Keeps the lobby free of spawned mobs (monsters and ambient mobs such as
-	 * bats). Natural spawn attempts are already cancelled by LobbySpawnMixin;
-	 * this is a safety net for any other spawn path (spawners, commands, mods).
-	 * The decorative creatures the lobby map ships with are kept.
+	 * Keeps the lobby completely free of mobs (monsters, ambient mobs such as
+	 * bats, and the decorative animals the map ships with). Natural spawn
+	 * attempts are already cancelled by LobbySpawnMixin; this is a safety net
+	 * for any other spawn path (spawners, commands, mods).
 	 */
 	private void guardLobbyMobs() {
 		WorldDefinition def;
@@ -724,8 +724,7 @@ public final class WorldManager {
 		if (level == null) return;
 		List<Entity> toRemove = new ArrayList<>();
 		for (Entity entity : level.getAllEntities()) {
-			if (entity instanceof Mob mob
-					&& mob.getType().getCategory() != MobCategory.CREATURE) {
+			if (entity instanceof Mob) {
 				toRemove.add(entity);
 			}
 		}
