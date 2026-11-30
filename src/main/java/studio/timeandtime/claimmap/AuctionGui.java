@@ -477,6 +477,7 @@ public final class AuctionGui {
 			case NOT_FOUND -> "ไม่พบรายการประมูลนี้";
 			case DISABLED -> "ระบบตลาดปิดปรับปรุง";
 			case ALREADY_OWNER -> "คุณเป็นเจ้าของเขตนี้อยู่แล้ว";
+			case CANNOT_AUCTION_FREE -> "ที่ดินที่ได้มาฟรีไม่สามารถนำขึ้นประมูลได้";
 			case FORBIDDEN -> "ไม่มีสิทธิ์จัดการรายการนี้";
 			case BAD_REQUEST -> "ข้อมูลไม่ถูกต้อง";
 			case IO_ERROR -> "เกิดข้อผิดพลาดในการบันทึกข้อมูล";

@@ -37,7 +37,7 @@ public final class AuctionManager {
 	public enum Result {
 		OK, NOT_FOUND, CLOSED, OWN_AUCTION, ALREADY_HIGHEST, BID_TOO_LOW, USE_BUYOUT,
 		LIMIT_REACHED, INSUFFICIENT, FROZEN, DISABLED, IO_ERROR, HAS_BIDS, FORBIDDEN, BAD_REQUEST,
-		ALREADY_LISTED, ALREADY_OWNER
+		ALREADY_LISTED, ALREADY_OWNER, CANNOT_AUCTION_FREE
 	}
 
 	public static final class Auction {
@@ -299,6 +299,11 @@ public final class AuctionManager {
 			} catch (IllegalArgumentException e) {
 				return new CreateOutcome(Result.BAD_REQUEST, null);
 			}
+			RegionManager.CellData cell = rm.get(canonical);
+			if (cell == null) return new CreateOutcome(Result.FORBIDDEN, null);
+			// Free-quota land must not be resold at auction: it was granted by
+			// the server, and only paid/auctioned land may circulate again.
+			if (rm.isFreeClaim(cell)) return new CreateOutcome(Result.CANNOT_AUCTION_FREE, null);
 		}
 		int duration = hours <= 0 ? cfg.auctionDefaultHours : hours;
 		if (duration < 1 || duration > cfg.auctionMaxHours) return new CreateOutcome(Result.BAD_REQUEST, null);

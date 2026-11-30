@@ -170,7 +170,8 @@ public final class WorldSpawnProtection {
 						BlockPos safe = lobbySpawnPos(lobby);
 						double dx = newPlayer.getX() - (safe.getX() + 0.5);
 						double dz = newPlayer.getZ() - (safe.getZ() + 0.5);
-						if (dx * dx + dz * dz < 9.0) {
+						double dy = newPlayer.getY() - safe.getY();
+						if (dx * dx + dz * dz < 0.01 && Math.abs(dy) < 0.01) {
 							// Vanilla respawned directly into the lobby via the respawn
 							// config set at death; no level change event fires here.
 							if (!newPlayer.permissions().hasPermission(
@@ -209,6 +210,11 @@ public final class WorldSpawnProtection {
 					player.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
 				}
 				clearProtection(player);
+				// Any entry from another world (command, portal, tpa, respawn)
+				// must land on the exact lobby spawn. The deferred teleport runs
+				// after the level change has finished; if the player is already
+				// exactly there, processPending skips it.
+				scheduleLobbyTeleport(destination.getServer(), player.getUUID(), false, 2L);
 			} else {
 				if (leavingLobby) {
 					if (player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.ADVENTURE) {

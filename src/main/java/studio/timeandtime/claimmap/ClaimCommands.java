@@ -1069,6 +1069,7 @@ public final class ClaimCommands {
 			case FORBIDDEN -> "ไม่มีสิทธิ์กับรายการนี้";
 			case ALREADY_LISTED -> "เขตนี้มีรายการประมูลเปิดอยู่แล้ว";
 			case ALREADY_OWNER -> "คุณเป็นเจ้าของเขตนี้อยู่แล้ว";
+			case CANNOT_AUCTION_FREE -> "ที่ดินที่ได้มาฟรีไม่สามารถนำขึ้นประมูลได้";
 			case BAD_REQUEST -> "ข้อมูลไม่ถูกต้อง";
 			default -> "เกิดข้อผิดพลาดภายใน กรุณาลองใหม่";
 		};

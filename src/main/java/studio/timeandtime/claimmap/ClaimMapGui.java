@@ -365,6 +365,8 @@ public final class ClaimMapGui {
 										+ " ราคาเริ่ม " + Money.format(defaultStart) + " " + config.currencyName + " ระยะเวลา 24 ชม.)"));
 								sp.sendSystemMessage(Component.literal("§7คุณสามารถกำหนดราคาเองได้ด้วย: §e/claim auction <ราคาเริ่ม> [ชั่วโมง]"));
 								sp.closeContainer();
+							} else if (outcome.result() == AuctionManager.Result.CANNOT_AUCTION_FREE) {
+								sp.sendSystemMessage(Component.literal("§cที่ดินที่ได้มาฟรีไม่สามารถนำขึ้นประมูลได้ (ปล่อยคืนได้แต่ห้ามประมูล)"));
 							} else {
 								sp.sendSystemMessage(Component.literal("§cเปิดประมูลไม่สำเร็จ: " + outcome.result()));
 							}

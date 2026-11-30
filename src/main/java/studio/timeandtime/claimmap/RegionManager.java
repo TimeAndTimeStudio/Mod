@@ -29,6 +29,11 @@ public final class RegionManager {
 		public List<String> members = new ArrayList<>(); // UUIDs
 		/** Whether players may damage each other inside this claim. */
 		public boolean pvp = true;
+		/**
+		 * True when this cell came from the player's free quota. Null for cells
+		 * saved before the flag existed; those are inferred from the owner count.
+		 */
+		public Boolean free;
 
 		public CellData() {
 		}
@@ -172,6 +177,17 @@ public final class RegionManager {
 		return n;
 	}
 
+	/**
+	 * True when the cell came from the free quota. Legacy rows without the flag
+	 * are treated as free while their owner still has no more than the quota.
+	 */
+	public boolean isFreeClaim(CellData c) {
+		if (c == null) return false;
+		if (Boolean.TRUE.equals(c.free)) return true;
+		if (Boolean.FALSE.equals(c.free)) return false;
+		return c.ownerUuid != null && countClaimedBy(c.ownerUuid) <= config.freeCellsPerPlayer;
+	}
+
 	/** Double-checks that the cell is actually free server side (plan.md: กันยิง API ตรง ๆ). */
 	public ClaimResult claim(int cellX, int cellZ, String uuid, String name) {
 		return claim(null, cellX, cellZ, uuid, name);
@@ -202,6 +218,7 @@ public final class RegionManager {
 			c.ownerUuid = uuid;
 			c.ownerName = name;
 			c.members = new ArrayList<>();
+			c.free = countClaimedBy(uuid) < config.freeCellsPerPlayer;
 			cells.put(id, c);
 			save();
 			return ClaimResult.OK;
@@ -261,6 +278,7 @@ public final class RegionManager {
 			c.ownerUuid = newOwnerUuid;
 			c.ownerName = newOwnerName;
 			c.members = new ArrayList<>();
+			c.free = false; // auction winners paid for the cell
 			save();
 			return true;
 		}

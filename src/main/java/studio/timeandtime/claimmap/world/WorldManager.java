@@ -1191,10 +1191,10 @@ public final class WorldManager {
 		if (chunk == null) {
 			return new BlockPos(x, fallbackY, z);
 		}
-		// Prefer the map's spawn point only when there is a solid floor under
-		// the feet; otherwise the player would spawn in the air and fall away
-		// from the promised (0,-60,0) spot.
-		if (isSafeStandingSpot(chunk, x, base.getY(), z)) {
+		// Honour the map's spawn exactly when the feet/head blocks are clear
+		// (the lobby spawn is (0,-60,0), a couple of blocks above the floor);
+		// gravity settles the player onto the ground right below.
+		if (isClearAt(chunk, x, base.getY(), z)) {
 			return new BlockPos(x, base.getY(), z);
 		}
 		// First look upward from the map's spawn height (the floor is usually just
@@ -1207,6 +1207,13 @@ public final class WorldManager {
 			if (isSafeStandingSpot(chunk, x, y, z)) return new BlockPos(x, y, z);
 		}
 		return new BlockPos(x, fallbackY, z);
+	}
+
+	private static boolean isClearAt(ChunkAccess chunk, int x, int y, int z) {
+		BlockState feet = chunk.getBlockState(new BlockPos(x, y, z));
+		BlockState head = chunk.getBlockState(new BlockPos(x, y + 1, z));
+		return (feet.isAir() || !feet.isSolid()) && feet.getFluidState().isEmpty()
+				&& (head.isAir() || !head.isSolid()) && head.getFluidState().isEmpty();
 	}
 
 	private static boolean isSafeStandingSpot(ChunkAccess chunk, int x, int y, int z) {
