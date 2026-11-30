@@ -1134,18 +1134,18 @@ public final class WorldManager {
 	}
 
 	private BlockPos spawnPos(ServerLevel level) {
-		boolean lobby = isLobby(level);
-		BlockPos pos = lobby ? new BlockPos(0, 64, 0) : level.getRespawnData().pos();
+		if (isLobby(level)) return findSafeLobbySpawn(level);
+		BlockPos pos = level.getRespawnData().pos();
 		if (pos == null) pos = new BlockPos(0, 64, 0);
 		int cx = pos.getX() >> 4;
 		int cz = pos.getZ() >> 4;
 		level.getChunkSource().addTicketWithRadius(TicketType.PLAYER_SPAWN, new ChunkPos(cx, cz), 2);
 		ChunkAccess chunk = level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, true);
-		int targetY = lobby ? 64 : pos.getY();
+		int targetY = pos.getY();
 		if (chunk != null) {
 			int surfaceY = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX() & 15, pos.getZ() & 15);
 			if (surfaceY > level.getMinY() + 5) {
-				targetY = lobby ? (surfaceY + 1) : Math.max(pos.getY(), surfaceY + 1);
+				targetY = Math.max(pos.getY(), surfaceY + 1);
 			}
 			while (targetY < level.getMaxY() - 2) {
 				BlockState feet = chunk.getBlockState(new BlockPos(pos.getX(), targetY, pos.getZ()));
@@ -1158,6 +1158,54 @@ public final class WorldManager {
 		}
 		if (targetY <= level.getMinY() + 5) targetY = 64;
 		return new BlockPos(pos.getX(), targetY, pos.getZ());
+	}
+
+	/**
+	 * Returns a safe standing position inside the lobby map.
+	 *
+	 * <p>The lobby is a bottom-of-the-world void map (min_y = -64), so a wrong Y
+	 * means the player falls into the void or drops from a great height. This
+	 * method only uses the map's own spawn column, keeps the chunk loaded and
+	 * searches for a spot with solid ground underneath and two free blocks for
+	 * the player, never falling back to an arbitrary Y like 64.
+	 */
+	public static BlockPos findSafeLobbySpawn(ServerLevel lobby) {
+		if (lobby == null) return BlockPos.ZERO;
+		BlockPos base = lobby.getRespawnData().pos();
+		if (base == null) base = new BlockPos(0, lobby.getMinY() + 2, 0);
+		int x = base.getX();
+		int z = base.getZ();
+		int cx = x >> 4;
+		int cz = z >> 4;
+		lobby.getChunkSource().addTicketWithRadius(TicketType.PLAYER_SPAWN, new ChunkPos(cx, cz), 3);
+		ChunkAccess chunk = lobby.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, true);
+		int minY = lobby.getMinY();
+		int maxY = lobby.getMaxY();
+		int fallbackY = Math.max(minY + 2, Math.min(base.getY(), maxY - 3));
+		if (chunk == null) {
+			return new BlockPos(x, fallbackY, z);
+		}
+		// First look upward from the map's spawn height (the floor is usually just
+		// below it), then downward as a last resort. This avoids spawning on top
+		// of trees or roofs that the column may contain.
+		for (int y = Math.max(base.getY(), minY + 2); y < maxY - 2; y++) {
+			if (isSafeStandingSpot(chunk, x, y, z)) return new BlockPos(x, y, z);
+		}
+		for (int y = Math.min(base.getY(), maxY - 3); y > minY; y--) {
+			if (isSafeStandingSpot(chunk, x, y, z)) return new BlockPos(x, y, z);
+		}
+		return new BlockPos(x, fallbackY, z);
+	}
+
+	private static boolean isSafeStandingSpot(ChunkAccess chunk, int x, int y, int z) {
+		BlockState feet = chunk.getBlockState(new BlockPos(x, y, z));
+		BlockState head = chunk.getBlockState(new BlockPos(x, y + 1, z));
+		BlockState floor = chunk.getBlockState(new BlockPos(x, y - 1, z));
+		if (!feet.isAir() && feet.isSolid()) return false;
+		if (!head.isAir() && head.isSolid()) return false;
+		if (feet.getFluidState().isEmpty() == false) return false;
+		if (head.getFluidState().isEmpty() == false) return false;
+		return floor.isSolid();
 	}
 
 	// ---- commands ----------------------------------------------------------

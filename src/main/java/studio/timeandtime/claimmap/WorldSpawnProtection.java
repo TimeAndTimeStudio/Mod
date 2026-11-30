@@ -208,39 +208,26 @@ public final class WorldSpawnProtection {
 					if (player.getFoodData().getFoodLevel() < 20) {
 						player.getFoodData().setFoodLevel(20);
 					}
+					// Void safety: the lobby map sits on top of the world floor, so a
+					// player who slips past the bottom edge would fall forever. Put
+					// them back on the safe spawn immediately.
+					if (player.level() instanceof ServerLevel lobbyLevel
+							&& player.getY() < lobbyLevel.getMinY() + 0.5) {
+						BlockPos safe = studio.timeandtime.claimmap.world.WorldManager.findSafeLobbySpawn(lobbyLevel);
+						player.teleportTo(lobbyLevel, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
+								Set.of(), player.getYRot(), player.getXRot(), true);
+						ActionBar.send(player, "§e[Lobby] คุณตกนอกแมพ ระบบดึงกลับจุดเกิดให้แล้ว");
+					}
 				}
 			}
 		}
 	}
 
 	public static void teleportToLobbySpawn(ServerPlayer player, ServerLevel lobby, boolean firstTime) {
-		int spawnX = 0;
-		int spawnZ = 0;
-		int cx = spawnX >> 4;
-		int cz = spawnZ >> 4;
-		lobby.getChunkSource().addTicketWithRadius(net.minecraft.server.level.TicketType.PLAYER_SPAWN, new ChunkPos(cx, cz), 2);
-		ChunkAccess chunk = lobby.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, true);
-		// Stand on the first free spot above the terrain/build at the origin.
-		// Do NOT force y=64: lobby maps may be built at the bottom of the
-		// world (e.g. a platform on top of the y=-64 floor).
-		int targetY = lobby.getMinY() + 1;
-		if (chunk != null) {
-			int surfaceY = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, spawnX & 15, spawnZ & 15);
-			if (surfaceY > lobby.getMinY()) {
-				targetY = surfaceY;
-			}
-			while (targetY < lobby.getMaxY() - 2) {
-				BlockState feet = chunk.getBlockState(new BlockPos(spawnX, targetY, spawnZ));
-				BlockState head = chunk.getBlockState(new BlockPos(spawnX, targetY + 1, spawnZ));
-				if ((feet.isAir() || !feet.isSolid()) && (head.isAir() || !head.isSolid())) {
-					break;
-				}
-				targetY++;
-			}
-		}
-		if (targetY < lobby.getMinY() + 1) targetY = lobby.getMinY() + 1;
-
-		Vec3 target = new Vec3(0.5, targetY, 0.5);
+		// Use the same safe spawn calculation as the /lobby command so both
+		// paths land on solid ground instead of y=64 (mid-air) or a tree top.
+		BlockPos safe = studio.timeandtime.claimmap.world.WorldManager.findSafeLobbySpawn(lobby);
+		Vec3 target = new Vec3(safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5);
 		ServerPlayer moved = player;
 		if (player.level() != lobby) {
 			TeleportTransition transition = new TeleportTransition(lobby, target, Vec3.ZERO,
