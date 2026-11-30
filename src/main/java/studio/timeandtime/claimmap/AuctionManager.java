@@ -561,6 +561,9 @@ public final class AuctionManager {
 						price - fee, "auction.sale:" + a.id, a.id));
 				moves.add(new Move(Acct.escrow(a.id), Acct.SYSTEM, fee, "auction.fee:" + a.id, a.id));
 			}
+			// Same zero-fee guard as settle: a low buyout can produce a 0-amount
+			// fee move, which the economy rejects as an invalid amount.
+			moves.removeIf(m -> m.amount() < 1);
 			TxResult r = economy.apply(moves, false);
 			if (r == TxResult.INSUFFICIENT) return Result.INSUFFICIENT;
 			if (r == TxResult.FROZEN) return Result.FROZEN;
@@ -668,13 +671,16 @@ public final class AuctionManager {
 			a.finalPrice = a.highBid;
 			if (!a.paidOut) {
 				long fee = feeOf(a.highBid);
-				List<Move> payout = a.serverOwned
+				List<Move> payout = new ArrayList<>(a.serverOwned
 						? List.of(new Move(Acct.escrow(a.id), Acct.SYSTEM, a.highBid,
 								"auction.server_sale:" + a.id, a.id))
 						: List.of(
 								new Move(Acct.escrow(a.id), Acct.player(UUID.fromString(a.seller)),
 										a.highBid - fee, "auction.sale:" + a.id, a.id),
-								new Move(Acct.escrow(a.id), Acct.SYSTEM, fee, "auction.fee:" + a.id, a.id));
+								new Move(Acct.escrow(a.id), Acct.SYSTEM, fee, "auction.fee:" + a.id, a.id)));
+				// Tiny bids can round the fee down to 0; the economy rejects
+				// zero-amount moves, which used to make this settle loop forever.
+				payout.removeIf(m -> m.amount() < 1);
 				TxResult r = economy.apply(payout, true);
 				if (r != TxResult.OK) {
 					ClaimMap.LOGGER.error("[timesmp] Settle payment failed for {} ({}); retrying next tick",
