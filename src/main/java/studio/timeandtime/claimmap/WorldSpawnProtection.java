@@ -46,6 +46,8 @@ public final class WorldSpawnProtection {
 	private final Path file;
 	private final Set<UUID> spawnedPlayers = new HashSet<>();
 	private final Map<UUID, Long> protectedUntil = new ConcurrentHashMap<>();
+	/** Players who just joined and may need the lobby teleport re-sent if the client drops it. */
+	private final Map<UUID, Long> lobbyTeleportRetryUntil = new ConcurrentHashMap<>();
 
 	public WorldSpawnProtection(Path dataDir) {
 		this.file = dataDir.resolve("spawned-players.json");
@@ -79,6 +81,10 @@ public final class WorldSpawnProtection {
 							wm.recordMainWorldPosition(player);
 						}
 						teleportToLobbySpawn(player, lobby, firstTime);
+						// Every join must end up at the lobby spawn. If the client
+						// drops the first teleport (still loading chunks), keep
+						// re-sending it for a few seconds.
+						lobbyTeleportRetryUntil.put(player.getUUID(), server.getTickCount() + 200L);
 						return;
 					}
 				}
@@ -218,6 +224,35 @@ public final class WorldSpawnProtection {
 								Set.of(), player.getYRot(), player.getXRot(), true);
 						ActionBar.send(player, "§e[Lobby] คุณตกนอกแมพ ระบบดึงกลับจุดเกิดให้แล้ว");
 					}
+				}
+			}
+		}
+		// Every join must end up at the lobby spawn: re-send the teleport until the
+		// client has actually been moved (covers teleport packets dropped while the
+		// client is still loading the lobby chunks).
+		var server = ClaimMap.getServer();
+		if (server != null && !lobbyTeleportRetryUntil.isEmpty()) {
+			long tick = server.getTickCount();
+			for (var it = lobbyTeleportRetryUntil.entrySet().iterator(); it.hasNext(); ) {
+				var entry = it.next();
+				ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+				if (player == null || tick > entry.getValue()
+						|| !(player.level() instanceof ServerLevel lobbyLevel)
+						|| !studio.timeandtime.claimmap.world.WorldManager.isLobby(lobbyLevel)) {
+					it.remove();
+					continue;
+				}
+				BlockPos safe = studio.timeandtime.claimmap.world.WorldManager.findSafeLobbySpawn(lobbyLevel);
+				double dx = player.getX() - (safe.getX() + 0.5);
+				double dz = player.getZ() - (safe.getZ() + 0.5);
+				double dy = player.getY() - safe.getY();
+				if (dx * dx + dz * dz < 64.0 && Math.abs(dy) < 8.0) {
+					it.remove();
+					continue;
+				}
+				if (tick % 20 == 0) {
+					player.teleportTo(lobbyLevel, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
+							Set.of(), player.getYRot(), player.getXRot(), true);
 				}
 			}
 		}
