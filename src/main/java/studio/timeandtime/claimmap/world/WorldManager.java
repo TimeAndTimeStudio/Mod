@@ -682,14 +682,20 @@ public final class WorldManager {
 		BlockPos center = new BlockPos(base.getX(), base.getY() - 1, base.getZ());
 		level.getChunkSource().addTicketWithRadius(TicketType.PLAYER_SPAWN,
 				new ChunkPos(center.getX() >> 4, center.getZ() >> 4), 2);
+		// Force the spawn chunk to load before writing barriers; otherwise a
+		// setBlock during the first lobby tick can be lost on some chunk states.
+		level.getChunkSource().getChunk(center.getX() >> 4, center.getZ() >> 4, ChunkStatus.FULL, true);
+		int placed = 0;
 		for (int dx = -1; dx <= 1; dx++) {
 			for (int dz = -1; dz <= 1; dz++) {
 				BlockPos pos = new BlockPos(center.getX() + dx, center.getY(), center.getZ() + dz);
 				if (level.getBlockState(pos).isAir()) {
 					level.setBlock(pos, Blocks.BARRIER.defaultBlockState(), 3);
+					placed++;
 				}
 			}
 		}
+		LOGGER.debug("[worlds] Lobby spawn support at {} (placed {} barrier blocks)", center, placed);
 	}
 
 	/**
