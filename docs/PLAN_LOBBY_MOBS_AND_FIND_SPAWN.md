@@ -58,9 +58,37 @@
 
 ---
 
+## ปัญหา 3: หลอดอาหารไม่ลดใน Lobby
+
+### สาเหตุ (ยืนยันจาก bytecode)
+- `FoodData.tick()` เรียก `ServerLevel.getDifficulty()` แล้วเช็ค `Difficulty.PEACEFUL`
+- โลก lobby มี `difficulty_settings.difficulty = "peaceful"` ใน `level.dat`
+- บน **Peaceful ระบบ hunger จะไม่ทำงาน** — หลอดอาหารเต็มตลอด ไม่ใช่เพราะโค้ดเติมอาหาร (ซึ่งถูกลบไปแล้วรอบก่อน)
+
+### แผนดำเนินการ
+- เปลี่ยน difficulty ของโลก lobby เป็น **`normal`** ใน `level.dat` (แก้ NBT string `difficulty: peaceful` → `normal`)
+- mob ใน lobby ยังถูกบล็อกด้วย `LobbySpawnMixin` + guard ทุก 0.5 วิ + damage ใน lobby ถูกยกเลิก
+- อัปเดตแมพใน release `maplobby` ให้ difficulty = normal ด้วย
+- ตรวจสอบด้วยคำสั่ง `execute in timesmp:lobby run difficulty` → ต้องแสดง `normal`
+
+---
+
+## ปัญหา 4: จุดเกิด lobby ต้องเป็น (0, -60, 0) เท่านั้น
+
+### แผนดำเนินการ
+- ตั้ง `spawn.pos` ใน `level.dat` ของ lobby = **(0, -60, 0)**
+- ปรับ `WorldManager.findSafeLobbySpawn()` ให้ **คืนค่าจุดเกิดตรง ๆ** ถ้าช่องเท้า/หัวที่จุดนั้นว่าง (air) — ไม่สแกนหาพื้นใหม่
+  - ที่ (0,-60,0) เป็นอากาศ (พื้นแข็งอยู่ -63) → ผู้เล่นจะเกิดที่ (0.5, -60.0, 0.5) แล้วตกลงพื้น 2 บล็อก
+- retry teleport ยังทำงาน (เช็คระยะ 8 บล็อก — ตก 2 บล็อกไม่ trigger ซ้ำ)
+- อัปเดตแมพใน release `maplobby` เป็นจุดเกิด (0,-60,0)
+
+---
+
 ## ลำดับการทำ
-1. เพิ่ม `worlds/find/world.json` (ปัญหา 2)
-2. ปรับ guard lobby เป็นทุก 10 ticks (ปัญหา 1 — ถ้าจำเป็น)
-3. ทดสอบ: เข้า find ครั้งแรก → สุ่มเกิด; summon mob ใน lobby → หายภายใน 0.5–1 วิ
-4. อัปเดตเอกสาร `docs/WORLD_TIME_AND_MOBS.md` ให้ตรงกับพฤติกรรมใหม่
-5. build/push (ถ้ามีแก้โค้ด) + restart
+1. เพิ่ม `worlds/find/world.json` (ปัญหา 2) — ✅ ทำแล้ว
+2. ปรับ guard lobby เป็นทุก 10 ticks (ปัญหา 1) — ✅ ทำแล้ว
+3. เปลี่ยน difficulty lobby เป็น normal (ปัญหา 3)
+4. ตั้งจุดเกิด lobby เป็น (0,-60,0) + ปรับ findSafeLobbySpawn (ปัญหา 4)
+5. ทดสอบ: เข้า find ครั้งแรก → สุ่มเกิด; summon mob ใน lobby → หายภายใน 0.5–1 วิ; เข้า lobby → เกิดที่ (0.5,-60.0,0.5); หลอดอาหารลด
+6. อัปเดตเอกสาร `docs/WORLD_TIME_AND_MOBS.md` ให้ตรงกับพฤติกรรมใหม่
+7. build/push (ถ้ามีแก้โค้ด) + restart + อัปเดตแมพใน release
