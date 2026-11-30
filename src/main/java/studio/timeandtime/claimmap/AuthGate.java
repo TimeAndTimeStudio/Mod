@@ -76,7 +76,10 @@ public final class AuthGate {
 	public enum Phase { NEED_LOGIN, NEED_REGISTER, NEED_SKIN, AUTHED }
 
 	static final int MAX_FAILS = 3;
-	static final long TIMEOUT_MS = 60_000L;
+	/** Time allowed to type the password after the dialog is shown. */
+	static final long TIMEOUT_MS = 300_000L;
+	/** Time allowed for the resource pack download before the dialog appears. */
+	private static final long PACK_TIMEOUT_MS = 60_000L;
 
 	private static final Identifier LOGIN_ACTION = Identifier.fromNamespaceAndPath(ClaimMap.MOD_ID, "auth/login");
 	private static final Identifier REGISTER_ACTION = Identifier.fromNamespaceAndPath(ClaimMap.MOD_ID, "auth/register");
@@ -99,6 +102,8 @@ public final class AuthGate {
 		Phase phase;
 		int fails;
 		final long startedAtMs;
+		/** When the first password dialog was shown (0 until then). */
+		long dialogStartedAtMs;
 		boolean dialogShown;
 		boolean pending;
 		boolean resourcePackLoaded;
@@ -254,8 +259,16 @@ public final class AuthGate {
 		long now = System.currentTimeMillis();
 		for (ConfigState state : configStates.values()) {
 			if (state.phase == Phase.AUTHED) continue;
-			if (now - state.startedAtMs >= TIMEOUT_MS) {
-				disconnect(state, "หมดเวลากรอกรหัส (60 วินาที) กรุณาเข้าใหม่");
+			if (state.dialogStartedAtMs == 0L) {
+				// Still waiting for the resource pack; give it its own short window
+				// instead of spending the player's password time on the download.
+				if (now - state.startedAtMs >= PACK_TIMEOUT_MS) {
+					disconnect(state, "หมดเวลาดาวน์โหลด Resource Pack กรุณาเข้าใหม่");
+				}
+				continue;
+			}
+			if (now - state.dialogStartedAtMs >= TIMEOUT_MS) {
+				disconnect(state, "หมดเวลากรอกรหัส (5 นาที) กรุณาเข้าใหม่");
 			}
 		}
 	}
@@ -307,6 +320,11 @@ public final class AuthGate {
 			dialog = registerDialog(error);
 		} else {
 			dialog = skinDialog(error);
+		}
+		if (state.dialogStartedAtMs == 0L) {
+			// Start the password countdown only now, not while the resource pack
+			// was still downloading.
+			state.dialogStartedAtMs = System.currentTimeMillis();
 		}
 		state.dialogShown = true;
 		state.listener.send(new ClientboundShowDialogPacket(Holder.direct(dialog)));
