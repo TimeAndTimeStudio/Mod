@@ -659,11 +659,11 @@ public final class WorldManager {
 	private void repairLeakedGamerules(MinecraftServer s) {
 		try {
 			GameRules rules = s.getGameRules();
-			if (!rules.getBoolean(GameRules.SPAWN_MOBS)) {
+			if (!Boolean.TRUE.equals(rules.get(GameRules.SPAWN_MOBS))) {
 				rules.set(GameRules.SPAWN_MOBS, true, s);
 				LOGGER.warn("[worlds] Re-enabled natural mob spawning (an old lobby rule had disabled it server-wide)");
 			}
-			if (!rules.getBoolean(GameRules.ADVANCE_WEATHER)) {
+			if (!Boolean.TRUE.equals(rules.get(GameRules.ADVANCE_WEATHER))) {
 				rules.set(GameRules.ADVANCE_WEATHER, true, s);
 				LOGGER.warn("[worlds] Re-enabled vanilla weather advancement (an old lobby rule had disabled it server-wide)");
 			}
