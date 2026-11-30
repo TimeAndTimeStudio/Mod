@@ -66,10 +66,10 @@
 - บน **Peaceful ระบบ hunger จะไม่ทำงาน** — หลอดอาหารเต็มตลอด ไม่ใช่เพราะโค้ดเติมอาหาร (ซึ่งถูกลบไปแล้วรอบก่อน)
 
 ### แผนดำเนินการ
-- เปลี่ยน difficulty ของโลก lobby เป็น **`normal`** ใน `level.dat` (แก้ NBT string `difficulty: peaceful` → `normal`)
+- เปลี่ยน difficulty ของโลก lobby เป็น **`hard`** ใน `level.dat` (แก้ NBT string `difficulty: peaceful` → `hard`)
 - mob ใน lobby ยังถูกบล็อกด้วย `LobbySpawnMixin` + guard ทุก 0.5 วิ + damage ใน lobby ถูกยกเลิก
-- อัปเดตแมพใน release `maplobby` ให้ difficulty = normal ด้วย
-- ตรวจสอบด้วยคำสั่ง `execute in timesmp:lobby run difficulty` → ต้องแสดง `normal`
+- อัปเดตแมพใน release `maplobby` ให้ difficulty = hard ด้วย
+- ตรวจสอบด้วยคำสั่ง `execute in timesmp:lobby run difficulty` → ต้องแสดง `hard`
 
 ---
 
@@ -100,15 +100,38 @@
 
 ### แผน/ทางเลือก
 1. ยืนยันพฤติกรรม: sprint ต่อเนื่อง ~3 นาที (หรือเริ่มจาก saturation ต่ำ) แล้วดูหลอด
-2. ถ้าต้องการให้หลอดตอบสนองเร็วขึ้น: เพิ่มตัวเลือก **เคลียร์ saturation ตอนเข้า main/find** (`resetSaturationOnJoin`) — หลอดจะเริ่มลดหลังวิ่งไม่นาน แต่จะเสียประโยชน์ saturation buffer ของอาหาร
+2. คงระบบ vanilla เดิมทั้งหมด (ไม่เคลียร์ saturation, ไม่เติมอาหาร) — หลอดจะลดตาม exhaustion จริง
 3. ไม่แนะนำให้ปรับ exhaustion multiplier เพราะจะผิด vanilla
+
+
+---
+
+## ระบบอาหารแบบ vanilla — "ยืนนิ่ง ๆ ลดเท่าไหร่?"
+
+Minecraft **ไม่มี passive hunger drain** — ถ้ายืนนิ่งเฉย ๆ หลอดอาหารจะ **ไม่ลดเลย (0 ต่อวินาที)**
+
+หลอดจะลดเมื่อ `exhaustion` สะสมครบ (4 exhaustion = ลด 1 หน่วย):
+
+| การกระทำ | exhaustion |
+| :--- | :--- |
+| เดิน / ว่ายน้ำ | 0.01 ต่อบล็อก |
+| วิ่ง (sprint) | 0.1 ต่อบล็อก |
+| กระโดด | 0.05 (sprint jump 0.2) |
+| โจมตี | 0.1 ต่อครั้ง |
+| ขุดบล็อก | 0.005 ต่อบล็อก |
+| รับ damage | ตาม damage source |
+| ฟื้นเลือด (regen) | +6 ต่อ 1 HP |
+
+- เมื่อ exhaustion ≥ 4 → ลด **saturation** ก่อน (ถ้ามี) — saturation เป็นค่าซ่อน ไม่แสดงบนหลอด
+- ถ้า saturation = 0 แล้ว จึงลด **food** (หลอดที่เห็น) — และไม่ลดถ้า difficulty เป็น Peaceful
+- ดังนั้น: ยืนนิ่ง + เลือดเต็ม = **0**; ถ้าเลือดไม่เต็มและกำลัง regen จะลด saturation ก่อน (หลอดยังนิ่งจน saturation หมด)
 
 ---
 
 ## ลำดับการทำ
 1. เพิ่ม `worlds/find/world.json` (ปัญหา 2) — ✅ ทำแล้ว
 2. ปรับ guard lobby เป็นทุก 10 ticks (ปัญหา 1) — ✅ ทำแล้ว
-3. เปลี่ยน difficulty lobby เป็น normal (ปัญหา 3)
+3. เปลี่ยน difficulty lobby เป็น hard (ปัญหา 3 — ให้ hard ทุกโลก)
 4. ตั้งจุดเกิด lobby เป็น (0,-60,0) + ปรับ findSafeLobbySpawn (ปัญหา 4)
 5. ทดสอบ: เข้า find ครั้งแรก → สุ่มเกิด; summon mob ใน lobby → หายภายใน 0.5–1 วิ; เข้า lobby → เกิดที่ (0.5,-60.0,0.5); หลอดอาหารลด
 6. อัปเดตเอกสาร `docs/WORLD_TIME_AND_MOBS.md` ให้ตรงกับพฤติกรรมใหม่

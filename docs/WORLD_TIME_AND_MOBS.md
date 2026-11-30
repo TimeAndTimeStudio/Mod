@@ -67,7 +67,7 @@
 ### 3.3 Lobby — ไม่มี mob เลย (3 ชั้นป้องกัน)
 1. **LobbySpawnMixin** — ยกเลิก `NaturalSpawner.spawnForChunk` เฉพาะ level lobby (ไม่แตะโลกอื่น)
 2. **Lobby mob guard** — ทุก 0.5 วินาที (10 ticks) ลบ `Mob` ทุกตัวใน lobby (ทั้ง monster, ambient อย่างค้างคาว และสัตว์ประดับของแมพ)
-3. **Difficulty = normal** ของโลก lobby (เดิม peaceful) — เปลี่ยนเพื่อให้ระบบ hunger ทำงาน; mob ยังถูกบล็อกด้วย mixin + guard
+3. **Difficulty = hard ทุกโลก** (main / find / lobby) — mob ใน lobby ยังถูกบล็อกด้วย mixin + guard
 - Lobby ยังใช้ custom spawner เป็น `List.of()` (ไม่มี phantom/patrol/trader)
 
 ### 3.4 ไฟล์แมพ lobby ที่ปล่อยใน release
@@ -99,9 +99,9 @@
 - สาเหตุเดิมที่ lobby อาหารไม่ลด มี 2 ชั้น:
   1. มอดเคยเติมอาหารเป็น 20 ตลอดเวลา → **เอาออกแล้ว**
   2. โลก lobby เป็น difficulty **Peaceful** ซึ่ง `FoodData.tick()` จะไม่ลด hunger → **เปลี่ยนเป็น Normal แล้ว**
-- ตรวจสอบแล้ว: `execute in timesmp:lobby run difficulty` → `The difficulty is Normal`
+- ตรวจสอบแล้ว: `execute in timesmp:lobby run difficulty` → `The difficulty is Hard` (ทุกโลก hard)
 - ใน lobby แม้อาหารจะลดจนถึง 0 ก็ **ไม่ตายเพราะความหิว** เพราะมอดยกเลิก damage ทั้งหมดใน lobby (`ALLOW_DAMAGE` → false เมื่ออยู่ใน lobby)
-- **หมายเหตุ main/find:** difficulty hard ไม่ได้ทำให้หลอดลดเร็วขึ้น — หลอดจะลดหลัง **saturation (ค่าซ่อน)** หมดก่อน (saturation ได้จากการกิน เช่น golden carrot ~14.4) แล้วจึงลด food; sprint ~0.1 exhaustion/เมตร และ 4 exhaustion = 1 saturation
+- **ระบบอาหารเป็น vanilla เดิมทั้งหมด** — ยืนนิ่ง = หลอดไม่ลด (0/วินาที) เพราะไม่มี passive drain; หลอดลดจาก exhaustion: เดิน 0.01/บล็อก, sprint 0.1/บล็อก, กระโดด 0.05 (sprint 0.2), โจมตี 0.1, ขุด 0.005, regen +6 ต่อ 1 HP; 4 exhaustion = 1 saturation (ถ้ามี) แล้วจึงเป็น food
 
 ### 4.5 ตาย/เกิดใหม่ → lobby
 - ผู้เล่นตายแล้ว respawn ไป lobby เสมอ (ถ้ามีโลก lobby)
