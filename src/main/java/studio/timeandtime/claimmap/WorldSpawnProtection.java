@@ -330,6 +330,12 @@ public final class WorldSpawnProtection {
 				new PendingLobbyTeleport(server.getTickCount() + Math.max(1L, delayTicks), firstTime));
 	}
 
+	/** Used by /lobby and other world teleport paths to verify the exact spawn. */
+	public void verifyLobbySpawn(ServerPlayer player, long delayTicks) {
+		if (player == null) return;
+		scheduleLobbyTeleport(player.level().getServer(), player.getUUID(), false, delayTicks);
+	}
+
 	private void processPendingLobbyTeleports(net.minecraft.server.MinecraftServer server) {
 		long tick = server.getTickCount();
 		for (var it = pendingLobbyTeleports.entrySet().iterator(); it.hasNext(); ) {

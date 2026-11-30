@@ -93,6 +93,13 @@ public final class ClaimMapConfig {
 	public int lobbyWeatherSyncSeconds = 600;
 	/** Announce zone (claim cell) enter/exit on the player's action bar. */
 	public boolean zoneAnnouncements = true;
+	/** Periodically remove dropped items from every loaded world. */
+	public boolean itemClearEnabled = true;
+	public int itemClearSeconds = 600;
+	public String itemClearWarnings = "60,30,10,5";
+	public String itemClearMessage = "§e[ล้างไอเท็ม] อีก %s วินาที...";
+	/** A creeper targeting a claim owner may break blocks inside that owner's claim. */
+	public boolean creeperBreaksOwnClaim = true;
 	/** Send resource pack push packet to connecting players automatically. */
 	public boolean resourcePackAutoPush = true;
 	public String resourcePackUrl = "https://github.com/TimeAndTimeStudio/Mod/releases/download/latest/resourcepack.zip";
@@ -194,6 +201,14 @@ public final class ClaimMapConfig {
 		if (lobbyWeatherUrl.isEmpty()) lobbyWeatherUrl = "https://api.open-meteo.com/v1/forecast";
 		lobbyWeatherSyncSeconds = getInt("lobbyWeatherSyncSeconds", lobbyWeatherSyncSeconds, 60, 86_400);
 		zoneAnnouncements = getBool("zoneAnnouncements", zoneAnnouncements);
+		itemClearEnabled = getBool("itemClearEnabled", itemClearEnabled);
+		itemClearSeconds = getInt("itemClearSeconds", itemClearSeconds, 10, 86_400);
+		itemClearWarnings = props.getProperty("itemClearWarnings", itemClearWarnings).trim();
+		itemClearMessage = props.getProperty("itemClearMessage", itemClearMessage);
+		if (itemClearMessage == null || itemClearMessage.isBlank()) {
+			itemClearMessage = "§e[ล้างไอเท็ม] อีก %s วินาที...";
+		}
+		creeperBreaksOwnClaim = getBool("creeperBreaksOwnClaim", creeperBreaksOwnClaim);
 		resourcePackAutoPush = getBool("resourcePackAutoPush", resourcePackAutoPush);
 		resourcePackUrl = props.getProperty("resourcePackUrl", resourcePackUrl).trim();
 		resourcePackHash = props.getProperty("resourcePackHash", resourcePackHash).trim();
@@ -224,7 +239,9 @@ public final class ClaimMapConfig {
 				"worldPlayerCommands", "lobbyRealTime", "lobbyTimeZone", "lobbyTimeUrl", "lobbyTimeFallbackUrl",
 				"lobbyTimeSyncSeconds", "lobbyWeather", "lobbyWeatherLatitude", "lobbyWeatherLongitude",
 				"lobbyWeatherUrl", "lobbyWeatherSyncSeconds", "zoneAnnouncements", "resourcePackAutoPush",
-				"resourcePackUrl", "resourcePackHash", "resourcePackPrompt"}) {
+				"resourcePackUrl", "resourcePackHash", "resourcePackPrompt",
+				"itemClearEnabled", "itemClearSeconds", "itemClearWarnings", "itemClearMessage",
+				"creeperBreaksOwnClaim"}) {
 			if (!props.containsKey(key)) {
 				props.setProperty(key, switch (key) {
 					case "players" -> players;
@@ -264,6 +281,11 @@ public final class ClaimMapConfig {
 					case "lobbyWeatherUrl" -> lobbyWeatherUrl;
 					case "lobbyWeatherSyncSeconds" -> Integer.toString(lobbyWeatherSyncSeconds);
 					case "zoneAnnouncements" -> Boolean.toString(zoneAnnouncements);
+					case "itemClearEnabled" -> Boolean.toString(itemClearEnabled);
+					case "itemClearSeconds" -> Integer.toString(itemClearSeconds);
+					case "itemClearWarnings" -> itemClearWarnings;
+					case "itemClearMessage" -> itemClearMessage;
+					case "creeperBreaksOwnClaim" -> Boolean.toString(creeperBreaksOwnClaim);
 					case "resourcePackAutoPush" -> Boolean.toString(resourcePackAutoPush);
 					case "resourcePackUrl" -> resourcePackUrl;
 					case "resourcePackHash" -> resourcePackHash;
@@ -329,6 +351,11 @@ public final class ClaimMapConfig {
 		props.setProperty("lobbyWeatherUrl", lobbyWeatherUrl);
 		props.setProperty("lobbyWeatherSyncSeconds", Integer.toString(lobbyWeatherSyncSeconds));
 		props.setProperty("zoneAnnouncements", Boolean.toString(zoneAnnouncements));
+		props.setProperty("itemClearEnabled", Boolean.toString(itemClearEnabled));
+		props.setProperty("itemClearSeconds", Integer.toString(itemClearSeconds));
+		props.setProperty("itemClearWarnings", itemClearWarnings);
+		props.setProperty("itemClearMessage", itemClearMessage);
+		props.setProperty("creeperBreaksOwnClaim", Boolean.toString(creeperBreaksOwnClaim));
 		try {
 			Path parent = file.getParent();
 			if (parent != null) Files.createDirectories(parent);

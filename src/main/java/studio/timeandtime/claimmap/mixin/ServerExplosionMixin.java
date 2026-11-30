@@ -2,6 +2,7 @@ package studio.timeandtime.claimmap.mixin;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Creeper;
@@ -11,10 +12,12 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import studio.timeandtime.claimmap.ClaimMap;
+import studio.timeandtime.claimmap.ClaimMapConfig;
 import studio.timeandtime.claimmap.RegionManager;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Ensures creeper explosions damage entities normally, but do not destroy blocks
@@ -60,18 +63,27 @@ public abstract class ServerExplosionMixin {
 		}
 		Entity direct = this.getDirectSourceEntity();
 		LivingEntity indirect = this.getIndirectSourceEntity();
-		if (direct instanceof Creeper || indirect instanceof Creeper) {
-			if (ClaimMap.instance() != null && ClaimMap.instance().regions() != null) {
-				RegionManager rm = ClaimMap.instance().regions();
-				List<BlockPos> filtered = new ArrayList<>(positions.size());
-				for (BlockPos pos : positions) {
-					String cellId = rm.cellIdAt(this.level, pos.getX(), pos.getZ());
-					if (rm.get(cellId) == null) {
-						filtered.add(pos);
-					}
+		Creeper creeper = direct instanceof Creeper c ? c
+				: (indirect instanceof Creeper c2 ? c2 : null);
+		if (creeper != null && ClaimMap.instance() != null && ClaimMap.instance().regions() != null) {
+			RegionManager rm = ClaimMap.instance().regions();
+			ClaimMapConfig config = ClaimMap.instance().config();
+			boolean allowOwnClaim = config == null || config.creeperBreaksOwnClaim;
+			LivingEntity target = creeper.getTarget();
+			UUID owner = allowOwnClaim && target instanceof ServerPlayer player ? player.getUUID() : null;
+
+			List<BlockPos> filtered = new ArrayList<>(positions.size());
+			for (BlockPos pos : positions) {
+				String cellId = rm.cellIdAt(this.level, pos.getX(), pos.getZ());
+				RegionManager.CellData cell = rm.get(cellId);
+				if (cell == null) {
+					filtered.add(pos);        // wilderness always breaks
+				} else if (owner != null && owner.toString().equals(cell.ownerUuid)) {
+					filtered.add(pos);        // creeper targeted this claim's owner
 				}
-				return filtered;
+				// all other claimed cells stay protected
 			}
+			return filtered;
 		}
 		return positions;
 	}

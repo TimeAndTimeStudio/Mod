@@ -108,6 +108,7 @@ public class ClaimMap implements ModInitializer {
 	private HomeManager homeManager;
 	private studio.timeandtime.claimmap.world.WorldManager worldManager;
 	private LandPriceService landPrices;
+	private GroundItemCleaner groundItemCleaner;
 	private AuthGate authGate;
 	private ScheduledExecutorService backupExecutor;
 	private ScheduledExecutorService priceExecutor;
@@ -169,6 +170,7 @@ public class ClaimMap implements ModInitializer {
 			if (teleports != null) teleports.tick(srv);
 			if (zoneAnnouncer != null) zoneAnnouncer.tick(srv);
 			if (worldManager != null) worldManager.tick();
+			if (groundItemCleaner != null) groundItemCleaner.tick(srv);
 			// Keep the per-player item JSON warm when items are used or picked up.
 			// Every 5 seconds, only carried stacks are re-read; container rows stay
 			// until the next full item scan.
@@ -210,6 +212,7 @@ public class ClaimMap implements ModInitializer {
 		new PortalGate(serverSettings).register();
 		spawnProtection = new WorldSpawnProtection(config.dataDir());
 		spawnProtection.register();
+		groundItemCleaner = new GroundItemCleaner(config);
 		authGate.registerHooks();
 
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {

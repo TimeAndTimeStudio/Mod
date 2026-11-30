@@ -44,6 +44,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -665,6 +666,30 @@ public final class WorldManager {
 			LOGGER.warn("[worlds] Could not apply lobby environment: {}", e.getMessage());
 		}
 		setupLobbyClock(s);
+		ensureLobbySpawnSupport(level);
+	}
+
+	/**
+	 * The lobby floor is at y=-63 while the configured spawn is (0,-60,0).
+	 * Without a support block the player falls to y=-62 and no longer stands on
+	 * the promised spawn. A small invisible barrier pad at y=-61 keeps the
+	 * feet exactly at y=-60 without changing the visible map.
+	 */
+	private static void ensureLobbySpawnSupport(ServerLevel level) {
+		if (level == null) return;
+		BlockPos base = level.getRespawnData().pos();
+		if (base == null) return;
+		BlockPos center = new BlockPos(base.getX(), base.getY() - 1, base.getZ());
+		level.getChunkSource().addTicketWithRadius(TicketType.PLAYER_SPAWN,
+				new ChunkPos(center.getX() >> 4, center.getZ() >> 4), 2);
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				BlockPos pos = new BlockPos(center.getX() + dx, center.getY(), center.getZ() + dz);
+				if (level.getBlockState(pos).isAir()) {
+					level.setBlock(pos, Blocks.BARRIER.defaultBlockState(), 3);
+				}
+			}
+		}
 	}
 
 	/**
@@ -1005,6 +1030,9 @@ public final class WorldManager {
 			}
 			if (ClaimMap.instance() != null && ClaimMap.instance().spawnProtection() != null) {
 				ClaimMap.instance().spawnProtection().clearProtection(moved);
+				// /lobby must verify that the client actually accepted the exact
+				// (0,-60,0) spawn; the /lobby path had no retry before.
+				ClaimMap.instance().spawnProtection().verifyLobbySpawn(moved, 40L);
 			}
 			ActionBar.send(moved, "ย้ายไปโลก Lobby (พิมพ์ /main เพื่อไปโลกหลัก) แล้ว");
 			return;
