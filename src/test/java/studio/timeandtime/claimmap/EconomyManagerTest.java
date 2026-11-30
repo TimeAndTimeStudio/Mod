@@ -273,6 +273,7 @@ class EconomyManagerTest {
 	@Test
 	void legacyWholeEriaSnapshotIsMigratedToMinorUnitsOnce() throws Exception {
 		Path snapshot = tmp.resolve("economy.json");
+		Files.deleteIfExists(tmp.resolve("ledger.jsonl"));
 		Files.writeString(snapshot, "{\"version\":1,\"lastSeq\":0,\"balances\":{\""
 				+ alice + "\":1000},\"escrow\":{},\"frozen\":[],\"systemNet\":-1000}", StandardCharsets.UTF_8);
 
@@ -293,6 +294,7 @@ class EconomyManagerTest {
 	@Test
 	void legacyLedgerAmountsAreScaledWhenReplayed() throws Exception {
 		Path ledger = tmp.resolve("ledger.jsonl");
+		Files.deleteIfExists(tmp.resolve("economy.json"));
 		Files.writeString(ledger, "{\"seq\":1,\"id\":\"tx_1\",\"batch\":\"b\",\"t\":1,"
 				+ "\"from\":\"SYSTEM\",\"to\":\"P:" + alice + "\",\"amount\":250,"
 				+ "\"reason\":\"signup\",\"ref\":\"\"}\n", StandardCharsets.UTF_8);
