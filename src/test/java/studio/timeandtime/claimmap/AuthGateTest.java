@@ -67,10 +67,10 @@ class AuthGateTest {
 	}
 
 	@Test
-	void sixtySecondsWithoutAPasswordTimesOut() {
+	void passwordTimeoutIsFiveMinutes() {
 		gate.begin(uuid, true, 1000L, 0, 64, 0);
-		assertFalse(gate.timedOut(uuid, 1000L + 59_999L));
-		assertTrue(gate.timedOut(uuid, 1000L + 60_000L));
+		assertFalse(gate.timedOut(uuid, 1000L + AuthGate.TIMEOUT_MS - 1L));
+		assertTrue(gate.timedOut(uuid, 1000L + AuthGate.TIMEOUT_MS));
 		gate.markAuthed(uuid);
 		assertFalse(gate.timedOut(uuid, 1000L + 3_600_000L), "authed players never time out");
 	}
