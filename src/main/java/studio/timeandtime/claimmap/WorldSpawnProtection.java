@@ -216,9 +216,9 @@ public final class WorldSpawnProtection {
 		if (ClaimMap.getServer() != null) {
 			for (ServerPlayer player : ClaimMap.getServer().getPlayerList().getPlayers()) {
 				if (studio.timeandtime.claimmap.world.WorldManager.isLobby(player.level())) {
-					if (player.getFoodData().getFoodLevel() < 20) {
-						player.getFoodData().setFoodLevel(20);
-					}
+					// Hunger is no longer refilled in the lobby: the food bar drops in
+					// every world. Lobby damage is still cancelled, so starving cannot
+					// kill a player there.
 					// Void safety: the lobby map sits on top of the world floor, so a
 					// player who slips past the bottom edge would fall forever. Put
 					// them back on the safe spawn immediately.

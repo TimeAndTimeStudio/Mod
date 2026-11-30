@@ -94,9 +94,9 @@
 - ถ้าผู้เล่นใน lobby ตกลงต่ำกว่าก้นโลก (`y < minY + 0.5`) → teleport กลับจุดเกิดทันที + แจ้งข้อความ
 
 ### 4.4 หลอดอาหาร ( Food bar )
-- **ใน lobby หลอดอาหารจะเต็มตลอด ไม่ลด** — โดยตั้งใจ: `WorldSpawnProtection.tick()` ถ้า food < 20 จะตั้งกลับเป็น 20 ทุก tick
-- **ในโลกหลัก อาหารลดปกติ** (difficulty=hard, `natural_health_regeneration=true`, ไม่มีโค้ดล็อกอาหาร)
-- ถ้าต้องการให้ lobby หิวได้ด้วย ต้องเอาบล็อกใน `WorldSpawnProtection.tick()` ออก
+- **ทุกโลกหลอดอาหารลดปกติ** — main, lobby และ find ใช้ระบบ hunger ของ vanilla เหมือนกัน
+- ก่อนหน้านี้ lobby เคยถูกเติมอาหารเป็น 20 ตลอดเวลา (กันหิวใน lobby) — **เอาออกแล้ว**
+- ใน lobby แม้อาหารจะลดจนถึง 0 ก็ **ไม่ตายเพราะความหิว** เพราะมอดยกเลิก damage ทั้งหมดใน lobby (`ALLOW_DAMAGE` → false เมื่ออยู่ใน lobby)
 
 ### 4.5 ตาย/เกิดใหม่ → lobby
 - ผู้เล่นตายแล้ว respawn ไป lobby เสมอ (ถ้ามีโลก lobby)
