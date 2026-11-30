@@ -101,6 +101,7 @@
   2. โลก lobby เป็น difficulty **Peaceful** ซึ่ง `FoodData.tick()` จะไม่ลด hunger → **เปลี่ยนเป็น Normal แล้ว**
 - ตรวจสอบแล้ว: `execute in timesmp:lobby run difficulty` → `The difficulty is Normal`
 - ใน lobby แม้อาหารจะลดจนถึง 0 ก็ **ไม่ตายเพราะความหิว** เพราะมอดยกเลิก damage ทั้งหมดใน lobby (`ALLOW_DAMAGE` → false เมื่ออยู่ใน lobby)
+- **หมายเหตุ main/find:** difficulty hard ไม่ได้ทำให้หลอดลดเร็วขึ้น — หลอดจะลดหลัง **saturation (ค่าซ่อน)** หมดก่อน (saturation ได้จากการกิน เช่น golden carrot ~14.4) แล้วจึงลด food; sprint ~0.1 exhaustion/เมตร และ 4 exhaustion = 1 saturation
 
 ### 4.5 ตาย/เกิดใหม่ → lobby
 - ผู้เล่นตายแล้ว respawn ไป lobby เสมอ (ถ้ามีโลก lobby)

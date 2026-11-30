@@ -84,6 +84,27 @@
 
 ---
 
+## ปัญหา 5: main / find วิ่งแล้วหลอดอาหารไม่ลด (ทั้งที่ hard)
+
+### ตรวจแล้ว
+- difficulty: main = **hard**, find (`worlds/find/level.dat`) = **hard**, lobby = normal — ไม่มี Peaceful
+- gamemode: survival (`playerGameType=0`), abilities ปกติ
+- ไม่มีมอดใดแตะ `FoodData` (grep ทุก jar แล้ว)
+- ข้อมูลผู้เล่น: food = 20, **saturation = 14–19**, exhaustion = 0.09–2.37
+
+### สาเหตุ (พฤติกรรม vanilla ไม่ใช่บั๊ก)
+- `FoodData.tick()`: เมื่อ `exhaustionLevel > 4` → ลด **saturation ก่อน**; ถ้า saturation = 0 แล้วจึงลด `foodLevel` (และไม่ลดถ้า difficulty เป็น Peaceful)
+- saturation เป็นค่าซ่อน ไม่แสดงบนหลอดอาหาร — ได้จากการกิน (golden carrot ให้ saturation สูงถึง ~14.4)
+- sprint เพิ่ม exhaustion ~0.1/เมตร, 4 exhaustion = ลด saturation 1 → saturation 19 ต้อง sprint ต่อเนื่อง ~760 เมตร (หลายนาที) กว่าหลอดจะเริ่มลด
+- **difficulty hard ไม่ได้ทำให้อาหารลดเร็วขึ้น** — มีผลแค่ความเสียหายตอนอาหารหมด (starvation) เท่านั้น
+
+### แผน/ทางเลือก
+1. ยืนยันพฤติกรรม: sprint ต่อเนื่อง ~3 นาที (หรือเริ่มจาก saturation ต่ำ) แล้วดูหลอด
+2. ถ้าต้องการให้หลอดตอบสนองเร็วขึ้น: เพิ่มตัวเลือก **เคลียร์ saturation ตอนเข้า main/find** (`resetSaturationOnJoin`) — หลอดจะเริ่มลดหลังวิ่งไม่นาน แต่จะเสียประโยชน์ saturation buffer ของอาหาร
+3. ไม่แนะนำให้ปรับ exhaustion multiplier เพราะจะผิด vanilla
+
+---
+
 ## ลำดับการทำ
 1. เพิ่ม `worlds/find/world.json` (ปัญหา 2) — ✅ ทำแล้ว
 2. ปรับ guard lobby เป็นทุก 10 ticks (ปัญหา 1) — ✅ ทำแล้ว
