@@ -67,19 +67,19 @@
 ### 3.3 Lobby — ไม่มี mob เลย (3 ชั้นป้องกัน)
 1. **LobbySpawnMixin** — ยกเลิก `NaturalSpawner.spawnForChunk` เฉพาะ level lobby (ไม่แตะโลกอื่น)
 2. **Lobby mob guard** — ทุก 0.5 วินาที (10 ticks) ลบ `Mob` ทุกตัวใน lobby (ทั้ง monster, ambient อย่างค้างคาว และสัตว์ประดับของแมพ)
-3. **Difficulty Peaceful** ของโลก lobby — monster สร้างไม่ได้ตั้งแต่ต้น
+3. **Difficulty = normal** ของโลก lobby (เดิม peaceful) — เปลี่ยนเพื่อให้ระบบ hunger ทำงาน; mob ยังถูกบล็อกด้วย mixin + guard
 - Lobby ยังใช้ custom spawner เป็น `List.of()` (ไม่มี phantom/patrol/trader)
 
 ### 3.4 ไฟล์แมพ lobby ที่ปล่อยใน release
 - ตัด entity ที่เป็น mob ออกจากไฟล์แมพแล้ว (เหลือของตกแต่ง: cushion, glow_item_frame, item)
-- จุดเกิดในแมพ = `(0, -62, 0)`
+- จุดเกิดในแมพ = `(0, -60, 0)`
 
 ---
 
 ## 4. สรุปเรื่องที่คุย/แก้ล่าสุด
 
-### 4.1 จุดเกิด lobby — `(0, -62, 0)` ทุกครั้งที่เข้า
-- ทุกครั้งที่ join หรือตาย/เกิดใหม่ → teleport ไปจุดเกิด lobby `(0, -62, 0)`
+### 4.1 จุดเกิด lobby — `(0, -60, 0)` ทุกครั้งที่เข้า
+- ทุกครั้งที่ join หรือตาย/เกิดใหม่ → teleport ไปจุดเกิด lobby `(0, -60, 0)` (x=0, z=0 เท่านั้น)
 - มอดคำนวณจุดยืนปลอดภัยด้วย `WorldManager.findSafeLobbySpawn()`:
   - ใช้จุดเกิดจริงของโลก (level.dat) เป็นหลัก
   - force-load chunk รัศมี 3
@@ -96,7 +96,10 @@
 
 ### 4.4 หลอดอาหาร ( Food bar )
 - **ทุกโลกหลอดอาหารลดปกติ** — main, lobby และ find ใช้ระบบ hunger ของ vanilla เหมือนกัน
-- ก่อนหน้านี้ lobby เคยถูกเติมอาหารเป็น 20 ตลอดเวลา (กันหิวใน lobby) — **เอาออกแล้ว**
+- สาเหตุเดิมที่ lobby อาหารไม่ลด มี 2 ชั้น:
+  1. มอดเคยเติมอาหารเป็น 20 ตลอดเวลา → **เอาออกแล้ว**
+  2. โลก lobby เป็น difficulty **Peaceful** ซึ่ง `FoodData.tick()` จะไม่ลด hunger → **เปลี่ยนเป็น Normal แล้ว**
+- ตรวจสอบแล้ว: `execute in timesmp:lobby run difficulty` → `The difficulty is Normal`
 - ใน lobby แม้อาหารจะลดจนถึง 0 ก็ **ไม่ตายเพราะความหิว** เพราะมอดยกเลิก damage ทั้งหมดใน lobby (`ALLOW_DAMAGE` → false เมื่ออยู่ใน lobby)
 
 ### 4.5 ตาย/เกิดใหม่ → lobby
@@ -122,7 +125,7 @@
 ### 4.8 แมพ lobby (release `maplobby`)
 - ไฟล์: `world-lobby-2026-11-17.zip` (asset ใน release `maplobby`)
 - มีน้ำ/น้ำตกครบ (720 บล็อก)
-- spawn = `(0, -62, 0)`
+- spawn = `(0, -60, 0)`
 - ไม่มี mob ในไฟล์แมพ
 
 ---
