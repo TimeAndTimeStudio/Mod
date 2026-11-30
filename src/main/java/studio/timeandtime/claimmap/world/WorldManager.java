@@ -27,6 +27,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.village.VillageSiege;
+import net.minecraft.world.entity.npc.CatSpawner;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTraderSpawner;
+import net.minecraft.world.level.CustomSpawner;
+import net.minecraft.world.level.levelgen.PatrolSpawner;
+import net.minecraft.world.level.levelgen.PhantomSpawner;
 import net.minecraft.world.clock.ServerClockManager;
 import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.level.ChunkPos;
@@ -288,6 +297,7 @@ public final class WorldManager {
 		if (s.getTickCount() % 20 == 0) {
 			syncLobbyClock();
 			applyLobbyWeather();
+			guardLobbyMobs();
 		}
 		int now = s.getTickCount();
 		for (WorldDefinition def : new ArrayList<>(worlds.values())) {
@@ -575,7 +585,8 @@ public final class WorldManager {
 					loaded.worldDataAndGenSettings().genSettings().options().seed());
 			ServerLevel level = new ServerLevel(s, ((ServerLevelsAccessor) s).claimmap$executor(), access,
 					data.overworldData(),
-					def.dimensionKey(), stem, false, seed, List.of(), true);
+					def.dimensionKey(), stem, false, seed,
+					"lobby".equalsIgnoreCase(def.name()) ? List.of() : defaultCustomSpawners(s), true);
 
 			((ServerLevelsAccessor) s).claimmap$levels().put(def.dimensionKey(), level);
 			def.storageAccess = access;
@@ -588,6 +599,11 @@ public final class WorldManager {
 			if ("lobby".equalsIgnoreCase(def.name())) {
 				s.execute(() -> applyLobbyEnvironment(level));
 			}
+
+			// Custom worlds behave like the main overworld when it comes to
+			// phantoms, pillager patrols, village sieges, cats and wandering
+			// traders: they need the same custom spawner list. The lobby stays
+			// empty so no ambient/hostile mobs appear there.
 
 			// Prepare the spawn chunk before the first teleport request.
 			BlockPos spawn = spawnPos(level);
@@ -669,6 +685,52 @@ public final class WorldManager {
 			}
 		} catch (Throwable e) {
 			LOGGER.warn("[worlds] Could not repair leaked gamerules: {}", e.getMessage());
+		}
+	}
+
+	/**
+	 * Builds the same custom spawner list vanilla gives the overworld
+	 * (phantoms, pillager patrols, village sieges, cats, wandering traders),
+	 * so extra worlds such as {@code find} spawn mobs exactly like the main world.
+	 */
+	private List<CustomSpawner> defaultCustomSpawners(MinecraftServer s) {
+		List<CustomSpawner> spawners = new ArrayList<>();
+		spawners.add(new PhantomSpawner());
+		spawners.add(new PatrolSpawner());
+		spawners.add(new CatSpawner());
+		spawners.add(new VillageSiege());
+		try {
+			spawners.add(new WanderingTraderSpawner(
+					((studio.timeandtime.claimmap.mixin.MinecraftServerAccessor) s).claimmap$savedDataStorage()));
+		} catch (Throwable e) {
+			LOGGER.warn("[worlds] Could not create wandering trader spawner: {}", e.getMessage());
+		}
+		return spawners;
+	}
+
+	/**
+	 * Keeps the lobby free of spawned mobs (monsters and ambient mobs such as
+	 * bats). Natural spawn attempts are already cancelled by LobbySpawnMixin;
+	 * this is a safety net for any other spawn path (spawners, commands, mods).
+	 * The decorative creatures the lobby map ships with are kept.
+	 */
+	private void guardLobbyMobs() {
+		WorldDefinition def;
+		synchronized (worlds) {
+			def = worlds.get("lobby");
+		}
+		if (def == null || !def.loaded()) return;
+		ServerLevel level = def.level;
+		if (level == null) return;
+		List<Entity> toRemove = new ArrayList<>();
+		for (Entity entity : level.getAllEntities()) {
+			if (entity instanceof Mob mob
+					&& mob.getType().getCategory() != MobCategory.CREATURE) {
+				toRemove.add(entity);
+			}
+		}
+		for (Entity entity : toRemove) {
+			entity.discard();
 		}
 	}
 
