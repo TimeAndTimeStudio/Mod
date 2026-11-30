@@ -40,6 +40,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.dimension.LevelStem;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.LevelDataAndDimensions;
@@ -95,6 +96,8 @@ public final class WorldManager {
 	 * ticks. 24000 / 1728000 = 0.013888... ticks per tick.
 	 */
 	private static final float LOBBY_REAL_TIME_RATE = 24000f / (86400f * 20f);
+	/** Re-apply the real-world lobby weather at least this often (ticks). */
+	private static final long WEATHER_REAPPLY_TICKS = 600L;
 
 	private final ClaimMapConfig config;
 	private final RealWorldSync realWorld;
@@ -107,6 +110,7 @@ public final class WorldManager {
 	private volatile studio.timeandtime.claimmap.TeleportManager teleports;
 	private int tickCounter;
 	private RealWorldSync.Weather lastAppliedWeather;
+	private long lastWeatherAppliedTick;
 
 	public void attachTeleports(studio.timeandtime.claimmap.TeleportManager teleports) {
 		this.teleports = teleports;
@@ -195,6 +199,7 @@ public final class WorldManager {
 	public void start(MinecraftServer server) {
 		this.server = server;
 		this.stopping = false;
+		repairLeakedGamerules(server);
 		this.directory = resolveDirectory(server);
 		this.storageSource = LevelStorageSource.createDefault(server.getServerDirectory());
 		try {
@@ -624,20 +629,47 @@ public final class WorldManager {
 		MinecraftServer s = server;
 		if (s == null || level == null) return;
 		try {
+			// NOTE: In Minecraft 26.3 gamerules are server-wide
+			// (ServerLevel#getGameRules() delegates to MinecraftServer#getGameRules()),
+			// so /gamerule commands cannot be scoped to the lobby: running
+			// "gamerule spawn_mobs false" here used to disable natural mob spawning
+			// in every world (including the main world). Lobby mob spawning is
+			// blocked per-level by LobbySpawnMixin instead.
 			CommandSourceStack source = s.createCommandSourceStack()
 					.withLevel(level)
 					.withSuppressedOutput();
-			s.getCommands().performPrefixedCommand(source, "gamerule spawn_mobs false");
-			s.getCommands().performPrefixedCommand(source, "gamerule advance_weather false");
-			s.getCommands().performPrefixedCommand(source, "gamerule locator_bar false");
 			// Neutral starting state; the real weather is applied as soon as the
 			// first external reading is available.
 			s.getCommands().performPrefixedCommand(source, "weather clear");
 			lastAppliedWeather = null;
+			lastWeatherAppliedTick = 0L;
 		} catch (Throwable e) {
-			LOGGER.warn("[worlds] Could not apply lobby gamerules: {}", e.getMessage());
+			LOGGER.warn("[worlds] Could not apply lobby environment: {}", e.getMessage());
 		}
 		setupLobbyClock(s);
+	}
+
+	/**
+	 * Repairs gamerules that older builds disabled server-wide while trying to
+	 * configure the lobby only. Minecraft 26.3 has one game-rule set per server,
+	 * so "gamerule spawn_mobs false" / "gamerule advance_weather false" leaked out
+	 * of the lobby and stopped natural mob spawning (day and night) and weather
+	 * cycles in every world. Restore the vanilla defaults once at startup.
+	 */
+	private void repairLeakedGamerules(MinecraftServer s) {
+		try {
+			GameRules rules = s.getGameRules();
+			if (!rules.getBoolean(GameRules.SPAWN_MOBS)) {
+				rules.set(GameRules.SPAWN_MOBS, true, s);
+				LOGGER.warn("[worlds] Re-enabled natural mob spawning (an old lobby rule had disabled it server-wide)");
+			}
+			if (!rules.getBoolean(GameRules.ADVANCE_WEATHER)) {
+				rules.set(GameRules.ADVANCE_WEATHER, true, s);
+				LOGGER.warn("[worlds] Re-enabled vanilla weather advancement (an old lobby rule had disabled it server-wide)");
+			}
+		} catch (Throwable e) {
+			LOGGER.warn("[worlds] Could not repair leaked gamerules: {}", e.getMessage());
+		}
 	}
 
 	/**
@@ -723,7 +755,7 @@ public final class WorldManager {
 	/**
 	 * Applies the real-world weather fetched by {@link RealWorldSync} to the
 	 * lobby level only. Weather commands are given a long duration so the
-	 * state persists between polls ({@code advance_weather} is off anyway).
+	 * state persists between polls.
 	 */
 	private void applyLobbyWeather() {
 		if (!config.lobbyWeather) return;
@@ -737,7 +769,13 @@ public final class WorldManager {
 		ServerLevel level = def.level;
 		if (level == null) return;
 		RealWorldSync.Weather next = realWorld.weather();
-		if (!realWorld.weatherKnown() || next == lastAppliedWeather) return;
+		if (!realWorld.weatherKnown()) return;
+		// Weather advancement is a server-wide gamerule again (vanilla default), so
+		// the lobby's own weather may drift; re-apply the real-world state periodically.
+		if (next == lastAppliedWeather && lastWeatherAppliedTick != 0L
+				&& s.getTickCount() - lastWeatherAppliedTick < WEATHER_REAPPLY_TICKS) {
+			return;
+		}
 		String command = switch (next) {
 			case CLEAR -> "weather clear 1000000";
 			case RAIN -> "weather rain 1000000";
@@ -749,6 +787,7 @@ public final class WorldManager {
 					.withSuppressedOutput();
 			s.getCommands().performPrefixedCommand(source, command);
 			lastAppliedWeather = next;
+			lastWeatherAppliedTick = s.getTickCount();
 			LOGGER.info("[worlds] Lobby weather set to {} (real weather code {})", next, realWorld.weatherCode());
 		} catch (Throwable e) {
 			LOGGER.warn("[worlds] Could not apply lobby weather: {}", e.getMessage());
