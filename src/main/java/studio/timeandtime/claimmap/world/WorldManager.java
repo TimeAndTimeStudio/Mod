@@ -226,6 +226,12 @@ public final class WorldManager {
 			scanLocked();
 		}
 		checkAndPreloadLobby();
+		synchronized (worlds) {
+			WorldDefinition lobby = worlds.get("lobby");
+			if (lobby != null && lobby.level != null) {
+				ensureLobbySpawnSupport(lobby.level);
+			}
+		}
 		LOGGER.info("[worlds] Using {} ({} world(s), shared inventory)", directory, worlds.size());
 	}
 
@@ -695,7 +701,7 @@ public final class WorldManager {
 				}
 			}
 		}
-		LOGGER.debug("[worlds] Lobby spawn support at {} (placed {} barrier blocks)", center, placed);
+		LOGGER.info("[worlds] Lobby spawn support at {} (placed {} barrier blocks)", center, placed);
 	}
 
 	/**
