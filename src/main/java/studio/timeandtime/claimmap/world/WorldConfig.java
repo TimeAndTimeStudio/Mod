@@ -65,7 +65,7 @@ public record WorldConfig(
 				radius = Math.max(10, el.getAsInt());
 			}
 
-			LOGGER.info("[worlds] Loaded config for world '{}': gamemode={}, randomSpawn={}, radius={}",
+			LOGGER.debug("[worlds] Loaded config for world '{}': gamemode={}, randomSpawn={}, radius={}",
 					worldName, mode, randomSpawn, radius);
 			return new WorldConfig(mode, randomSpawn, radius);
 		} catch (Exception e) {

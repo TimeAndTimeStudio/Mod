@@ -42,12 +42,24 @@ public final class WorldSpawnProtection {
 	private static final Gson GSON = new Gson();
 	private static final int RANGE = 5000; // -5000 to +5000 (10000x10000 area)
 	private static final int PROTECTION_SECONDS = 30;
+	/**
+	 * Wait a few ticks after join/respawn before changing the player's level.
+	 * Teleporting in the same tick the player is added makes vanilla (and VMP)
+	 * see two copies of the same UUID and leaves VMP's section map without the
+	 * player, which surfaces as "Tried to update ServerPlayer ... when not in map".
+	 */
+	private static final long LOBBY_TELEPORT_DELAY_TICKS = 5L;
 
 	private final Path file;
 	private final Set<UUID> spawnedPlayers = new HashSet<>();
 	private final Map<UUID, Long> protectedUntil = new ConcurrentHashMap<>();
 	/** Players who just joined and may need the lobby teleport re-sent if the client drops it. */
 	private final Map<UUID, Long> lobbyTeleportRetryUntil = new ConcurrentHashMap<>();
+	/** Deferred lobby teleports: run only after the player has been fully added to the world. */
+	private final Map<UUID, PendingLobbyTeleport> pendingLobbyTeleports = new ConcurrentHashMap<>();
+
+	private record PendingLobbyTeleport(long dueTick, boolean firstTime) {
+	}
 
 	public WorldSpawnProtection(Path dataDir) {
 		this.file = dataDir.resolve("spawned-players.json");
@@ -71,7 +83,7 @@ public final class WorldSpawnProtection {
 
 			final boolean firstTime = isNew;
 			server.execute(() -> {
-				if (!player.isAlive()) return;
+				if (!player.isAlive() || player.isRemoved()) return;
 				var wm = ClaimMap.instance() != null ? ClaimMap.instance().worldManager() : null;
 				boolean hasLobby = wm != null && wm.hasLobbyWorld();
 				if (hasLobby) {
@@ -80,11 +92,13 @@ public final class WorldSpawnProtection {
 						if (wm != null && wm.hasMainWorldPosition(player.getUUID()) && player.level() == server.overworld()) {
 							wm.recordMainWorldPosition(player);
 						}
-						teleportToLobbySpawn(player, lobby, firstTime);
-						// Every join must end up at the lobby spawn. If the client
-						// drops the first teleport (still loading chunks), keep
-						// re-sending it for a few seconds.
-						lobbyTeleportRetryUntil.put(player.getUUID(), server.getTickCount() + 200L);
+						// Make vanilla respawn into the lobby from now on, so a death
+						// does not have to load the main world and then change level.
+						setLobbyRespawn(player, lobby);
+						// Teleport a few ticks later: changing level in the same tick
+						// the player is added creates a duplicate player entity and
+						// leaves VMP's player-section map out of sync.
+						scheduleLobbyTeleport(server, player.getUUID(), firstTime, LOBBY_TELEPORT_DELAY_TICKS);
 						return;
 					}
 				}
@@ -103,6 +117,8 @@ public final class WorldSpawnProtection {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			ServerPlayer player = handler.getPlayer();
 			if (player != null) {
+				lobbyTeleportRetryUntil.remove(player.getUUID());
+				pendingLobbyTeleports.remove(player.getUUID());
 				var wm = ClaimMap.instance() != null ? ClaimMap.instance().worldManager() : null;
 				if (wm != null) {
 					wm.recordPlayerCurrentWorldPosition(player);
@@ -130,6 +146,13 @@ public final class WorldSpawnProtection {
 				var wm = ClaimMap.instance() != null ? ClaimMap.instance().worldManager() : null;
 				if (wm != null) {
 					wm.clearPlayerWorldPositionOnDeath(player);
+					// Force the next respawn to be the lobby spawn. Vanilla applies
+					// this respawn config when the client asks to respawn, so the
+					// player loads the lobby directly and arrives instantly.
+					if (wm.hasLobbyWorld()) {
+						ServerLevel lobby = wm.getLobbyLevel();
+						if (lobby != null) setLobbyRespawn(player, lobby);
+					}
 				}
 			}
 		});
@@ -141,14 +164,27 @@ public final class WorldSpawnProtection {
 			if (hasLobby) {
 				ServerLevel lobby = wm.getLobbyLevel();
 				if (lobby != null) {
-					newPlayer.level().getServer().execute(() -> {
-						teleportToLobbySpawn(newPlayer, lobby, false);
-						// Death/respawn can hit the same "teleport dropped while the
-						// client loads the lobby" race as a normal join, so keep
-						// re-sending the spawn for a few seconds as well.
-						lobbyTeleportRetryUntil.put(newPlayer.getUUID(),
-								newPlayer.level().getServer().getTickCount() + 200L);
-					});
+					// The death handler already pointed the respawn config at the
+					// lobby, so vanilla normally lands the player here directly.
+					if (newPlayer.level() == lobby) {
+						BlockPos safe = lobbySpawnPos(lobby);
+						double dx = newPlayer.getX() - (safe.getX() + 0.5);
+						double dz = newPlayer.getZ() - (safe.getZ() + 0.5);
+						if (dx * dx + dz * dz < 9.0) {
+							// Vanilla respawned directly into the lobby via the respawn
+							// config set at death; no level change event fires here.
+							if (!newPlayer.permissions().hasPermission(
+									net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN)) {
+								newPlayer.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
+							}
+							clearProtection(newPlayer);
+							newPlayer.sendSystemMessage(Component.literal(
+									"§a[Lobby] คุณเกิดใหม่ที่ Lobby (พิมพ์ §f/main §aเพื่อไปโลกหลัก)"));
+							return;
+						}
+					}
+					var server = newPlayer.level().getServer();
+					scheduleLobbyTeleport(server, newPlayer.getUUID(), false, LOBBY_TELEPORT_DELAY_TICKS);
 					return;
 				}
 			}
@@ -232,38 +268,115 @@ public final class WorldSpawnProtection {
 				}
 			}
 		}
-		// Every join must end up at the lobby spawn: re-send the teleport until the
-		// client has actually been moved (covers teleport packets dropped while the
-		// client is still loading the lobby chunks).
 		var server = ClaimMap.getServer();
-		if (server != null && !lobbyTeleportRetryUntil.isEmpty()) {
+		if (server != null) {
+			processPendingLobbyTeleports(server);
 			long tick = server.getTickCount();
 			for (var it = lobbyTeleportRetryUntil.entrySet().iterator(); it.hasNext(); ) {
 				var entry = it.next();
-				ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-				if (player == null || tick > entry.getValue()
-						|| !(player.level() instanceof ServerLevel lobbyLevel)
-						|| !studio.timeandtime.claimmap.world.WorldManager.isLobby(lobbyLevel)) {
+				UUID uuid = entry.getKey();
+				ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+				if (player == null || tick > entry.getValue()) {
 					it.remove();
 					continue;
 				}
-				BlockPos safe = studio.timeandtime.claimmap.world.WorldManager.findSafeLobbySpawn(lobbyLevel);
-				double dx = player.getX() - (safe.getX() + 0.5);
-				double dz = player.getZ() - (safe.getZ() + 0.5);
-				double dy = player.getY() - safe.getY();
-				if (dx * dx + dz * dz < 64.0 && Math.abs(dy) < 8.0) {
+				// A deferred teleport for this player is already queued; do not
+				// race it with a second level change.
+				if (pendingLobbyTeleports.containsKey(uuid)) continue;
+				var wm = ClaimMap.instance() != null ? ClaimMap.instance().worldManager() : null;
+				if (wm == null || !wm.hasLobbyWorld()) {
 					it.remove();
 					continue;
 				}
-				if (tick % 20 == 0) {
-					player.teleportTo(lobbyLevel, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
-							Set.of(), player.getYRot(), player.getXRot(), true);
+				ServerLevel lobbyLevel = wm.getLobbyLevel();
+				if (lobbyLevel == null) {
+					it.remove();
+					continue;
+				}
+				BlockPos safe = lobbySpawnPos(lobbyLevel);
+				if (player.level() == lobbyLevel) {
+					double dx = player.getX() - (safe.getX() + 0.5);
+					double dz = player.getZ() - (safe.getZ() + 0.5);
+					double dy = player.getY() - safe.getY();
+					if (dx * dx + dz * dz < 64.0 && Math.abs(dy) < 8.0) {
+						it.remove();
+						continue;
+					}
+					if (tick % 20 == 0) {
+						player.teleportTo(lobbyLevel, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
+								Set.of(), player.getYRot(), player.getXRot(), true);
+					}
+				} else if (tick % 20 == 0) {
+					// The first attempt failed (or the client dropped it). Retry the
+					// level change rather than giving up and leaving the player in
+					// the old world until the next reconnect.
+					teleportToLobbySpawn(player, lobbyLevel, false);
 				}
 			}
 		}
 	}
 
+	/** Queues a lobby teleport after the player has been fully added to the server. */
+	private void scheduleLobbyTeleport(net.minecraft.server.MinecraftServer server, UUID uuid,
+			boolean firstTime, long delayTicks) {
+		if (server == null || uuid == null) return;
+		pendingLobbyTeleports.put(uuid,
+				new PendingLobbyTeleport(server.getTickCount() + Math.max(1L, delayTicks), firstTime));
+	}
+
+	private void processPendingLobbyTeleports(net.minecraft.server.MinecraftServer server) {
+		long tick = server.getTickCount();
+		for (var it = pendingLobbyTeleports.entrySet().iterator(); it.hasNext(); ) {
+			var entry = it.next();
+			PendingLobbyTeleport pending = entry.getValue();
+			if (tick < pending.dueTick()) continue;
+			it.remove();
+			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+			if (player == null || player.isRemoved() || !player.isAlive()) continue;
+			var wm = ClaimMap.instance() != null ? ClaimMap.instance().worldManager() : null;
+			if (wm == null || !wm.hasLobbyWorld()) continue;
+			ServerLevel lobby = wm.getLobbyLevel();
+			if (lobby == null) continue;
+
+			BlockPos safe = lobbySpawnPos(lobby);
+			if (player.level() == lobby) {
+				double dx = player.getX() - (safe.getX() + 0.5);
+				double dz = player.getZ() - (safe.getZ() + 0.5);
+				double dy = player.getY() - safe.getY();
+				if (dx * dx + dz * dz < 9.0 && Math.abs(dy) < 6.0) continue;
+			}
+			teleportToLobbySpawn(player, lobby, pending.firstTime());
+			lobbyTeleportRetryUntil.put(entry.getKey(), tick + 200L);
+		}
+	}
+
+	/** The lobby's configured spawn point, without scanning chunks or adding tickets. */
+	private static BlockPos lobbySpawnPos(ServerLevel lobby) {
+		if (lobby == null) return BlockPos.ZERO;
+		BlockPos pos = lobby.getRespawnData().pos();
+		return pos != null ? pos : new BlockPos(0, lobby.getMinY() + 2, 0);
+	}
+
+	/**
+	 * Points the player's respawn at the lobby spawn. Vanilla will then load the
+	 * lobby directly when the client asks to respawn, instead of spawning in the
+	 * old world first and being moved with a second cross-dimension teleport.
+	 */
+	private static void setLobbyRespawn(ServerPlayer player, ServerLevel lobby) {
+		if (player == null || lobby == null) return;
+		// Use the map's fixed spawn point. It is kept loaded by the lobby's
+		// PLAYER_SPAWN ticket; scanning for a safe spot here would add another
+		// ticket on every join/death.
+		BlockPos spawn = lobbySpawnPos(lobby);
+		net.minecraft.world.level.storage.LevelData.RespawnData data =
+				net.minecraft.world.level.storage.LevelData.RespawnData.of(
+						lobby.dimension(), spawn, 0f, 0f);
+		player.setRespawnPosition(
+				new net.minecraft.server.level.ServerPlayer.RespawnConfig(data, true), false);
+	}
+
 	public static void teleportToLobbySpawn(ServerPlayer player, ServerLevel lobby, boolean firstTime) {
+		if (player == null || lobby == null || player.isRemoved() || !player.isAlive()) return;
 		// Use the same safe spawn calculation as the /lobby command so both
 		// paths land on solid ground instead of y=64 (mid-air) or a tree top.
 		BlockPos safe = studio.timeandtime.claimmap.world.WorldManager.findSafeLobbySpawn(lobby);
@@ -277,6 +390,7 @@ public final class WorldSpawnProtection {
 		} else {
 			player.teleportTo(lobby, target.x, target.y, target.z, Set.of(), player.getYRot(), player.getXRot(), true);
 		}
+		setLobbyRespawn(moved, lobby);
 
 		if (!moved.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN)) {
 			moved.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);

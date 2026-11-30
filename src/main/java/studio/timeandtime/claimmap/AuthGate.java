@@ -433,7 +433,7 @@ public final class AuthGate {
 					true,
 					Optional.ofNullable(prompt)
 			));
-			ClaimMap.LOGGER.info("[timesmp] Pushed resource pack to {}", state.name);
+			ClaimMap.LOGGER.debug("[timesmp] Pushed resource pack to {}", state.name);
 		} catch (Throwable t) {
 			ClaimMap.LOGGER.warn("[timesmp] Could not push resource pack: {}", t.getMessage());
 		}

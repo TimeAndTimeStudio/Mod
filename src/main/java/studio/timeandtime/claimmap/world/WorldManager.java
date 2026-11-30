@@ -835,8 +835,8 @@ public final class WorldManager {
 		if (!realWorld.weatherKnown()) return;
 		// Weather advancement is a server-wide gamerule again (vanilla default), so
 		// the lobby's own weather may drift; re-apply the real-world state periodically.
-		if (next == lastAppliedWeather && lastWeatherAppliedTick != 0L
-				&& s.getTickCount() - lastWeatherAppliedTick < WEATHER_REAPPLY_TICKS) {
+		boolean changed = next != lastAppliedWeather || lastWeatherAppliedTick == 0L;
+		if (!changed && s.getTickCount() - lastWeatherAppliedTick < WEATHER_REAPPLY_TICKS) {
 			return;
 		}
 		String command = switch (next) {
@@ -851,7 +851,11 @@ public final class WorldManager {
 			s.getCommands().performPrefixedCommand(source, command);
 			lastAppliedWeather = next;
 			lastWeatherAppliedTick = s.getTickCount();
-			LOGGER.info("[worlds] Lobby weather set to {} (real weather code {})", next, realWorld.weatherCode());
+			if (changed) {
+				LOGGER.info("[worlds] Lobby weather set to {} (real weather code {})", next, realWorld.weatherCode());
+			} else {
+				LOGGER.debug("[worlds] Refreshed lobby weather {} (real weather code {})", next, realWorld.weatherCode());
+			}
 		} catch (Throwable e) {
 			LOGGER.warn("[worlds] Could not apply lobby weather: {}", e.getMessage());
 		}
