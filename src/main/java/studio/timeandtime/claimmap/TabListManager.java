@@ -1,11 +1,9 @@
 package studio.timeandtime.claimmap;
 
-import com.mojang.authlib.GameProfile;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameType;
 
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -22,6 +20,10 @@ import java.util.UUID;
  * refreshes a player's list entry on join, so the entry is re-broadcast whenever
  * the label changes (for example after a /wo warp) and periodically to undo any
  * vanilla refresh that would otherwise drop the world prefix.
+ *
+ * <p>26.3's {@code ServerPlayer#getTabListDisplayName}/{@code getTabListOrder}
+ * are constant stubs with no backing fields, so {@link mixin.ServerPlayerTabListMixin}
+ * feeds the values computed here into every {@code ClientboundPlayerInfoUpdatePacket.Entry}.
  */
 public final class TabListManager {
 	private static final int REFRESH_TICKS = 200;
@@ -42,12 +44,11 @@ public final class TabListManager {
 		}
 		for (ServerPlayer player : players) {
 			String world = worldName(player);
-			int order = order(world);
-			String key = world + '\u0000' + order;
+			String key = world + '\u0000' + order(world);
 			Sent prev = lastSent.get(player.getUUID());
 			if (prev != null && prev.key().equals(key) && now - prev.tick() < REFRESH_TICKS) continue;
 			lastSent.put(player.getUUID(), new Sent(key, now));
-			broadcast(server, player, displayName(world, player), order);
+			refresh(server, player);
 		}
 		// Forget players that logged out so a re-join starts clean.
 		lastSent.keySet().removeIf(uuid -> server.getPlayerList().getPlayer(uuid) == null);
@@ -58,24 +59,30 @@ public final class TabListManager {
 		if (uuid != null) lastSent.remove(uuid);
 	}
 
-	private static void broadcast(MinecraftServer server, ServerPlayer player, Component name, int order) {
-		GameProfile profile = player.getGameProfile();
-		ClientboundPlayerInfoUpdatePacket.Entry entry = new ClientboundPlayerInfoUpdatePacket.Entry(
-				player.getUUID(), profile, true, 0, GameType.SURVIVAL, name, true, order, null);
+	private static void refresh(MinecraftServer server, ServerPlayer player) {
 		ClientboundPlayerInfoUpdatePacket packet = new ClientboundPlayerInfoUpdatePacket(
 				EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME,
 						ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LIST_ORDER),
-				List.of(entry));
+				List.of(player));
 		server.getPlayerList().broadcastAll(packet);
 	}
 
-	private static Component displayName(String world, ServerPlayer player) {
+	/** Tab list name for one player; used by the ServerPlayer mixin. */
+	public static Component displayNameFor(ServerPlayer player) {
+		if (player == null || player.level() == null) return null;
+		String world = worldName(player);
 		String color = switch (world) {
 			case "lobby" -> "§e";
 			case "main" -> "§a";
 			default -> "§b";
 		};
 		return Component.literal(color + "[" + world + "] §f" + player.getScoreboardName());
+	}
+
+	/** Tab list sort order for one player; used by the ServerPlayer mixin. */
+	public static int orderFor(ServerPlayer player) {
+		if (player == null || player.level() == null) return 0;
+		return order(worldName(player));
 	}
 
 	private static int order(String world) {
