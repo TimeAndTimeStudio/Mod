@@ -14,6 +14,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.storage.LevelResource;
+import studio.timeandtime.claimmap.skin.SkinRestorerService;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -45,7 +46,6 @@ public final class ScoreboardGui {
 	private static final int NEXT_SLOT = 50;
 	private static final int DEATHS_SLOT = 45;
 	private static final int MONEY_SLOT = 49;
-	private static final int CLOSE_SLOT = 53;
 
 	private ScoreboardGui() {
 	}
@@ -105,10 +105,6 @@ public final class ScoreboardGui {
 					Component.literal("§e§lหน้าถัดไป →"),
 					List.of(Component.literal("§7ไปหน้า " + (start / PAGE_SIZE + 2)))));
 		}
-		container.setItem(CLOSE_SLOT, GuiButtons.button(GuiButtons.BACK,
-				Component.literal("§c§lปิด"),
-				List.of(Component.literal("§7ปิดกระดานคะแนน"))));
-
 		VirtualChestMenu.open(
 				player,
 				Component.literal("§8กระดานคะแนน (Scoreboard)"),
@@ -128,8 +124,6 @@ public final class ScoreboardGui {
 					} else if (slotIndex == NEXT_SLOT && end < rows.size()) {
 						sp.closeContainer();
 						open(sp, accounts, economy, config, activePage, start + PAGE_SIZE);
-					} else if (slotIndex == CLOSE_SLOT) {
-						sp.closeContainer();
 					}
 				},
 				null
@@ -185,8 +179,10 @@ public final class ScoreboardGui {
 	private static ItemStack entry(Row row, int rank, int page, String currency) {
 		ItemStack stack = new ItemStack(Items.PLAYER_HEAD);
 		try {
-			stack.set(DataComponents.PROFILE,
-					ResolvableProfile.createResolved(new GameProfile(row.uuid(), row.name())));
+			// Use the server's local skin file (config/timesmp/skins/<name>.png)
+			// so the head shows the same skin as the player does in-game.
+			GameProfile profile = SkinRestorerService.applySkin(new GameProfile(row.uuid(), row.name()));
+			stack.set(DataComponents.PROFILE, ResolvableProfile.createResolved(profile));
 		} catch (RuntimeException ignored) {
 			// A broken/legacy name must never stop the leaderboard from opening.
 		}
