@@ -95,6 +95,16 @@ public final class WorldSpawnProtection {
 						// Make vanilla respawn into the lobby from now on, so a death
 						// does not have to load the main world and then change level.
 						setLobbyRespawn(player, lobby);
+						// The login mixin already places the player in the lobby,
+						// so no level-change event fires for this join. Apply the
+						// lobby rules here instead.
+						if (player.level() == lobby) {
+							if (!player.permissions().hasPermission(
+									net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN)) {
+								player.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
+							}
+							clearProtection(player);
+						}
 						// Teleport a few ticks later: changing level in the same tick
 						// the player is added creates a duplicate player entity and
 						// leaves VMP's player-section map out of sync.

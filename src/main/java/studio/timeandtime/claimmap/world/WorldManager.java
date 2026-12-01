@@ -99,7 +99,8 @@ import java.util.concurrent.TimeoutException;
  */
 public final class WorldManager {
 	/** The lobby spawn is a fixed contract, independent of runtime level data. */
-	public static final BlockPos LOBBY_SPAWN = new BlockPos(0, -60, 0);
+	/** Fixed lobby spawn: feet stand directly on top of the y=-63 floor. */
+	public static final BlockPos LOBBY_SPAWN = new BlockPos(0, -62, 0);
 	private static final Logger LOGGER = LoggerFactory.getLogger("timesmp-worlds");
 	private static final String DIMENSION_NAMESPACE = "timesmp";
 	/**
@@ -228,12 +229,6 @@ public final class WorldManager {
 			scanLocked();
 		}
 		checkAndPreloadLobby();
-		synchronized (worlds) {
-			WorldDefinition lobby = worlds.get("lobby");
-			if (lobby != null && lobby.level != null) {
-				ensureLobbySpawnSupport(lobby.level);
-			}
-		}
 		LOGGER.info("[worlds] Using {} ({} world(s), shared inventory)", directory, worlds.size());
 	}
 
@@ -674,35 +669,6 @@ public final class WorldManager {
 			LOGGER.warn("[worlds] Could not apply lobby environment: {}", e.getMessage());
 		}
 		setupLobbyClock(s);
-		ensureLobbySpawnSupport(level);
-	}
-
-	/**
-	 * The lobby floor is at y=-63 while the configured spawn is (0,-60,0).
-	 * Without a support block the player falls to y=-62 and no longer stands on
-	 * the promised spawn. A small invisible barrier pad at y=-61 keeps the
-	 * feet exactly at y=-60 without changing the visible map.
-	 */
-	private static void ensureLobbySpawnSupport(ServerLevel level) {
-		if (level == null) return;
-		BlockPos base = LOBBY_SPAWN;
-		BlockPos center = new BlockPos(base.getX(), base.getY() - 1, base.getZ());
-		level.getChunkSource().addTicketWithRadius(TicketType.PLAYER_SPAWN,
-				new ChunkPos(center.getX() >> 4, center.getZ() >> 4), 2);
-		// Force the spawn chunk to load before writing barriers; otherwise a
-		// setBlock during the first lobby tick can be lost on some chunk states.
-		level.getChunkSource().getChunk(center.getX() >> 4, center.getZ() >> 4, ChunkStatus.FULL, true);
-		int placed = 0;
-		for (int dx = -1; dx <= 1; dx++) {
-			for (int dz = -1; dz <= 1; dz++) {
-				BlockPos pos = new BlockPos(center.getX() + dx, center.getY(), center.getZ() + dz);
-				if (level.getBlockState(pos).isAir()) {
-					level.setBlock(pos, Blocks.BARRIER.defaultBlockState(), 3);
-					placed++;
-				}
-			}
-		}
-		LOGGER.info("[worlds] Lobby spawn support at {} (placed {} barrier blocks)", center, placed);
 	}
 
 	/**
@@ -1044,7 +1010,7 @@ public final class WorldManager {
 			if (ClaimMap.instance() != null && ClaimMap.instance().spawnProtection() != null) {
 				ClaimMap.instance().spawnProtection().clearProtection(moved);
 				// /lobby must verify that the client actually accepted the exact
-				// (0,-60,0) spawn; the /lobby path had no retry before.
+				// lobby spawn; the /lobby path had no retry before.
 				ClaimMap.instance().spawnProtection().verifyLobbySpawn(moved, 40L);
 			}
 			ActionBar.send(moved, "ย้ายไปโลก Lobby (พิมพ์ /main เพื่อไปโลกหลัก) แล้ว");
@@ -1231,9 +1197,8 @@ public final class WorldManager {
 		if (chunk == null) {
 			return new BlockPos(x, fallbackY, z);
 		}
-		// Honour the map's spawn exactly when the feet/head blocks are clear
-		// (the lobby spawn is (0,-60,0), a couple of blocks above the floor);
-		// gravity settles the player onto the ground right below.
+		// Honour the map's spawn exactly when the feet/head blocks are clear.
+		// The lobby spawn is (0,-62,0), standing on the y=-63 floor.
 		if (isClearAt(chunk, x, base.getY(), z)) {
 			return new BlockPos(x, base.getY(), z);
 		}
@@ -1350,6 +1315,24 @@ public final class WorldManager {
 			teleportToMainWorld(p);
 			return 1;
 		}));
+
+		dispatcher.register(Commands.literal("wo")
+				.executes(ctx -> runWorldSelect(ctx.getSource(), ""))
+				.then(Commands.argument("query", StringArgumentType.greedyString())
+						.executes(ctx -> runWorldSelect(ctx.getSource(),
+								StringArgumentType.getString(ctx, "query")))));
+	}
+
+	private int runWorldSelect(CommandSourceStack source, String query) {
+		ServerPlayer player = source.getPlayer();
+		if (player != null) {
+			WorldSelectGui.open(player, this, config, query, 0);
+			return 1;
+		}
+		for (Component line : WorldSelectGui.textList(this, query)) {
+			source.sendSuccess(() -> line, false);
+		}
+		return 1;
 	}
 
 	private int createCommand(CommandSourceStack source, String name) {

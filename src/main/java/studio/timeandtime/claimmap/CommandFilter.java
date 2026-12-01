@@ -16,7 +16,7 @@ public final class CommandFilter {
 			"claim", "timesmp", "map", "help",
 			"sethome", "delhome", "home",
 			"tpa", "tpaccept", "tpdeny", "tpacancel",
-			"main"
+			"main", "sb", "wo"
 	);
 
 	public static final Set<String> ALLOWED_WHISPER_COMMANDS = Set.of(
