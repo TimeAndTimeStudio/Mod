@@ -1530,7 +1530,7 @@ public final class WorldManager {
 		source.sendSuccess(() -> Component.literal("§6[mobcheck] spawn_mobs=" + spawnMobs
 				+ " spawn_monsters=" + spawnMonsters
 				+ " spawner_blocks_work=" + spawnerBlocks
-				+ " difficulty=" + s.getDifficulty()), false);
+				+ " difficulty=" + s.getWorldData().getDifficulty()), false);
 
 		List<ServerLevel> levels = new ArrayList<>();
 		if (s.overworld() != null) levels.add(s.overworld());
