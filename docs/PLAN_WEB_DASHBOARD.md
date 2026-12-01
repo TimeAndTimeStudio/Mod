@@ -1,6 +1,7 @@
 # Plan: Server Status Web Dashboard (players / activity / CPU-RAM)
 
-> Status: **implemented and deployed** (2026-12-01) — build `668859f`, jar sha256 `d45ceeb...`
+> Status: **implemented and deployed** (2026-12-01) — build `a5ebd0b`, jar sha256 `ccbc878...`
+> (initial release `668859f`; redesigned page + CSV export added 2026-12-01)
 > Goal: one simple **read-only** web page to watch Time SMP live and look back at history.
 >
 > **Hard constraint: Java only.** The dashboard is served by the mod's own
@@ -12,6 +13,8 @@
 - `http://<host>:8010/` — English, read-only, auto-refresh every 2s
 - `GET /api/status` — live snapshot (players/worlds/threads/processes/TPS/RAM/CPU)
 - `GET /api/history?range=1h|6h|24h|7d` — downsampled history from JSONL
+- `GET /api/history.csv?range=1h|6h|24h|7d` — CSV download (same downsampling)
+- `GET /api/players.csv`, `GET /api/worlds.csv` — CSV export of the live snapshot
 - `GET /healthz`
 - History files: `config/timesmp/status/history-YYYY-MM-DD.jsonl` (1 sample/minute, 7-day retention)
 - Config keys live in `config/timesmp/timesmp.properties` (`statusWeb*`, `statusHistory*`)

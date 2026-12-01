@@ -272,7 +272,8 @@ for each blockPos:
 ## 8) หน้าเว็บสถานะเซิร์ฟเวอร์ (ผู้เล่น / กิจกรรม / CPU-RAM)
 
 > แผนฉบับเต็ม: `docs/PLAN_WEB_DASHBOARD.md`
-> สถานะ: **ลงมือและ deploy แล้ว** (2026-12-01) — build `668859f`, jar sha256 `d45ceeb...`, เปิดที่พอร์ต 8010
+> สถานะ: **ลงมือและ deploy แล้ว** (2026-12-01) — build `a5ebd0b`, jar sha256 `ccbc878...`, เปิดที่พอร์ต 8010
+> (รีดีไซน์หน้าเว็บ + CSV export ต่อยอดในหัวข้อ 9)
 
 - หน้าเว็บ read-only หน้าเดียว แสดงจำนวนผู้เล่นแต่ละโลก, ผู้เล่นกำลังทำอะไร/อยู่ไหน, และ CPU/RAM
 - ทำในม็อด: `StatusCollector` (snapshot ทุก 1 วิ) + `StatusHttpServer` (JDK `com.sun.net.httpserver`, bind `127.0.0.1` ค่าเริ่มต้น)
@@ -281,3 +282,16 @@ for each blockPos:
 - ทําครบ: ผู้เล่น/โลก/พื้นที่เขต (ไม่โชว์พิกัด), กิจกรรม/AFK, CPU-RAM ทั้ง JVM/thread/ต่อโลก/host process, กราฟสด+ย้อนหลัง (1h/6h/24h/7d), UI อังกฤษ
 - ไฟล์ประวัติ: `config/timesmp/status/history-YYYY-MM-DD.jsonl` (1 นาที/จุด, เก็บ 7 วัน)
 
+---
+
+## 9) หน้าเว็บสถานะ: รีดีไซน์ + Export CSV
+
+> แผนฉบับเต็ม: `docs/PLAN_STATUS_CSV_REDESIGN.md`
+> สถานะ: **deploy แล้ว (2026-12-01)** — build `a5ebd0b`, jar sha256 `ccbc878...`
+
+- **CSV export** (Java ล้วน, ติด `Content-Disposition` ให้ดาวน์โหลด):
+  - `/api/history.csv?range=1h|6h|24h|7d` — time series ต่อ bucket (`time_iso,unix_ms,tps,mspt_ms,...` + world ละ `_players`/`_mspt`)
+  - `/api/players.csv` — ผู้เล่นออนไลน์ (world/area/biome/health/food/ping/activity ไม่มีพิกัด)
+  - `/api/worlds.csv` — สรุปต่อโลก
+- **รีดีไซน์หน้าเว็บ** (`web/status.html`): KPI cards + sparkline, การ์ดโลก, การ์ดผู้เล่น (avatar/แถบ HP-food/recent actions), กราฟมี hover tooltip, ปุ่ม Export CSV
+- ทดสอบแล้ว: CSV row ตรงกับ JSON ทุก range, เปิดด้วย `csv` module ได้, ไม่มีพิกัด x/y/z รั่ว

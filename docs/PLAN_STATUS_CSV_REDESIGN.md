@@ -1,6 +1,6 @@
 # Plan — Status Dashboard: CSV export + visual redesign
 
-> Status: **planned** (2026-12-01). Owner: Time SMP mod (`studio.timeandtime.claimmap.status`).
+> Status: **implemented and deployed** (2026-12-01) — build `a5ebd0b`, jar sha256 `ccbc878...`.
 > ต่อจาก `PLAN_WEB_DASHBOARD.md` (ตัว dashboard เดิม deploy แล้วที่พอร์ต 8010)
 
 ## เป้าหมาย
