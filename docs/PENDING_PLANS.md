@@ -1,7 +1,7 @@
 # แผนงานที่ยังไม่ลงมือ (Pending Plans)
 
 > วันที่รวบรวม: 2026-12-01
-> สถานะ: **แผน 1–3 ลงมือและ deploy แล้ว (2026-12-01)** — เหลือแค่ทดสอบกับผู้เล่นจริง
+> สถานะ: **แผน 1–3 และงานชุด 7 ลงมือและ deploy แล้ว (2026-12-01)** — เหลือแค่ทดสอบกับผู้เล่นจริง
 > ไฟล์นี้เก็บไว้เป็นบันทึกว่าแต่ละแผนทำอะไรไปแล้ว
 >
 > งานชุดใหม่ (บ้านคิดเงิน / `/wo` main / find mob / หน้าเขตที่ดิน / หันหน้า Lobby)
@@ -253,4 +253,17 @@ for each blockPos:
 
 - ไอเท็มที่ไม่มีราคาใน `prices.json` (ส่วนใหญ่เป็นของ creative-only เช่น barrier/bedrock/command_block) ยังขายไม่ได้ — ไม่เพิ่ม fallback เพื่อกันการสร้างเงินจากของที่ไม่ได้มาจากเกมปกติ
 - ต้องยืนยันกับผู้เล่น: Tab เห็นกลุ่มโลก, `/wo` วาร์ปแล้วหน้า GUI ปิด, ยา/ดาบสึก/เกราะสึกขายได้ราคาตามหลอด, `/sell all` ยอดตรง
+
+---
+
+## 7) Tab แยกตามโลก / วาร์ปแล้วปิด UI / ขายไอเท็มได้ทุกอย่าง
+
+> แผนฉบับเต็ม: `docs/PLAN_TABLIST_WARP_UI_SELL_ALL.md`
+> สถานะ: **deploy แล้ว (2026-12-01)** — build `7f41242`/`c5ab55b`, jar sha256 `c5722a2b...`, startup ไม่มี ERROR/mixin error; รอทดสอบกับผู้เล่นจริง
+
+- **Tab แยกโลก**: `TabListManager` + `ServerPlayerTabListMixin` แสดงชื่อ `[lobby]`, `[main]`, `[world]` และตั้ง listOrder ให้ผู้เล่นโลกเดียวกันเรียงติดกัน; refresh เมื่อเปลี่ยนโลกและทุก 200 ticks
+  - 26.3 `ServerPlayer#getTabListDisplayName`/`getTabListOrder` เป็น stub คืน null/0 และไม่มี field ให้ set จึงต้องใช้ mixin inject ที่ getter (ถูกเรียกจาก `ClientboundPlayerInfoUpdatePacket.Entry(ServerPlayer)` เท่านั้น)
+- **วาร์ปแล้วปิด UI**: `WorldSelectGui.teleport` เรียก `player.closeContainer()` ก่อนวาร์ปทุกเส้นทาง
+- **ขายได้ทุกไอเท็ม**: เลิกใช้ `isPlain` กรองการขาย, เพิ่ม `ItemCodecs.durabilityFactor` + `ShopManager.sellValue` คิดเงินตามหลอด durability ที่เหลือ, `/sell all` สรุปยอดจริง, `PriceGui` แสดงมูลค่าจริงในกระเป๋า
+- ไอเท็มที่ไม่มีราคา (ของ creative-only เช่น barrier/bedrock) ยังขายไม่ได้ตามเดิม
 
