@@ -237,3 +237,20 @@ for each blockPos:
 - เดิม `Protection.isLobbyInteraction` อนุญาตแค่ประตู (`DOORS`), รั้ว (`FENCE_GATES`), ปุ่ม, แป้นเหยียบ และคันโยก — **trapdoor ถูกตัดออก** ใน commit `b234727` ("keep lobby trapdoors closed for non-admins") ทําให้ผู้เล่นเปิดประตู/ฝาที่เป็น trapdoor ใน lobby ไม่ได้
 - ใหม่: เพิ่ม `BlockTags.TRAPDOORS` กลับเข้าไปในรายการที่อนุญาตใน lobby (ยังคงบล็อกการวาง/ขุดบล็อกและหีบเหมือนเดิม)
 - หมายเหตุ: ใน lobby ไม่มีบล็อก `*_door` เลย (สแกน region แล้ว) — ประตูที่มีเป็น `oak_fence_gate`/`spruce_fence_gate` และ `spruce_trapdoor`/`oak_trapdoor`
+
+---
+
+## 7) Tab แยกโลก / วาร์ปแล้วปิด UI / ขายไอเท็มได้ทุกอย่าง
+
+> แผนฉบับเต็ม: `docs/PLAN_TABLIST_WARP_UI_SELL_ALL.md`
+> สถานะ: **deploy แล้ว** (build `7f41242`, jar sha256 `c5722a2b...`, 2026-12-01) — startup ไม่มี error; รอผู้เล่นยืนยันในเกม
+
+| # | งาน | สิ่งที่ทํา |
+| :-- | :-- | :-- |
+| 1 | Tab แยกตามโลก | `TabListManager` + `ServerPlayerTabListMixin` (26.3 getter เป็น stub คืน null/0 ไม่มี field ให้ set) → ชื่อ `[lobby]/[main]/[world]` และ listOrder ให้โลกเดียวกันเรียงติดกัน; refresh ทุก 200 ticks และเมื่อเปลี่ยนโลก |
+| 2 | วาร์ปแล้วปิด UI | `WorldSelectGui.teleport` เรียก `player.closeContainer()` ก่อนวาร์ปทุกเส้นทาง (main + โลกอื่น) |
+| 3 | ขายได้ทุกไอเท็ม | เลิกใช้ `isPlain` กรองการขาย; เพิ่ม `ItemCodecs.durabilityFactor` + `ShopManager.sellValue` คิดเงินตามหลอด durability ที่เหลือ (ขั้นต่ำ 1 minor unit); `/sell all` สรุปยอดจริง; `PriceGui` แสดงมูลค่าในกระเป๋าจริง |
+
+- ไอเท็มที่ไม่มีราคาใน `prices.json` (ส่วนใหญ่เป็นของ creative-only เช่น barrier/bedrock/command_block) ยังขายไม่ได้ — ไม่เพิ่ม fallback เพื่อกันการสร้างเงินจากของที่ไม่ได้มาจากเกมปกติ
+- ต้องยืนยันกับผู้เล่น: Tab เห็นกลุ่มโลก, `/wo` วาร์ปแล้วหน้า GUI ปิด, ยา/ดาบสึก/เกราะสึกขายได้ราคาตามหลอด, `/sell all` ยอดตรง
+
