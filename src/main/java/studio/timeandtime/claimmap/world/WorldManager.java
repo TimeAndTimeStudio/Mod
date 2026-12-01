@@ -669,6 +669,34 @@ public final class WorldManager {
 			LOGGER.warn("[worlds] Could not apply lobby environment: {}", e.getMessage());
 		}
 		setupLobbyClock(s);
+		removeLegacyLobbySupport(level);
+	}
+
+	/**
+	 * Removes the invisible barrier pad that older builds placed one block above
+	 * the lobby floor (a 3x3 square at y=-61). The spawn now sits directly on the
+	 * real floor at y=-62, so a leftover pad would collide with the player's head
+	 * and lift them into the air.
+	 */
+	private static void removeLegacyLobbySupport(ServerLevel level) {
+		if (level == null) return;
+		BlockPos old = new BlockPos(LOBBY_SPAWN.getX(), LOBBY_SPAWN.getY() + 1, LOBBY_SPAWN.getZ());
+		level.getChunkSource().addTicketWithRadius(TicketType.PLAYER_SPAWN,
+				new ChunkPos(old.getX() >> 4, old.getZ() >> 4), 2);
+		level.getChunkSource().getChunk(old.getX() >> 4, old.getZ() >> 4, ChunkStatus.FULL, true);
+		int removed = 0;
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				BlockPos pos = new BlockPos(old.getX() + dx, old.getY(), old.getZ() + dz);
+				if (level.getBlockState(pos).is(Blocks.BARRIER)) {
+					level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+					removed++;
+				}
+			}
+		}
+		if (removed > 0) {
+			LOGGER.info("[worlds] Removed {} leftover lobby barrier block(s) above the spawn", removed);
+		}
 	}
 
 	/**
