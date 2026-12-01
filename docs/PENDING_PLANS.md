@@ -223,6 +223,6 @@ for each blockPos:
 > สถานะ: **แก้โค้ดแล้ว (build `1b3fd29`)** — รอทดสอบในเกม
 
 - เดิม: กดปุ่มใน GUI แล้วเปิดหน้าใหม่ → เซิร์ฟเวอร์ส่ง `ClientboundContainerClosePacket` ก่อน ทําให้ client กลับเข้าเกม (mouse ถูก grab ใหม่) แล้วค่อยเปิดหน้าใหม่ → cursor เด้งไปกลางจอ
-- ใหม่: mixin `ServerPlayerOpenMenuMixin` แทนที่ `closeContainer()` ใน `ServerPlayer#openMenu` ด้วย `doCloseContainer()` (cleanup เดิม แต่ไม่ส่ง close packet) เมื่อเมนูที่เปิดอยู่เป็น `VirtualChestMenu` → client สลับหน้าจอตรง ๆ cursor อยู่ที่เดิม
+- ใหม่: `VirtualChestMenu.open` ใช้ `MenuProvider` ที่ override `shouldCloseCurrentScreen()` → `false` (Fabric menu API: `fabric-menu-api-v1`) ทําให้ `ServerPlayer#openMenu` เรียก `doCloseContainer()` (cleanup เดิม) แต่ไม่ส่ง close packet → client สลับหน้าจอตรง ๆ cursor อยู่ที่เดิม
 - ลบ `closeContainer()` ที่ซ้ําเกินไปออกจากเส้นทางเปลี่ยนหน้าใน `HelpGui` / `ScoreboardGui` / `WorldSelectGui` / `BuyGui` / `PriceGui`
 - คงการปิดหน้าจอจริงไว้เฉพาะกรณีที่ต้องกลับเข้าเกม (วาร์ป, ตาย, พิมพ์คําสั่งแชท ฯลฯ)

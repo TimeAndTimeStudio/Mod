@@ -3,9 +3,10 @@ package studio.timeandtime.claimmap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
@@ -185,9 +186,27 @@ public class VirtualChestMenu extends ChestMenu {
 	public static void open(ServerPlayer player, Component title, int rows, boolean readOnly, boolean takeOnly,
 							Container container, Set<Integer> lockedSlots, SlotClickHandler clickHandler,
 							BiConsumer<ServerPlayer, Container> closeHandler) {
-		player.openMenu(new SimpleMenuProvider(
-				(syncId, inv, p) -> new VirtualChestMenu(syncId, inv, container, rows, readOnly, takeOnly, lockedSlots, clickHandler, closeHandler),
-				title
-		));
+		player.openMenu(new MenuProvider() {
+			@Override
+			public Component getDisplayName() {
+				return title;
+			}
+
+			@Override
+			public AbstractContainerMenu createMenu(int syncId, Inventory inventory, Player p) {
+				return new VirtualChestMenu(syncId, inventory, container, rows, readOnly, takeOnly, lockedSlots, clickHandler, closeHandler);
+			}
+
+			/**
+			 * Fabric's menu API: do not close the current screen before opening this
+			 * one. Closing first sends the player back to the game (which re-centers
+			 * the grabbed mouse cursor) before the new screen appears, so the cursor
+			 * would jump to the middle of the window on every page/back/sub-menu click.
+			 */
+			@Override
+			public boolean shouldCloseCurrentScreen() {
+				return false;
+			}
+		});
 	}
 }

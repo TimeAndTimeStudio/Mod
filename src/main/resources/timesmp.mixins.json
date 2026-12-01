@@ -22,8 +22,7 @@
 		"DistanceManagerMixin",
 		"PlayerListWhitelistMixin",
 		"ServerLoginPacketListenerImplMixin",
-		"PlayerListLobbyMixin",
-		"ServerPlayerOpenMenuMixin"
+		"PlayerListLobbyMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
