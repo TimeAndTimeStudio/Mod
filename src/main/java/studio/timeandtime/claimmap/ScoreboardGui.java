@@ -136,6 +136,38 @@ public final class ScoreboardGui {
 		);
 	}
 
+	/** Chat fallback used by the console, which cannot open a chest GUI. */
+	public static List<Component> textRanking(AccountManager accounts, EconomyManager economy,
+			ClaimMapConfig config, int page) {
+		List<Component> out = new ArrayList<>();
+		MinecraftServer server = ClaimMap.getServer();
+		if (server == null) {
+			out.add(Component.literal("§cยังไม่มีข้อมูลเซิร์ฟเวอร์"));
+			return out;
+		}
+		int activePage = page == PAGE_MONEY ? PAGE_MONEY : PAGE_DEATHS;
+		String currency = config != null && config.currencyName != null ? config.currencyName : "Coin";
+		List<Row> rows = collect(server, accounts, economy, activePage);
+		out.add(Component.literal("§6=== กระดานคะแนน: "
+				+ (activePage == PAGE_MONEY ? "เงินคงเหลือ" : "จำนวนการตาย") + " ==="));
+		if (rows.isEmpty()) {
+			out.add(Component.literal("§7ยังไม่มีข้อมูลผู้เล่น"));
+			return out;
+		}
+		int limit = Math.min(15, rows.size());
+		for (int i = 0; i < limit; i++) {
+			Row row = rows.get(i);
+			String value = activePage == PAGE_MONEY
+					? Money.format(row.value()) + " " + currency
+					: row.value() + " ครั้ง";
+			out.add(Component.literal("§e#" + (i + 1) + " §f" + row.name() + " §7- §a" + value));
+		}
+		if (rows.size() > limit) {
+			out.add(Component.literal("§7... และอีก " + (rows.size() - limit) + " คน"));
+		}
+		return out;
+	}
+
 	private static ItemStack header(int page, int total, int current, int pageCount) {
 		ItemStack stack = new ItemStack(Items.NETHER_STAR);
 		stack.set(DataComponents.CUSTOM_NAME, Component.literal("§6§lกระดานคะแนน Time SMP"));

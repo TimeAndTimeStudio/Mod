@@ -119,7 +119,7 @@ public final class ClaimCommands {
 			dispatcher.register(Commands.literal("bal").requires(src -> src.getPlayer() != null)
 					.executes(ctx -> runBal(ctx.getSource())));
 
-			dispatcher.register(Commands.literal("sb").requires(src -> src.getPlayer() != null)
+			dispatcher.register(Commands.literal("sb")
 					.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_DEATHS))
 					.then(Commands.literal("deaths")
 							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_DEATHS)))
@@ -527,8 +527,15 @@ public final class ClaimCommands {
 
 	private int runScoreboard(CommandSourceStack src, int page) {
 		ServerPlayer player = src.getPlayer();
-		if (player == null) return 0;
-		ScoreboardGui.open(player, accounts, economy, config, page, 0);
+		if (player != null) {
+			ScoreboardGui.open(player, accounts, economy, config, page, 0);
+			return 1;
+		}
+		// Console / command blocks cannot open a chest GUI, so print the same
+		// ranking as chat lines instead.
+		for (Component line : ScoreboardGui.textRanking(accounts, economy, config, page)) {
+			src.sendSuccess(() -> line, false);
+		}
 		return 1;
 	}
 
