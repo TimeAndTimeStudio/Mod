@@ -226,3 +226,14 @@ for each blockPos:
 - ใหม่: `VirtualChestMenu.open` ใช้ `MenuProvider` ที่ override `shouldCloseCurrentScreen()` → `false` (Fabric menu API: `fabric-menu-api-v1`) ทําให้ `ServerPlayer#openMenu` เรียก `doCloseContainer()` (cleanup เดิม) แต่ไม่ส่ง close packet → client สลับหน้าจอตรง ๆ cursor อยู่ที่เดิม
 - ลบ `closeContainer()` ที่ซ้ําเกินไปออกจากเส้นทางเปลี่ยนหน้าใน `HelpGui` / `ScoreboardGui` / `WorldSelectGui` / `BuyGui` / `PriceGui`
 - คงการปิดหน้าจอจริงไว้เฉพาะกรณีที่ต้องกลับเข้าเกม (วาร์ป, ตาย, พิมพ์คําสั่งแชท ฯลฯ)
+
+
+---
+
+## 6) Lobby: เปิดประตู/ประตูกับดักได้
+
+> สถานะ: **แก้โค้ดแล้ว** — รอ build/deploy
+
+- เดิม `Protection.isLobbyInteraction` อนุญาตแค่ประตู (`DOORS`), รั้ว (`FENCE_GATES`), ปุ่ม, แป้นเหยียบ และคันโยก — **trapdoor ถูกตัดออก** ใน commit `b234727` ("keep lobby trapdoors closed for non-admins") ทําให้ผู้เล่นเปิดประตู/ฝาที่เป็น trapdoor ใน lobby ไม่ได้
+- ใหม่: เพิ่ม `BlockTags.TRAPDOORS` กลับเข้าไปในรายการที่อนุญาตใน lobby (ยังคงบล็อกการวาง/ขุดบล็อกและหีบเหมือนเดิม)
+- หมายเหตุ: ใน lobby ไม่มีบล็อก `*_door` เลย (สแกน region แล้ว) — ประตูที่มีเป็น `oak_fence_gate`/`spruce_fence_gate` และ `spruce_trapdoor`/`oak_trapdoor`
