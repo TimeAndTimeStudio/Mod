@@ -13,9 +13,25 @@ public final class HomeGui {
 
 	private HomeGui() {}
 
-	public static void open(ServerPlayer player, HomeManager homeManager, TeleportManager teleports) {
+	public static void open(ServerPlayer player, HomeManager homeManager, ClaimMapConfig config, TeleportManager teleports) {
 		Map<String, HomeManager.HomeEntry> homes = homeManager != null ? homeManager.getHomes(player.getUUID()) : Collections.emptyMap();
 		SimpleContainer container = new SimpleContainer(54);
+
+		int count = homes.size();
+		long nextCost = homeManager != null ? homeManager.nextHomeCost(player.getUUID(), config) : 0L;
+		int freeLeft = homeManager != null ? homeManager.freeHomesRemaining(player.getUUID(), config) : 0;
+		boolean full = count >= HomeManager.MAX_HOMES;
+		String currency = config != null ? config.currencyName : "";
+		String priceLine;
+		if (full) {
+			priceLine = "§c§lเต็มแล้ว §7(ครบ " + HomeManager.MAX_HOMES + " หลัง)";
+		} else if (nextCost <= 0L) {
+			priceLine = "§eครั้งถัดไป: §aฟรี §7(เหลือสิทธิ์ฟรี " + freeLeft + " หลัง)";
+		} else {
+			String cap = config != null ? Money.format(Money.fromEria(config.homePriceMax), currency) : "-";
+			priceLine = "§eครั้งถัดไป: §6" + Money.format(Money.fromEria(nextCost), currency)
+					+ " §7(เพดาน " + cap + ")";
+		}
 
 		// Header Banner (Slot 4)
 		ItemStack banner = GuiButtons.button(
@@ -24,7 +40,9 @@ public final class HomeGui {
 				List.of(
 						Component.literal("§7จัดการจุดเซฟบ้านและวาร์ปได้อย่างสะดวก"),
 						Component.literal("§7--------------------------------"),
-						Component.literal("§eจำนวนบ้านที่เซฟไว้: §f" + homes.size() + "§7/" + HomeManager.MAX_HOMES),
+						Component.literal("§eจำนวนบ้านที่เซฟไว้: §f" + count + "§7/" + HomeManager.MAX_HOMES),
+						Component.literal("§eสิทธิ์ฟรีเหลือ: §a" + freeLeft + " §7หลัง (จาก " + (config != null ? config.homeFreeCount : HomeManager.MAX_HOMES) + ")"),
+						Component.literal(priceLine),
 						Component.literal("§fพิมพ์ §a/sethome <ชื่อ> §fเพื่อบันทึกบ้าน ณ จุดที่ยืน"),
 						Component.literal("§fพิมพ์ §c/delhome <ชื่อ> §fเพื่อลบบ้าน"),
 						Component.literal("§7--------------------------------"),
@@ -102,7 +120,7 @@ public final class HomeGui {
 							} else if (button == 1) { // Right click: delete
 								homeManager.deleteHome(sp.getUUID(), clickedHome.name);
 								sp.sendSystemMessage(Component.literal("§6[Home] §eลบจุดเซฟบ้าน §f" + clickedHome.name + " §eเรียบร้อยแล้ว"));
-								open(sp, homeManager, teleports);
+								open(sp, homeManager, config, teleports);
 							}
 						}
 					},

@@ -33,6 +33,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.village.VillageSiege;
 import net.minecraft.world.entity.npc.CatSpawner;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTraderSpawner;
+import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.CustomSpawner;
 import net.minecraft.world.level.levelgen.PatrolSpawner;
 import net.minecraft.world.level.levelgen.PhantomSpawner;
@@ -387,6 +388,21 @@ public final class WorldManager {
 		return out;
 	}
 
+	/**
+	 * Synthetic entry for the main (overworld) world, shown first in {@code /wo}.
+	 * The overworld lives in the server root rather than under {@code worlds/},
+	 * so it is not part of {@link #snapshot()}.
+	 */
+	public static final String MAIN_WORLD_NAME = "main";
+
+	public WorldInfo mainWorldInfo() {
+		MinecraftServer s = server;
+		ServerLevel main = s == null ? null : s.overworld();
+		int players = main == null ? 0 : main.players().size();
+		return new WorldInfo(MAIN_WORLD_NAME, "world", WorldState.LOADED,
+				main != null, players, true, true, null, null);
+	}
+
 	public List<WorldInfo> scanNow() throws Exception {
 		return onServer(() -> {
 			scanLocked();
@@ -604,6 +620,12 @@ public final class WorldManager {
 			// Lobby world: no natural mob spawning and permanently morning.
 			if ("lobby".equalsIgnoreCase(def.name())) {
 				s.execute(() -> applyLobbyEnvironment(level));
+			}
+			// Find world: make sure its own clock runs at the normal day/night
+			// rate. A paused/stopped clock would freeze sky light and make the
+			// surface feel like mobs never spawn.
+			if ("find".equalsIgnoreCase(def.name())) {
+				s.execute(() -> setupFindClock(s));
 			}
 
 			// Custom worlds behave like the main overworld when it comes to
@@ -834,6 +856,26 @@ public final class WorldManager {
 		}
 	}
 
+	/**
+	 * Keeps the find world's dedicated clock running at the vanilla day/night
+	 * rate. Without this, a clock that starts paused freezes sky light and the
+	 * surface never gets dark enough for hostile mobs to spawn.
+	 */
+	private void setupFindClock(MinecraftServer s) {
+		if (s == null) return;
+		try {
+			ResourceKey<WorldClock> key = ResourceKey.create(Registries.WORLD_CLOCK,
+					Identifier.fromNamespaceAndPath("timeandtime", "find"));
+			Holder<WorldClock> clock = s.registryAccess().lookupOrThrow(Registries.WORLD_CLOCK).getOrThrow(key);
+			ServerClockManager clockManager = s.clockManager();
+			clockManager.setPaused(clock, false);
+			clockManager.setRate(clock, 1.0f);
+			LOGGER.info("[worlds] Find clock set to normal day/night rate (unpaused)");
+		} catch (Throwable e) {
+			LOGGER.warn("[worlds] Could not configure find clock: {}", e.getMessage());
+		}
+	}
+
 	/** Corrects the lobby clock's drift so it stays pinned to the external real time. */
 	private void syncLobbyClock() {
 		MinecraftServer s = server;
@@ -1025,11 +1067,13 @@ public final class WorldManager {
 		if ("lobby".equalsIgnoreCase(def.name())) {
 			BlockPos sp = spawnPos(destination);
 			Vec3 target = new Vec3(sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5);
+			float spawnYaw = lobbySpawnYaw();
+			float spawnPitch = lobbySpawnPitch();
 			TeleportTransition transition = new TeleportTransition(destination, target, Vec3.ZERO,
-					player.getYRot(), player.getXRot(), Set.of(), TeleportTransition.PLACE_PORTAL_TICKET);
+					spawnYaw, spawnPitch, Set.of(), TeleportTransition.PLACE_PORTAL_TICKET);
 			ServerPlayer moved = player.teleport(transition);
 			if (moved == null) {
-				player.teleportTo(destination, target.x, target.y, target.z, Set.of(), player.getYRot(), player.getXRot(), true);
+				player.teleportTo(destination, target.x, target.y, target.z, Set.of(), spawnYaw, spawnPitch, true);
 				moved = player;
 			}
 			if (!moved.permissions().hasPermission(Permissions.COMMANDS_ADMIN)) {
@@ -1174,6 +1218,49 @@ public final class WorldManager {
 		});
 	}
 
+	/**
+	 * Yaw (degrees) the player should face when entering the lobby. Derived from
+	 * {@code lobbyFacingTarget*} unless an explicit override is configured (the
+	 * default points at the carpet house / item-frame wall east of the spawn).
+	 */
+	public float lobbySpawnYaw() {
+		if (config != null && config.lobbyFacingYaw != null && !config.lobbyFacingYaw.isBlank()) {
+			try {
+				return Float.parseFloat(config.lobbyFacingYaw.trim());
+			} catch (NumberFormatException ignored) {
+				// fall through to the derived value
+			}
+		}
+		int tx = config != null ? config.lobbyFacingTargetX : LOBBY_SPAWN.getX();
+		int tz = config != null ? config.lobbyFacingTargetZ : LOBBY_SPAWN.getZ();
+		double dx = (tx + 0.5) - (LOBBY_SPAWN.getX() + 0.5);
+		double dz = (tz + 0.5) - (LOBBY_SPAWN.getZ() + 0.5);
+		if (dx == 0.0 && dz == 0.0) return 0f;
+		// Minecraft yaw: 0 = south (+Z), -90 = east (+X), 180 = north (-Z).
+		return (float) Math.toDegrees(Math.atan2(-dx, dz));
+	}
+
+	/** Pitch (degrees) the player should look when entering the lobby. */
+	public float lobbySpawnPitch() {
+		if (config != null && config.lobbyFacingPitch != null && !config.lobbyFacingPitch.isBlank()) {
+			try {
+				return Float.parseFloat(config.lobbyFacingPitch.trim());
+			} catch (NumberFormatException ignored) {
+				// fall through to the derived value
+			}
+		}
+		if (config == null) return 0f;
+		int tx = config.lobbyFacingTargetX;
+		int tz = config.lobbyFacingTargetZ;
+		double dx = (tx + 0.5) - (LOBBY_SPAWN.getX() + 0.5);
+		double dz = (tz + 0.5) - (LOBBY_SPAWN.getZ() + 0.5);
+		double horizontal = Math.sqrt(dx * dx + dz * dz);
+		if (horizontal < 1.0e-6) return 0f;
+		// Eye height above the feet; positive pitch looks down in Minecraft.
+		double dy = config.lobbyFacingTargetY - (LOBBY_SPAWN.getY() + 1.62);
+		return (float) -Math.toDegrees(Math.atan2(dy, horizontal));
+	}
+
 	private BlockPos spawnPos(ServerLevel level) {
 		if (isLobby(level)) return findSafeLobbySpawn(level);
 		BlockPos pos = level.getRespawnData().pos();
@@ -1271,6 +1358,7 @@ public final class WorldManager {
 				.requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_ADMIN));
 		root.then(Commands.literal("list").executes(ctx -> listCommand(ctx.getSource())));
 		root.then(Commands.literal("scan").executes(ctx -> scanCommand(ctx.getSource())));
+		root.then(Commands.literal("spawncheck").executes(ctx -> spawnCheckCommand(ctx.getSource())));
 		dispatcher.register(root);
 	}
 
@@ -1421,6 +1509,53 @@ public final class WorldManager {
 				source.sendFailure(Component.literal(e.getMessage()));
 			}
 		});
+		return 1;
+	}
+
+	/**
+	 * {@code /worlds spawncheck}: a read-only diagnostic for "mobs will not spawn".
+	 * Reports the server-wide spawn rules and difficulty, then for every loaded
+	 * level the live mob/monster counts, clock time and player count.
+	 */
+	private int spawnCheckCommand(CommandSourceStack source) {
+		MinecraftServer s = server;
+		if (s == null) {
+			source.sendFailure(Component.literal("เซิร์ฟเวอร์เกมยังไม่พร้อม"));
+			return 0;
+		}
+		GameRules rules = s.getGameRules();
+		boolean spawnMobs = Boolean.TRUE.equals(rules.get(GameRules.SPAWN_MOBS));
+		boolean spawnMonsters = Boolean.TRUE.equals(rules.get(GameRules.SPAWN_MONSTERS));
+		boolean spawnerBlocks = Boolean.TRUE.equals(rules.get(GameRules.SPAWNER_BLOCKS_WORK));
+		source.sendSuccess(() -> Component.literal("§6[mobcheck] spawn_mobs=" + spawnMobs
+				+ " spawn_monsters=" + spawnMonsters
+				+ " spawner_blocks_work=" + spawnerBlocks
+				+ " difficulty=" + s.getDifficulty()), false);
+
+		List<ServerLevel> levels = new ArrayList<>();
+		if (s.overworld() != null) levels.add(s.overworld());
+		ServerLevel lobbyLevel = getLobbyLevel();
+		if (lobbyLevel != null && !levels.contains(lobbyLevel)) levels.add(lobbyLevel);
+		synchronized (worlds) {
+			for (WorldDefinition def : worlds.values()) {
+				if (def.level != null && !levels.contains(def.level)) levels.add(def.level);
+			}
+		}
+		for (ServerLevel level : levels) {
+			if (level == null) continue;
+			int mobs = 0;
+			int monsters = 0;
+			for (Entity entity : level.getAllEntities()) {
+				if (entity instanceof Mob) mobs++;
+				if (entity instanceof Monster) monsters++;
+			}
+			final int fm = mobs;
+			final int fmon = monsters;
+			final long time = level.getGameTime();
+			source.sendSuccess(() -> Component.literal("§e" + level.dimension().identifier()
+					+ " §7mobs=§f" + fm + " §7monsters=§f" + fmon
+					+ " §7time=§f" + time + " §7players=§f" + level.players().size()), false);
+		}
 		return 1;
 	}
 

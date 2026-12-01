@@ -257,7 +257,7 @@ public final class HelpGui {
 					} else if (slotIndex == 38) { // /home
 						sp.closeContainer();
 						if (ClaimMap.instance() != null) {
-							HomeGui.open(sp, ClaimMap.instance().homeManager(), ClaimMap.instance().teleports());
+							HomeGui.open(sp, ClaimMap.instance().homeManager(), ClaimMap.instance().config(), ClaimMap.instance().teleports());
 						}
 					}
 				},

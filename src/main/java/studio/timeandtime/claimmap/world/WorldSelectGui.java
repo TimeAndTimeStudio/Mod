@@ -34,7 +34,8 @@ public final class WorldSelectGui {
 	private static final int NEXT_SLOT = 50;
 	private static final int SEARCH_SLOT = 45;
 	private static final int SCAN_SLOT = 47;
-	private static final int CLOSE_SLOT = 53;
+
+	private static final String MAIN_SENTINEL = WorldManager.MAIN_WORLD_NAME;
 
 	private WorldSelectGui() {
 	}
@@ -70,8 +71,6 @@ public final class WorldSelectGui {
 					Component.literal("§e§lหน้าถัดไป →"),
 					List.of(Component.literal("§7ไปหน้า " + (start / PAGE_SIZE + 2)))));
 		}
-		container.setItem(CLOSE_SLOT, button(Items.BARRIER, "§c§lปิด", List.of(
-				Component.literal("§7ปิดหน้าต่างเลือกโลก"))));
 
 		VirtualChestMenu.open(
 				player,
@@ -97,8 +96,6 @@ public final class WorldSelectGui {
 					} else if (slotIndex == NEXT_SLOT && end < worlds.size()) {
 						sp.closeContainer();
 						open(sp, wm, config, search, start + PAGE_SIZE);
-					} else if (slotIndex == CLOSE_SLOT) {
-						sp.closeContainer();
 					}
 				},
 				null
@@ -130,6 +127,8 @@ public final class WorldSelectGui {
 
 	private static List<WorldManager.WorldInfo> visibleWorlds(WorldManager wm) {
 		List<WorldManager.WorldInfo> out = new ArrayList<>();
+		// The main (overworld) world always leads the list.
+		out.add(wm.mainWorldInfo());
 		for (WorldManager.WorldInfo info : wm.snapshot()) {
 			if (info.present()) out.add(info);
 		}
@@ -137,16 +136,24 @@ public final class WorldSelectGui {
 	}
 
 	private static List<WorldManager.WorldInfo> filter(List<WorldManager.WorldInfo> worlds, String query) {
-		if (query == null || query.isBlank()) return worlds;
-		String needle = query.toLowerCase(Locale.ROOT).trim();
 		List<WorldManager.WorldInfo> out = new ArrayList<>();
+		String needle = query == null ? "" : query.toLowerCase(Locale.ROOT).trim();
 		for (WorldManager.WorldInfo info : worlds) {
-			if (info.name().toLowerCase(Locale.ROOT).contains(needle)) out.add(info);
+			// The main world is always offered, no matter what is being searched.
+			if (MAIN_SENTINEL.equals(info.name()) || needle.isEmpty()
+					|| info.name().toLowerCase(Locale.ROOT).contains(needle)) {
+				out.add(info);
+			}
 		}
 		return out;
 	}
 
 	private static void teleport(ServerPlayer player, WorldManager wm, String worldName) {
+		if (MAIN_SENTINEL.equals(worldName)) {
+			player.closeContainer();
+			wm.teleportToMainWorld(player);
+			return;
+		}
 		try {
 			wm.teleport(worldName, player.getScoreboardName());
 			player.sendSystemMessage(Component.literal("§a[wo] วาร์ปไปโลก §f" + worldName + " §aแล้ว"));
@@ -190,10 +197,14 @@ public final class WorldSelectGui {
 	}
 
 	private static ItemStack entry(ServerPlayer player, WorldManager.WorldInfo info) {
-		ItemStack stack = new ItemStack(Items.FILLED_MAP);
-		boolean here = player.level().dimension().identifier().getPath().equalsIgnoreCase(info.name());
+		boolean main = MAIN_SENTINEL.equals(info.name());
+		boolean here = main
+				? player.level().dimension().identifier().getPath().equalsIgnoreCase("overworld")
+				: player.level().dimension().identifier().getPath().equalsIgnoreCase(info.name());
+		ItemStack stack = new ItemStack(main ? Items.GRASS_BLOCK : Items.FILLED_MAP);
+		String label = main ? "main §7(โลกหลัก/Overworld)" : info.name();
 		stack.set(DataComponents.CUSTOM_NAME, Component.literal(
-				(here ? "§a▶ " : "§e") + info.name() + (here ? " §7(โลกที่คุณอยู่)" : "")));
+				(here ? "§a▶ " : "§e") + label + (here ? " §7(โลกที่คุณอยู่)" : "")));
 		List<Component> lore = new ArrayList<>();
 		lore.add(Component.literal("§7สถานะ: §f" + stateText(info)));
 		lore.add(Component.literal("§7ผู้เล่นในโลก: §f" + info.players()));
@@ -229,13 +240,6 @@ public final class WorldSelectGui {
 				Component.literal("§7ค้นหาโฟลเดอร์โลกใน §fworlds/ §7ใหม่ทันที"),
 				Component.literal("§7โลกที่สร้างเพิ่มจะถูกเพิ่มเข้ารายการอัตโนมัติ"),
 				Component.literal("§b[คลิก] สแกนและรีเฟรชรายการ"))));
-		return stack;
-	}
-
-	private static ItemStack button(net.minecraft.world.item.Item icon, String title, List<Component> lore) {
-		ItemStack stack = new ItemStack(icon);
-		stack.set(DataComponents.CUSTOM_NAME, Component.literal(title));
-		stack.set(DataComponents.LORE, new ItemLore(lore));
 		return stack;
 	}
 

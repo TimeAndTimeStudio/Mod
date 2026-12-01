@@ -115,6 +115,19 @@ public final class ClaimMapGui {
 		);
 		container.setItem(0, info);
 
+		// Opens the list of cells the player owns (see ClaimListGui).
+		ItemStack ownedList = GuiButtons.button(
+				GuiButtons.PARCEL,
+				Component.literal("§aเขตที่ดินของคุณ (" + myClaimCount + ")"),
+				List.of(
+						Component.literal("§7ดูรายการเขตที่คุณเป็นเจ้าของทั้งหมด"),
+						Component.literal("§7พร้อมเปิดหน้าจัดการของแต่ละเขต"),
+						Component.literal("§8————————————————"),
+						Component.literal("§a[คลิก] เปิดรายการเขตของคุณ")
+				)
+		);
+		container.setItem(8, ownedList);
+
 		// Navigation buttons (Custom Icon Items)
 		ItemStack west = GuiButtons.button(GuiButtons.NAV_WEST, Component.literal("§eตะวันตก (West)"), List.of());
 		container.setItem(45, west);
@@ -167,6 +180,8 @@ public final class ClaimMapGui {
 						if (server != null) {
 							server.getCommands().performPrefixedCommand(sp.createCommandSourceStack(), "claim");
 						}
+					} else if (slotIndex == 8) { // Owned claims list
+						ClaimListGui.open(sp, regions, config, economy, 0);
 					} else {
 						int r = slotIndex / 9;
 						int c = slotIndex % 9;

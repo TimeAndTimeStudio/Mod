@@ -454,12 +454,45 @@ public final class ClaimCommands {
 			player.sendSystemMessage(Component.literal("§c[Home] ชื่อบ้านไม่ถูกต้อง (ต้องเป็นภาษาอังกฤษหรือตัวเลข ไม่เกิน 24 ตัวอักษร)"));
 			return 0;
 		}
+		boolean exists = homeManager.getHome(player.getUUID(), name) != null;
+		if (!exists && homeManager.homeCount(player.getUUID()) >= HomeManager.MAX_HOMES) {
+			player.sendSystemMessage(Component.literal("§c[Home] ไม่สามารถบันทึกบ้านได้ (จํานวนบ้านถึงขีดจํากัดสูงสุด " + HomeManager.MAX_HOMES + " หลังแล้ว)"));
+			return 0;
+		}
+		long costEria = exists ? 0L : homeManager.nextHomeCost(player.getUUID(), config);
+		long costUnits = costEria > 0L ? Money.fromEria(costEria) : 0L;
+		if (costUnits > 0L) {
+			if (economy == null || economy.isDisabled()) {
+				player.sendSystemMessage(Component.literal("§c[Home] ระบบเงินถูกปิดชั่วคราว ไม่สามารถซื้อบ้านเพิ่มได้ในขณะนี้"));
+				return 0;
+			}
+			economy.ensureAccount(player.getUUID());
+			long bal = economy.balance(player.getUUID());
+			if (bal < costUnits) {
+				player.sendSystemMessage(Component.literal("§c[Home] เงินไม่พอ! บ้านหลังนี้ราคา §6"
+						+ Money.format(costUnits, config.currencyName) + "§c แต่คุณมี §6"
+						+ Money.format(bal, config.currencyName)));
+				return 0;
+			}
+		}
 		boolean ok = homeManager.setHome(player.getUUID(), name, (ServerLevel) player.level(), player.position(), player.getYRot(), player.getXRot());
 		if (ok) {
-			player.sendSystemMessage(Component.literal("§a[Home] บันทึกจุดเซฟบ้าน \"§e" + name + "§a\" สำเร็จ! (พิมพ์ §b/home §aเพื่อเปิดเมนู)"));
+			if (costUnits > 0L) {
+				TxResult tx = economy.withdraw(player.getUUID(), costUnits, "home.purchase:" + name, name);
+				if (tx != TxResult.OK) {
+					homeManager.deleteHome(player.getUUID(), name);
+					player.sendSystemMessage(Component.literal("§c[Home] ชําระเงินไม่สําเร็จ (" + tx + ") กรุณาลองใหม่"));
+					return 0;
+				}
+				player.sendSystemMessage(Component.literal("§a[Home] บันทึกจุดเซฟบ้าน \"§e" + name + "§a\" สําเร็จ! หักเงิน §6"
+						+ Money.format(costUnits, config.currencyName) + "§a (เหลือ §6"
+						+ Money.format(economy.balance(player.getUUID()), config.currencyName) + "§a)"));
+			} else {
+				player.sendSystemMessage(Component.literal("§a[Home] บันทึกจุดเซฟบ้าน \"§e" + name + "§a\" สําเร็จ! (พิมพ์ §b/home §aเพื่อเปิดเมนู)"));
+			}
 			return 1;
 		} else {
-			player.sendSystemMessage(Component.literal("§c[Home] ไม่สามารถบันทึกบ้านได้ (จำนวนบ้านถึงขีดจำกัดสูงสุด " + HomeManager.MAX_HOMES + " หลังแล้ว)"));
+			player.sendSystemMessage(Component.literal("§c[Home] ไม่สามารถบันทึกบ้านได้ (จํานวนบ้านถึงขีดจํากัดสูงสุด " + HomeManager.MAX_HOMES + " หลังแล้ว)"));
 			return 0;
 		}
 	}
@@ -488,7 +521,7 @@ public final class ClaimCommands {
 			player.sendSystemMessage(Component.literal("§c[Home] ระบบบ้านยังไม่พร้อมใช้งาน"));
 			return 0;
 		}
-		HomeGui.open(player, homeManager, teleports);
+		HomeGui.open(player, homeManager, config, teleports);
 		return 1;
 	}
 

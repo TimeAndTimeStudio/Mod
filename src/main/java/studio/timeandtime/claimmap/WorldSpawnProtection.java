@@ -202,6 +202,8 @@ public final class WorldSpawnProtection {
 								newPlayer.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
 							}
 							clearProtection(newPlayer);
+							newPlayer.setYRot(lobbyYaw());
+							newPlayer.setXRot(lobbyPitch());
 							newPlayer.sendSystemMessage(Component.literal(
 									"§a[Lobby] คุณเกิดใหม่ที่ Lobby (พิมพ์ §f/main §aเพื่อไปโลกหลัก)"));
 							return;
@@ -292,7 +294,7 @@ public final class WorldSpawnProtection {
 							&& player.getY() < lobbyLevel.getMinY() + 0.5) {
 						BlockPos safe = studio.timeandtime.claimmap.world.WorldManager.findSafeLobbySpawn(lobbyLevel);
 						player.teleportTo(lobbyLevel, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
-								Set.of(), player.getYRot(), player.getXRot(), true);
+								Set.of(), lobbyYaw(), lobbyPitch(), true);
 						ActionBar.send(player, "§e[Lobby] คุณตกนอกแมพ ระบบดึงกลับจุดเกิดให้แล้ว");
 					}
 					maybeOpenWorldPicker(player, serverTick);
@@ -340,7 +342,7 @@ public final class WorldSpawnProtection {
 					}
 					if (tick % 20 == 0) {
 						player.teleportTo(lobbyLevel, safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5,
-								Set.of(), player.getYRot(), player.getXRot(), true);
+								Set.of(), lobbyYaw(), lobbyPitch(), true);
 					}
 				} else if (tick % 20 == 0) {
 					// The first attempt failed (or the client dropped it). Retry the
@@ -412,7 +414,13 @@ public final class WorldSpawnProtection {
 				double dx = player.getX() - (safe.getX() + 0.5);
 				double dz = player.getZ() - (safe.getZ() + 0.5);
 				double dy = player.getY() - safe.getY();
-				if (dx * dx + dz * dz < 9.0 && Math.abs(dy) < 6.0) continue;
+				if (dx * dx + dz * dz < 9.0 && Math.abs(dy) < 6.0) {
+					// Already standing at the spawn: still align the view so
+					// every lobby entry faces the house.
+					player.setYRot(lobbyYaw());
+					player.setXRot(lobbyPitch());
+					continue;
+				}
 			}
 			teleportToLobbySpawn(player, lobby, pending.firstTime());
 			lobbyTeleportRetryUntil.put(entry.getKey(), tick + 200L);
@@ -423,6 +431,18 @@ public final class WorldSpawnProtection {
 	private static BlockPos lobbySpawnPos(ServerLevel lobby) {
 		if (lobby == null) return BlockPos.ZERO;
 		return studio.timeandtime.claimmap.world.WorldManager.LOBBY_SPAWN;
+	}
+
+	/** Yaw to face when placing a player at the lobby spawn. */
+	private static float lobbyYaw() {
+		var wm = ClaimMap.instance() != null ? ClaimMap.instance().worldManager() : null;
+		return wm != null ? wm.lobbySpawnYaw() : 0f;
+	}
+
+	/** Pitch to face when placing a player at the lobby spawn. */
+	private static float lobbyPitch() {
+		var wm = ClaimMap.instance() != null ? ClaimMap.instance().worldManager() : null;
+		return wm != null ? wm.lobbySpawnPitch() : 0f;
 	}
 
 	/**
@@ -438,7 +458,7 @@ public final class WorldSpawnProtection {
 		BlockPos spawn = lobbySpawnPos(lobby);
 		net.minecraft.world.level.storage.LevelData.RespawnData data =
 				net.minecraft.world.level.storage.LevelData.RespawnData.of(
-						lobby.dimension(), spawn, 0f, 0f);
+						lobby.dimension(), spawn, lobbyYaw(), lobbyPitch());
 		player.setRespawnPosition(
 				new net.minecraft.server.level.ServerPlayer.RespawnConfig(data, true), false);
 	}
@@ -449,14 +469,16 @@ public final class WorldSpawnProtection {
 		// paths land on solid ground instead of y=64 (mid-air) or a tree top.
 		BlockPos safe = studio.timeandtime.claimmap.world.WorldManager.findSafeLobbySpawn(lobby);
 		Vec3 target = new Vec3(safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5);
+		float spawnYaw = lobbyYaw();
+		float spawnPitch = lobbyPitch();
 		ServerPlayer moved = player;
 		if (player.level() != lobby) {
 			TeleportTransition transition = new TeleportTransition(lobby, target, Vec3.ZERO,
-					player.getYRot(), player.getXRot(), Set.of(), TeleportTransition.PLACE_PORTAL_TICKET);
+					spawnYaw, spawnPitch, Set.of(), TeleportTransition.PLACE_PORTAL_TICKET);
 			ServerPlayer tp = player.teleport(transition);
 			if (tp != null) moved = tp;
 		} else {
-			player.teleportTo(lobby, target.x, target.y, target.z, Set.of(), player.getYRot(), player.getXRot(), true);
+			player.teleportTo(lobby, target.x, target.y, target.z, Set.of(), spawnYaw, spawnPitch, true);
 		}
 		setLobbyRespawn(moved, lobby);
 

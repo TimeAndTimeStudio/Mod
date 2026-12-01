@@ -91,6 +91,24 @@ public final class ClaimMapConfig {
 	public String lobbyWeatherUrl = "https://api.open-meteo.com/v1/forecast";
 	/** How often the real weather is polled (seconds). */
 	public int lobbyWeatherSyncSeconds = 600;
+	/**
+	 * Block the player looks at when they enter the lobby. Default is the
+	 * carpet/in-item-frame house east of the spawn. The player's yaw is derived
+	 * from this point and the fixed lobby spawn (0,-62,0).
+	 */
+	public int lobbyFacingTargetX = 18;
+	public int lobbyFacingTargetY = -62;
+	public int lobbyFacingTargetZ = -30;
+	/** Optional explicit facing override in degrees. Empty = derive from the target above. */
+	public String lobbyFacingYaw = "";
+	public String lobbyFacingPitch = "";
+	/**
+	 * {@code /sethome} pricing. The first {@link #homeFreeCount} homes are free;
+	 * each home after that costs {@code min((owned-free+1)*step, max)}.
+	 */
+	public int homeFreeCount = 5;
+	public long homePriceStep = 1000L;
+	public long homePriceMax = 10000L;
 	/** Announce zone (claim cell) enter/exit on the player's action bar. */
 	public boolean zoneAnnouncements = true;
 	/** Periodically remove dropped items from every loaded world. */
@@ -200,6 +218,14 @@ public final class ClaimMapConfig {
 		lobbyWeatherUrl = props.getProperty("lobbyWeatherUrl", lobbyWeatherUrl).trim();
 		if (lobbyWeatherUrl.isEmpty()) lobbyWeatherUrl = "https://api.open-meteo.com/v1/forecast";
 		lobbyWeatherSyncSeconds = getInt("lobbyWeatherSyncSeconds", lobbyWeatherSyncSeconds, 60, 86_400);
+		lobbyFacingTargetX = getInt("lobbyFacingTargetX", lobbyFacingTargetX, -30_000_000, 30_000_000);
+		lobbyFacingTargetY = getInt("lobbyFacingTargetY", lobbyFacingTargetY, -2048, 2048);
+		lobbyFacingTargetZ = getInt("lobbyFacingTargetZ", lobbyFacingTargetZ, -30_000_000, 30_000_000);
+		lobbyFacingYaw = props.getProperty("lobbyFacingYaw", lobbyFacingYaw).trim();
+		lobbyFacingPitch = props.getProperty("lobbyFacingPitch", lobbyFacingPitch).trim();
+		homeFreeCount = getInt("homeFreeCount", homeFreeCount, 0, 1000);
+		homePriceStep = getLong("homePriceStep", homePriceStep, 0L, 1_000_000_000_000L);
+		homePriceMax = getLong("homePriceMax", homePriceMax, 0L, 1_000_000_000_000L);
 		zoneAnnouncements = getBool("zoneAnnouncements", zoneAnnouncements);
 		itemClearEnabled = getBool("itemClearEnabled", itemClearEnabled);
 		itemClearSeconds = getInt("itemClearSeconds", itemClearSeconds, 10, 86_400);
@@ -238,7 +264,10 @@ public final class ClaimMapConfig {
 				"marketMaxActivePerPlayer", "worldDirectory", "worldScanSeconds", "worldIdleUnloadSeconds",
 				"worldPlayerCommands", "lobbyRealTime", "lobbyTimeZone", "lobbyTimeUrl", "lobbyTimeFallbackUrl",
 				"lobbyTimeSyncSeconds", "lobbyWeather", "lobbyWeatherLatitude", "lobbyWeatherLongitude",
-				"lobbyWeatherUrl", "lobbyWeatherSyncSeconds", "zoneAnnouncements", "resourcePackAutoPush",
+				"lobbyWeatherUrl", "lobbyWeatherSyncSeconds",
+				"lobbyFacingTargetX", "lobbyFacingTargetY", "lobbyFacingTargetZ", "lobbyFacingYaw", "lobbyFacingPitch",
+				"homeFreeCount", "homePriceStep", "homePriceMax",
+				"zoneAnnouncements", "resourcePackAutoPush",
 				"resourcePackUrl", "resourcePackHash", "resourcePackPrompt",
 				"itemClearEnabled", "itemClearSeconds", "itemClearWarnings", "itemClearMessage",
 				"creeperBreaksOwnClaim"}) {
@@ -280,6 +309,14 @@ public final class ClaimMapConfig {
 					case "lobbyWeatherLongitude" -> Double.toString(lobbyWeatherLongitude);
 					case "lobbyWeatherUrl" -> lobbyWeatherUrl;
 					case "lobbyWeatherSyncSeconds" -> Integer.toString(lobbyWeatherSyncSeconds);
+					case "lobbyFacingTargetX" -> Integer.toString(lobbyFacingTargetX);
+					case "lobbyFacingTargetY" -> Integer.toString(lobbyFacingTargetY);
+					case "lobbyFacingTargetZ" -> Integer.toString(lobbyFacingTargetZ);
+					case "lobbyFacingYaw" -> lobbyFacingYaw;
+					case "lobbyFacingPitch" -> lobbyFacingPitch;
+					case "homeFreeCount" -> Integer.toString(homeFreeCount);
+					case "homePriceStep" -> Long.toString(homePriceStep);
+					case "homePriceMax" -> Long.toString(homePriceMax);
 					case "zoneAnnouncements" -> Boolean.toString(zoneAnnouncements);
 					case "itemClearEnabled" -> Boolean.toString(itemClearEnabled);
 					case "itemClearSeconds" -> Integer.toString(itemClearSeconds);
@@ -350,6 +387,14 @@ public final class ClaimMapConfig {
 		props.setProperty("lobbyWeatherLongitude", Double.toString(lobbyWeatherLongitude));
 		props.setProperty("lobbyWeatherUrl", lobbyWeatherUrl);
 		props.setProperty("lobbyWeatherSyncSeconds", Integer.toString(lobbyWeatherSyncSeconds));
+		props.setProperty("lobbyFacingTargetX", Integer.toString(lobbyFacingTargetX));
+		props.setProperty("lobbyFacingTargetY", Integer.toString(lobbyFacingTargetY));
+		props.setProperty("lobbyFacingTargetZ", Integer.toString(lobbyFacingTargetZ));
+		props.setProperty("lobbyFacingYaw", lobbyFacingYaw);
+		props.setProperty("lobbyFacingPitch", lobbyFacingPitch);
+		props.setProperty("homeFreeCount", Integer.toString(homeFreeCount));
+		props.setProperty("homePriceStep", Long.toString(homePriceStep));
+		props.setProperty("homePriceMax", Long.toString(homePriceMax));
 		props.setProperty("zoneAnnouncements", Boolean.toString(zoneAnnouncements));
 		props.setProperty("itemClearEnabled", Boolean.toString(itemClearEnabled));
 		props.setProperty("itemClearSeconds", Integer.toString(itemClearSeconds));

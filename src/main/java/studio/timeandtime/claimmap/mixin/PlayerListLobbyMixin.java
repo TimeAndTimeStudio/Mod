@@ -41,9 +41,13 @@ public abstract class PlayerListLobbyMixin {
 		if (lobby == null) return;
 
 		BlockPos spawn = WorldManager.findSafeLobbySpawn(lobby);
+		float spawnYaw = wm.lobbySpawnYaw();
+		float spawnPitch = wm.lobbySpawnPitch();
 		player.setServerLevel(lobby);
 		player.setPos(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5);
+		player.setYRot(spawnYaw);
+		player.setXRot(spawnPitch);
 		player.setRespawnPosition(new ServerPlayer.RespawnConfig(
-				LevelData.RespawnData.of(lobby.dimension(), spawn, 0f, 0f), true), false);
+				LevelData.RespawnData.of(lobby.dimension(), spawn, spawnYaw, spawnPitch), true), false);
 	}
 }
