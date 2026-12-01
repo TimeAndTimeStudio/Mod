@@ -52,16 +52,16 @@ public final class StatusJson {
 			root.add("host", host);
 		}
 
-		StatusSnapshot.PowerInfo p = s.power();
-		if (p != null) {
+		StatusSnapshot.PowerInfo pw = s.power();
+		if (pw != null) {
 			JsonObject power = new JsonObject();
-			power.addProperty("watts", p.watts());
-			power.addProperty("cpuWatts", p.cpuWatts());
-			power.addProperty("platformWatts", p.platformWatts());
-			power.addProperty("psuEfficiency", p.psuEfficiency());
-			power.addProperty("level", p.level());
-			power.addProperty("pricePerKwh", p.pricePerKwh());
-			power.addProperty("currency", p.currency());
+			power.addProperty("watts", pw.watts());
+			power.addProperty("cpuWatts", pw.cpuWatts());
+			power.addProperty("platformWatts", pw.platformWatts());
+			power.addProperty("psuEfficiency", pw.psuEfficiency());
+			power.addProperty("level", pw.level());
+			power.addProperty("pricePerKwh", pw.pricePerKwh());
+			power.addProperty("currency", pw.currency());
 			root.add("power", power);
 		}
 

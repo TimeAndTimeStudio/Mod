@@ -295,3 +295,22 @@ for each blockPos:
   - `/api/worlds.csv` — สรุปต่อโลก
 - **รีดีไซน์หน้าเว็บ** (`web/status.html`): KPI cards + sparkline, การ์ดโลก, การ์ดผู้เล่น (avatar/แถบ HP-food/recent actions), กราฟมี hover tooltip, ปุ่ม Export CSV
 - ทดสอบแล้ว: CSV row ตรงกับ JSON ทุก range, เปิดด้วย `csv` module ได้, ไม่มีพิกัด x/y/z รั่ว
+
+---
+
+## 10) หน้าเว็บสถานะ: ข้อมูลละเอียด + ประมาณการใช้ไฟ/ค่าไฟ + glossary + world list
+
+> แผนฉบับเต็ม: `docs/PLAN_STATUS_POWER_DETAIL.md`, `docs/PLAN_STATUS_GLOSSARY_WORLDS.md`
+> สถานะ: **deploy แล้ว (2026-12-01)** — build local ด้วย Temurin JDK 25, jar sha256 `a91c99e...`
+> backup `mods/timesmp.jar.bak-20261201-180834`
+
+- **ประมาณการใช้ไฟ**: `PowerModel` + `EnergyMeter` (สะสม kWh รายวัน/เดือนใน `config/timesmp/status/energy.json`)
+  - สูตร: `cpuW = idle + (TDP - idle) × CPU%`, `wallW = (cpuW + platformW) / PSU efficiency`, `cost = kWh × price`
+  - default: TDP 77W / idle 12W / platform 22W / PSU 0.85 / 4.00 THB ต่อ kWh (แก้ได้ด้วย `statusPower*`)
+  - endpoint `/api/power` (วัตต์, ระดับโหลด, kWh วัน/เดือน, projected, cost)
+- **Host metrics**: CPU model/cores/OS/Java, system CPU %, load 1/5/15, CPU temp (coretemp), RAM, disk, host uptime
+- **Load level**: Idle/Light/Normal/Busy/Heavy/Overloaded จาก CPU load + TPS + MSPT
+- **กราฟเพิ่ม**: Power (W), System CPU %, อุณหภูมิ; CSV เพิ่ม `power_w,system_cpu_percent,cpu_temp_c`
+- **Glossary**: section "What these numbers mean" อธิบายทุกค่า (Server / Host & Power / Worlds / Players)
+- **World list แก้แล้ว**: แสดงเฉพาะ `lobby`/`main` + โลกที่มีผู้เล่น (เช่น `find` เฉพาะตอนมีคนอยู่)
+  → the_nether/the_end ที่ปิดอยู่ไม่โชว์, `find` หายทันทีเมื่อผู้เล่นออก

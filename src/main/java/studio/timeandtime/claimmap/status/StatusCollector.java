@@ -179,10 +179,16 @@ public final class StatusCollector {
 		for (ServerLevel level : srv.getAllLevels()) {
 			int players = level.players().size();
 			online += players;
+			String label = WorldLabels.label(level);
+			// Only report the core worlds plus any other world that currently has
+			// players. This hides disabled dimensions (nether/end) and dynamic
+			// worlds such as "find" as soon as the last player leaves.
+			boolean core = "lobby".equals(label) || "main".equals(label);
+			if (!core && players == 0) continue;
 			TickStats st = stats(key(level));
 			worlds.add(new StatusSnapshot.WorldUsage(
 					WorldLabels.id(level),
-					WorldLabels.label(level),
+					label,
 					players,
 					round(st.avg()),
 					round(st.p95()),
