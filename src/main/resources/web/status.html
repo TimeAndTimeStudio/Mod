@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time SMP - Live Status</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #131a2e;
+    --panel-2: #1a2340;
+    --line: #263052;
+    --text: #e6ebff;
+    --muted: #8e9bc4;
+    --good: #46d39a;
+    --warn: #f2c14e;
+    --bad: #ef6b6b;
+    --accent: #6ea8ff;
+    --lobby: #f2c14e;
+    --main: #46d39a;
+    --other: #b98cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 20% -10%, #17224a 0%, var(--bg) 55%);
+    color: var(--text);
+    font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 18px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .3px; }
+  .badge { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+  .dot.on { background: var(--good); box-shadow: 0 0 10px var(--good); }
+  .sub { color: var(--muted); font-size: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0 18px; }
+  .stat { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .stat .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .7px; }
+  .stat .v { font-size: 20px; font-weight: 600; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .stat .v small { font-size: 12px; color: var(--muted); font-weight: 400; }
+  section { margin: 22px 0; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  h2 { font-size: 15px; margin: 0; letter-spacing: .4px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  .num { text-align: right; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.lobby { color: var(--lobby); border-color: #4a3f1d; }
+  .tag.main { color: var(--main); border-color: #1d4a38; }
+  .tag.other { color: var(--other); border-color: #3a2a55; }
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+  .player { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; }
+  .pname { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 15px; }
+  .doing { margin-top: 8px; color: var(--accent); font-size: 13px; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .meta b { color: var(--text); font-weight: 500; }
+  .recent { list-style: none; margin: 9px 0 0; padding: 9px 0 0; border-top: 1px dashed var(--line); }
+  .recent li { color: var(--muted); font-size: 11px; margin: 2px 0; }
+  .empty { color: var(--muted); padding: 10px 2px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .row:last-child { border-bottom: 0; }
+  .row .muted { color: var(--muted); }
+  .bar { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 4px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; font: inherit; font-size: 12px; cursor: pointer; }
+  button:hover { color: var(--text); }
+  button.active { color: #0b1020; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px 6px; }
+  .chart h3 { margin: 0 0 2px; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .4px; }
+  canvas { width: 100%; height: 150px; display: block; }
+  .note { color: var(--muted); font-size: 11px; margin-top: 10px; }
+  .foot { color: var(--muted); font-size: 11px; margin-top: 26px; text-align: center; }
+  @media (max-width: 760px) {
+    .cols, .charts { grid-template-columns: 1fr; }
+    th, td { padding: 7px 6px; }
+    .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Time SMP <span style="color:var(--muted);font-weight:400">Live Status</span></h1>
+    <span class="badge"><span id="dot" class="dot"></span><span id="conn">Connecting...</span></span>
+    <span class="sub" id="updated">-</span>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="k">TPS</div><div class="v" id="s-tps">-</div></div>
+    <div class="stat"><div class="k">MSPT</div><div class="v" id="s-mspt">-</div></div>
+    <div class="stat"><div class="k">CPU (JVM)</div><div class="v" id="s-cpu">-</div></div>
+    <div class="stat"><div class="k">Heap</div><div class="v" id="s-heap">-</div></div>
+    <div class="stat"><div class="k">RSS</div><div class="v" id="s-rss">-</div></div>
+    <div class="stat"><div class="k">Players</div><div class="v" id="s-players">-</div></div>
+    <div class="stat"><div class="k">Uptime</div><div class="v" id="s-uptime">-</div></div>
+  </div>
+
+  <section>
+    <div class="sec-head"><h2>Worlds</h2><span class="sub" id="world-total"></span></div>
+    <div class="panel"><table>
+      <thead><tr><th>World</th><th class="num">Players</th><th class="num">MSPT</th><th class="num hide-sm">P95</th><th class="num">Chunks</th><th class="num">Entities</th></tr></thead>
+      <tbody id="world-rows"><tr><td colspan="6" class="empty">Waiting for data...</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Players</h2><span class="sub">Area-level location only (no coordinates)</span></div>
+    <div class="players" id="player-cards"><div class="empty">Waiting for data...</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>History</h2>
+      <div class="controls" id="ranges">
+        <button data-range="1h">1h</button>
+        <button data-range="6h">6h</button>
+        <button data-range="24h" class="active">24h</button>
+        <button data-range="7d">7d</button>
+      </div>
+    </div>
+    <div class="charts">
+      <div class="chart"><h3>TPS</h3><canvas id="c-tps"></canvas></div>
+      <div class="chart"><h3>MSPT (ms)</h3><canvas id="c-mspt"></canvas></div>
+      <div class="chart"><h3>CPU % (1 core = 100%)</h3><canvas id="c-cpu"></canvas></div>
+      <div class="chart"><h3>Memory (MB)</h3><canvas id="c-mem"></canvas></div>
+      <div class="chart" style="grid-column: 1 / -1"><h3>Players per world</h3><canvas id="c-worlds"></canvas></div>
+    </div>
+    <div class="note">History samples are written once per minute and kept for 7 days. Missing samples appear as gaps.</div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Resource detail</h2><span class="sub">JVM threads and host processes</span></div>
+    <div class="cols">
+      <div class="panel">
+        <h2 style="margin-bottom:8px">Thread groups</h2>
+        <div id="threads"><div class="empty">Waiting for data...</div></div>
+      </div>
+      <div class="panel">
+        <h2 style="margin-bottom:8px">Host processes</h2>
+        <div id="processes"><div class="empty">Waiting for data...</div></div>
+      </div>
+    </div>
+    <div class="note">
+      Java cannot measure RAM per mod or per world at runtime. This page reports the whole JVM plus
+      per-thread CPU and per-world tick/chunk/entity counts as proxies. Use Spark or a heap dump for deeper profiling.
+    </div>
+  </section>
+
+  <div class="foot">Time SMP status dashboard - read-only - served by the mod's Java HttpServer</div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var TOKEN = new URLSearchParams(location.search).get("token") || "";
+  var range = "24h";
+  var historyData = null;
+  var lastStatus = null;
+
+  function withToken(url) {
+    if (!TOKEN) return url;
+    return url + (url.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(TOKEN);
+  }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    var d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600),
+        m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    if (d) return d + "d " + h + "h";
+    if (h) return h + "h " + m + "m";
+    if (m) return m + "m " + s + "s";
+    return s + "s";
+  }
+  function fmtNum(v, digits) {
+    if (v == null || isNaN(v)) return "-";
+    return Number(v).toFixed(digits == null ? 2 : digits);
+  }
+  function fmtTime(ts) {
+    var d = new Date(ts);
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  function tagClass(label) {
+    if (label === "lobby") return "tag lobby";
+    if (label === "main") return "tag main";
+    return "tag other";
+  }
+  function shortName(id) {
+    if (!id) return "unknown";
+    var i = String(id).indexOf(":");
+    return i >= 0 ? String(id).slice(i + 1) : String(id);
+  }
+
+  function setConn(ok) {
+    $("dot").className = "dot" + (ok ? " on" : "");
+    $("conn").textContent = ok ? "Live" : "Disconnected";
+  }
+
+  function renderStatus(d) {
+    lastStatus = d;
+    setConn(true);
+    var s = d.server || {};
+    $("s-tps").textContent = fmtNum(s.tps, 2);
+    $("s-mspt").innerHTML = fmtNum(s.mspt, 1) + " <small>ms</small>";
+    $("s-cpu").innerHTML = fmtNum(s.cpuPercent, 1) + " <small>%</small>";
+    $("s-heap").innerHTML = fmtNum(s.heapUsedMb, 0) + " <small>/ " + fmtNum(s.heapMaxMb, 0) + " MB</small>";
+    $("s-rss").innerHTML = fmtNum(s.rssMb, 0) + " <small>MB</small>";
+    $("s-players").textContent = s.playersOnline;
+    $("s-uptime").textContent = fmtDur(s.uptimeSec);
+    $("updated").textContent = "Updated " + new Date(d.ts).toLocaleTimeString();
+
+    var rows = (d.worlds || []).map(function (w) {
+      return "<tr><td><span class=\"" + tagClass(w.label) + "\">" + esc(w.label) + "</span></td>" +
+        "<td class=\"num\">" + w.players + "</td>" +
+        "<td class=\"num\">" + fmtNum(w.mspt, 2) + "</td>" +
+        "<td class=\"num hide-sm\">" + fmtNum(w.msptP95, 2) + "</td>" +
+        "<td class=\"num\">" + w.chunks + "</td>" +
+        "<td class=\"num\">" + w.entities + "</td></tr>";
+    }).join("");
+    $("world-rows").innerHTML = rows || "<tr><td colspan=\"6\" class=\"empty\">No worlds loaded.</td></tr>";
+    $("world-total").textContent = (d.worlds || []).length + " loaded world(s)";
+
+    var cards = (d.players || []).map(function (p) {
+      var area = p.area ? ("Claim " + p.area.id + (p.area.owner ? " - " + p.area.owner : "")) : "Wilderness";
+      var recent = (p.recent || []).map(function (a) {
+        return "<li>" + esc(a.type) + " " + esc(a.detail) + " - " + a.agoSec + "s ago</li>";
+      }).join("");
+      return "<div class=\"player\">" +
+        "<div class=\"pname\"><span>" + esc(p.name) + "</span><span class=\"" + tagClass(p.world) + "\">" + esc(p.world) + "</span></div>" +
+        "<div class=\"doing\">" + esc(p.doing) + "</div>" +
+        "<div class=\"meta\"><b>" + esc(area) + "</b></div>" +
+        "<div class=\"meta\">Biome: " + esc(shortName(p.biome)) + "</div>" +
+        "<div class=\"meta\">" + fmtNum(p.health, 1) + "/20 HP - food " + p.food + " - ping " + p.pingMs + " ms - " + esc(p.gameMode) + "</div>" +
+        "<div class=\"meta\">online " + fmtDur(p.onlineSec) + " - AFK " + fmtDur(p.afkSec) + "</div>" +
+        (recent ? "<ul class=\"recent\">" + recent + "</ul>" : "") +
+        "</div>";
+    }).join("");
+    $("player-cards").innerHTML = cards || "<div class=\"empty\">No players online.</div>";
+
+    var threads = (d.threads || []).map(function (t) {
+      var pct = Math.max(0, Math.min(100, t.cpuPercent || 0));
+      return "<div class=\"row\"><div style=\"flex:1\"><div>" + esc(t.group) +
+        " <span class=\"muted\">" + esc(t.state) + "</span></div><div class=\"bar\"><i style=\"width:" + pct + "%\"></i></div></div>" +
+        "<div style=\"min-width:64px;text-align:right\">" + fmtNum(t.cpuPercent, 2) + "%</div></div>";
+    }).join("");
+    $("threads").innerHTML = threads || "<div class=\"empty\">No thread data.</div>";
+
+    var procs = (d.processes || []).map(function (p) {
+      return "<div class=\"row\"><div style=\"flex:1\"><div>" + esc(p.name) + " <span class=\"muted\">pid " + p.pid + "</span></div></div>" +
+        "<div style=\"min-width:56px;text-align:right\">" + fmtNum(p.cpuPercent, 1) + "%</div>" +
+        "<div style=\"min-width:74px;text-align:right\" class=\"muted\">" + p.rssMb + " MB</div></div>";
+    }).join("");
+    $("processes").innerHTML = procs || "<div class=\"empty\">Process list disabled or unavailable.</div>";
+  }
+
+  function fetchStatus() {
+    fetch(withToken("/api/status"), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderStatus)
+      .catch(function () { setConn(false); $("updated").textContent = "No connection"; });
+  }
+
+  function fetchHistory() {
+    fetch(withToken("/api/history?range=" + encodeURIComponent(range)), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (d) { historyData = d; drawAll(); })
+      .catch(function () { historyData = null; drawAll(); });
+  }
+
+  function drawAll() {
+    var d = historyData;
+    if (!d || !d.server || !d.server.ts || !d.server.ts.length) {
+      ["c-tps", "c-mspt", "c-cpu", "c-mem", "c-worlds"].forEach(function (id) {
+        drawChart($(id), [], [], { empty: "No history yet" });
+      });
+      return;
+    }
+    var ts = d.server.ts;
+    drawChart($("c-tps"), ts, [{ name: "TPS", color: "#46d39a", values: d.server.tps }], { min: 0, max: 20 });
+    drawChart($("c-mspt"), ts, [{ name: "MSPT", color: "#f2c14e", values: d.server.mspt }], {});
+    drawChart($("c-cpu"), ts, [{ name: "CPU", color: "#6ea8ff", values: d.server.cpuPercent }], { min: 0 });
+    drawChart($("c-mem"), ts, [
+      { name: "Heap used", color: "#b98cff", values: d.server.heapUsedMb },
+      { name: "RSS", color: "#46d39a", values: d.server.rssMb }
+    ], { min: 0 });
+
+    var palette = ["#f2c14e", "#46d39a", "#b98cff", "#6ea8ff", "#ef6b6b", "#59d6d6", "#f29d4e"];
+    var series = [];
+    var i = 0;
+    Object.keys(d.worlds || {}).forEach(function (label) {
+      series.push({ name: label, color: palette[i % palette.length], values: d.worlds[label].players });
+      i++;
+    });
+    drawChart($("c-worlds"), ts, series, { min: 0 });
+  }
+
+  function drawChart(canvas, labels, series, opts) {
+    opts = opts || {};
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth || 320;
+    var h = canvas.clientHeight || 150;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    var legendH = series.length > 1 ? 16 : 0;
+    var padL = 44, padR = 12, padT = 8 + legendH, padB = 20;
+    var pw = w - padL - padR, ph = h - padT - padB;
+
+    ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
+    if (!labels || !labels.length || !series.length) {
+      ctx.fillStyle = "#8e9bc4";
+      ctx.textAlign = "center";
+      ctx.fillText(opts.empty || "No data", w / 2, h / 2);
+      return;
+    }
+
+    if (series.length > 1) {
+      var lx = padL;
+      series.forEach(function (s) {
+        ctx.fillStyle = s.color;
+        ctx.fillRect(lx, 2, 7, 7);
+        ctx.fillStyle = "#8e9bc4";
+        ctx.textAlign = "left";
+        ctx.fillText(s.name, lx + 11, 9);
+        lx += 14 + ctx.measureText(s.name).width + 12;
+      });
+    }
+
+    var all = [];
+    series.forEach(function (s) {
+      (s.values || []).forEach(function (v) { if (v != null && !isNaN(v)) all.push(v); });
+    });
+    if (!all.length) {
+      ctx.fillStyle = "#8e9bc4";
+      ctx.textAlign = "center";
+      ctx.fillText(opts.empty || "No data", w / 2, h / 2);
+      return;
+    }
+    var min = opts.min != null ? opts.min : Math.min.apply(null, all);
+    var max = opts.max != null ? opts.max : Math.max.apply(null, all);
+    if (max <= min) max = min + 1;
+    if (opts.min == null && opts.max == null) {
+      var pad = (max - min) * 0.12;
+      min = Math.max(0, min - pad);
+      max = max + pad;
+    }
+
+    var t0 = labels[0], t1 = labels[labels.length - 1];
+    if (t1 <= t0) t1 = t0 + 1;
+    var x = function (t) { return padL + (t - t0) / (t1 - t0) * pw; };
+    var y = function (v) { return padT + (1 - (v - min) / (max - min)) * ph; };
+
+    ctx.strokeStyle = "rgba(38,48,82,.9)";
+    ctx.fillStyle = "#8e9bc4";
+    ctx.lineWidth = 1;
+    ctx.textAlign = "right";
+    for (var g = 0; g <= 4; g++) {
+      var val = min + (max - min) * g / 4;
+      var yy = y(val);
+      ctx.beginPath();
+      ctx.moveTo(padL, yy);
+      ctx.lineTo(padL + pw, yy);
+      ctx.stroke();
+      ctx.fillText(formatAxis(val), padL - 6, yy + 3);
+    }
+    ctx.textAlign = "center";
+    var ticks = 3;
+    for (var k = 0; k <= ticks; k++) {
+      var tt = t0 + (t1 - t0) * k / ticks;
+      ctx.fillText(fmtTime(tt), x(tt), h - 5);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(padL, padT, pw, ph);
+    ctx.clip();
+    series.forEach(function (s) {
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      var started = false;
+      for (var i = 0; i < labels.length; i++) {
+        var v = s.values[i];
+        if (v == null || isNaN(v)) { started = false; continue; }
+        var px = x(labels[i]), py = y(v);
+        if (!started) { ctx.moveTo(px, py); started = true; }
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function formatAxis(v) {
+    var a = Math.abs(v);
+    if (a >= 1000) return (v / 1000).toFixed(1) + "k";
+    if (a >= 100) return v.toFixed(0);
+    if (a >= 10) return v.toFixed(1);
+    return v.toFixed(2);
+  }
+
+  document.getElementById("ranges").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-range]");
+    if (!btn) return;
+    range = btn.getAttribute("data-range");
+    Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+      b.classList.toggle("active", b === btn);
+    });
+    fetchHistory();
+  });
+
+  window.addEventListener("resize", function () { drawAll(); });
+
+  fetchStatus();
+  fetchHistory();
+  setInterval(fetchStatus, 2000);
+  setInterval(fetchHistory, 60000);
+})();
+</script>
+</body>
+</html>

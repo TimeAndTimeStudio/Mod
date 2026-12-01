@@ -124,6 +124,20 @@ public final class ClaimMapConfig {
 	public String resourcePackHash = "";
 	public String resourcePackPrompt = "Time SMP Resource Pack";
 
+	/** Read-only status dashboard served by the mod's own Java HttpServer. */
+	public boolean statusWebEnabled = true;
+	public String statusWebBind = "0.0.0.0";
+	public int statusWebPort = 8010;
+	public String statusWebToken = "";
+	public int statusRefreshMs = 2000;
+	public int statusSnapshotMs = 1000;
+	public int statusActivityAfkSeconds = 120;
+	public int statusEntitySampleSeconds = 5;
+	public boolean statusHostProcesses = true;
+	public boolean statusHistoryEnabled = true;
+	public int statusHistorySeconds = 60;
+	public int statusHistoryDays = 7;
+
 	public ClaimMapConfig() {
 		this(resolveConfigPath());
 	}
@@ -243,6 +257,20 @@ public final class ClaimMapConfig {
 			resourcePackPrompt = "Time SMP Resource Pack";
 		}
 
+		statusWebEnabled = getBool("statusWebEnabled", statusWebEnabled);
+		statusWebBind = props.getProperty("statusWebBind", statusWebBind).trim();
+		if (statusWebBind.isEmpty()) statusWebBind = "0.0.0.0";
+		statusWebPort = getInt("statusWebPort", statusWebPort, 1, 65_535);
+		statusWebToken = props.getProperty("statusWebToken", statusWebToken).trim();
+		statusRefreshMs = getInt("statusRefreshMs", statusRefreshMs, 500, 60_000);
+		statusSnapshotMs = getInt("statusSnapshotMs", statusSnapshotMs, 250, 60_000);
+		statusActivityAfkSeconds = getInt("statusActivityAfkSeconds", statusActivityAfkSeconds, 10, 86_400);
+		statusEntitySampleSeconds = getInt("statusEntitySampleSeconds", statusEntitySampleSeconds, 1, 3_600);
+		statusHostProcesses = getBool("statusHostProcesses", statusHostProcesses);
+		statusHistoryEnabled = getBool("statusHistoryEnabled", statusHistoryEnabled);
+		statusHistorySeconds = getInt("statusHistorySeconds", statusHistorySeconds, 10, 3_600);
+		statusHistoryDays = getInt("statusHistoryDays", statusHistoryDays, 1, 365);
+
 		int sell = getInt("sellPercent", sellPercent, 1, 100);
 		int buy = getInt("buyPercent", buyPercent, 100, 100_000);
 		if (!PriceMath.validPercents(sell, buy)) {
@@ -270,7 +298,11 @@ public final class ClaimMapConfig {
 				"zoneAnnouncements", "resourcePackAutoPush",
 				"resourcePackUrl", "resourcePackHash", "resourcePackPrompt",
 				"itemClearEnabled", "itemClearSeconds", "itemClearWarnings", "itemClearMessage",
-				"creeperBreaksOwnClaim"}) {
+				"creeperBreaksOwnClaim",
+				"statusWebEnabled", "statusWebBind", "statusWebPort", "statusWebToken",
+				"statusRefreshMs", "statusSnapshotMs", "statusActivityAfkSeconds",
+				"statusEntitySampleSeconds", "statusHostProcesses",
+				"statusHistoryEnabled", "statusHistorySeconds", "statusHistoryDays"}) {
 			if (!props.containsKey(key)) {
 				props.setProperty(key, switch (key) {
 					case "players" -> players;
@@ -327,6 +359,18 @@ public final class ClaimMapConfig {
 					case "resourcePackUrl" -> resourcePackUrl;
 					case "resourcePackHash" -> resourcePackHash;
 					case "resourcePackPrompt" -> resourcePackPrompt;
+					case "statusWebEnabled" -> Boolean.toString(statusWebEnabled);
+					case "statusWebBind" -> statusWebBind;
+					case "statusWebPort" -> Integer.toString(statusWebPort);
+					case "statusWebToken" -> statusWebToken;
+					case "statusRefreshMs" -> Integer.toString(statusRefreshMs);
+					case "statusSnapshotMs" -> Integer.toString(statusSnapshotMs);
+					case "statusActivityAfkSeconds" -> Integer.toString(statusActivityAfkSeconds);
+					case "statusEntitySampleSeconds" -> Integer.toString(statusEntitySampleSeconds);
+					case "statusHostProcesses" -> Boolean.toString(statusHostProcesses);
+					case "statusHistoryEnabled" -> Boolean.toString(statusHistoryEnabled);
+					case "statusHistorySeconds" -> Integer.toString(statusHistorySeconds);
+					case "statusHistoryDays" -> Integer.toString(statusHistoryDays);
 					default -> throw new IllegalStateException("unhandled config key " + key);
 				});
 				changed = true;
@@ -401,6 +445,18 @@ public final class ClaimMapConfig {
 		props.setProperty("itemClearWarnings", itemClearWarnings);
 		props.setProperty("itemClearMessage", itemClearMessage);
 		props.setProperty("creeperBreaksOwnClaim", Boolean.toString(creeperBreaksOwnClaim));
+		props.setProperty("statusWebEnabled", Boolean.toString(statusWebEnabled));
+		props.setProperty("statusWebBind", statusWebBind);
+		props.setProperty("statusWebPort", Integer.toString(statusWebPort));
+		props.setProperty("statusWebToken", statusWebToken);
+		props.setProperty("statusRefreshMs", Integer.toString(statusRefreshMs));
+		props.setProperty("statusSnapshotMs", Integer.toString(statusSnapshotMs));
+		props.setProperty("statusActivityAfkSeconds", Integer.toString(statusActivityAfkSeconds));
+		props.setProperty("statusEntitySampleSeconds", Integer.toString(statusEntitySampleSeconds));
+		props.setProperty("statusHostProcesses", Boolean.toString(statusHostProcesses));
+		props.setProperty("statusHistoryEnabled", Boolean.toString(statusHistoryEnabled));
+		props.setProperty("statusHistorySeconds", Integer.toString(statusHistorySeconds));
+		props.setProperty("statusHistoryDays", Integer.toString(statusHistoryDays));
 		try {
 			Path parent = file.getParent();
 			if (parent != null) Files.createDirectories(parent);

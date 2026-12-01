@@ -1,0 +1,295 @@
+package studio.timeandtime.claimmap.status;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import studio.timeandtime.claimmap.ClaimMap;
+import studio.timeandtime.claimmap.ClaimMapConfig;
+import studio.timeandtime.claimmap.RegionManager;
+import studio.timeandtime.claimmap.world.WorldLabels;
+
+import java.lang.management.GarbageCollectorMXBean;
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryUsage;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Runs on the server thread: measures tick time per world, samples JVM/host
+ * metrics, and publishes an immutable {@link StatusSnapshot}. The HTTP thread
+ * only reads that snapshot (and its pre-rendered JSON), so it never touches the
+ * game state.
+ */
+public final class StatusCollector {
+	private static final int TICK_RING = 100;
+	private static final int ENTITY_CAP = 20_000;
+
+	private final ClaimMapConfig config;
+	private final RegionManager regions;
+	private final PlayerActivityTracker activity;
+	private final StatusHistoryStore history;
+	private final ThreadMetrics threadMetrics = new ThreadMetrics();
+	private final HostMetrics hostMetrics = new HostMetrics();
+	private final Map<String, TickStats> tickStats = new HashMap<>();
+	private final Map<String, Long> tickStart = new HashMap<>();
+
+	private volatile MinecraftServer server;
+	private volatile StatusSnapshot snapshot;
+	private volatile String statusJson = "{}";
+
+	private long startedAtMs;
+	private long lastSnapshotMs;
+	private long lastHistoryMs;
+	private long lastEntitySampleMs;
+	private long lastThreadSampleMs;
+	private long lastHostSampleMs;
+	private long tpsWindowStartMs;
+	private int tpsWindowTicks;
+	private double measuredTps = 20.0;
+	private List<StatusSnapshot.ThreadLoad> threads = List.of();
+
+	public StatusCollector(ClaimMapConfig config, RegionManager regions,
+						   PlayerActivityTracker activity, StatusHistoryStore history) {
+		this.config = config;
+		this.regions = regions;
+		this.activity = activity;
+		this.history = history;
+	}
+
+	public void register() {
+		ServerTickEvents.START_LEVEL_TICK.register(level -> tickStart.put(key(level), System.nanoTime()));
+		ServerTickEvents.END_LEVEL_TICK.register(this::endLevelTick);
+		ServerTickEvents.END_SERVER_TICK.register(this::endServerTick);
+	}
+
+	public void attach(MinecraftServer server) {
+		this.server = server;
+		this.startedAtMs = System.currentTimeMillis();
+		this.lastSnapshotMs = 0;
+		this.lastHistoryMs = 0;
+		this.tpsWindowStartMs = startedAtMs;
+		this.tpsWindowTicks = 0;
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			activity.ensure(player);
+		}
+	}
+
+	public StatusSnapshot snapshot() {
+		return snapshot;
+	}
+
+	public String statusJson() {
+		return statusJson;
+	}
+
+	private void endLevelTick(ServerLevel level) {
+		Long start = tickStart.remove(key(level));
+		if (start == null) return;
+		double ms = (System.nanoTime() - start) / 1_000_000.0;
+		stats(key(level)).add(ms);
+	}
+
+	private void endServerTick(MinecraftServer srv) {
+		if (server == null) {
+			server = srv;
+			startedAtMs = System.currentTimeMillis();
+			tpsWindowStartMs = startedAtMs;
+		}
+		long now = System.currentTimeMillis();
+		tpsWindowTicks++;
+		if (now - tpsWindowStartMs >= 1_000L) {
+			long span = now - tpsWindowStartMs;
+			measuredTps = span <= 0 ? 20.0 : Math.min(20.0, tpsWindowTicks * 1000.0 / span);
+			tpsWindowStartMs = now;
+			tpsWindowTicks = 0;
+		}
+		if (now - lastSnapshotMs < Math.max(250, config.statusSnapshotMs)) return;
+		lastSnapshotMs = now;
+
+		sampleHeavyMetrics(now, srv);
+		StatusSnapshot built = build(now, srv);
+		snapshot = built;
+		statusJson = StatusJson.status(built);
+
+		if (config.statusHistoryEnabled
+				&& now - lastHistoryMs >= Math.max(10, config.statusHistorySeconds) * 1000L) {
+			lastHistoryMs = now;
+			try {
+				history.append(built);
+			} catch (RuntimeException e) {
+				ClaimMap.LOGGER.warn("[status] Could not write history: {}", e.getMessage());
+			}
+		}
+	}
+
+	private void sampleHeavyMetrics(long now, MinecraftServer srv) {
+		if (now - lastThreadSampleMs >= 5_000L) {
+			lastThreadSampleMs = now;
+			threads = threadMetrics.sample();
+		}
+		if (now - lastHostSampleMs >= 5_000L) {
+			lastHostSampleMs = now;
+			hostMetrics.sample(config.statusHostProcesses);
+		}
+		if (now - lastEntitySampleMs >= Math.max(1, config.statusEntitySampleSeconds) * 1000L) {
+			lastEntitySampleMs = now;
+			for (ServerLevel level : srv.getAllLevels()) {
+				int count = 0;
+				for (Entity ignored : level.getAllEntities()) {
+					if (++count >= ENTITY_CAP) break;
+				}
+				stats(key(level)).entities = count;
+			}
+		}
+	}
+
+	private StatusSnapshot build(long now, MinecraftServer srv) {
+		Runtime runtime = Runtime.getRuntime();
+		MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+		MemoryUsage nonHeap = ManagementFactory.getMemoryMXBean().getNonHeapMemoryUsage();
+		long gcCount = 0;
+		long gcTime = 0;
+		for (GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {
+			gcCount += Math.max(0, gc.getCollectionCount());
+			gcTime += Math.max(0, gc.getCollectionTime());
+		}
+
+		List<StatusSnapshot.WorldUsage> worlds = new ArrayList<>();
+		int online = 0;
+		for (ServerLevel level : srv.getAllLevels()) {
+			int players = level.players().size();
+			online += players;
+			TickStats st = stats(key(level));
+			worlds.add(new StatusSnapshot.WorldUsage(
+					WorldLabels.id(level),
+					WorldLabels.label(level),
+					players,
+					round(st.avg()),
+					round(st.p95()),
+					level.getChunkSource().getLoadedChunksCount(),
+					st.entities));
+		}
+		worlds.sort(Comparator.comparingInt((StatusSnapshot.WorldUsage w) -> worldRank(w.label()))
+				.thenComparing(StatusSnapshot.WorldUsage::label));
+
+		List<StatusSnapshot.PlayerInfo> players = new ArrayList<>();
+		for (ServerPlayer player : srv.getPlayerList().getPlayers()) {
+			ServerLevel level = player.level();
+			BlockPos pos = player.blockPosition();
+			StatusSnapshot.AreaInfo area = null;
+			if (RegionManager.isClaimableWorld(level)) {
+				String cellId = regions.cellIdAt(level, pos.getX(), pos.getZ());
+				RegionManager.CellData cell = regions.get(cellId);
+				if (cell != null) {
+					int members = cell.members == null ? 0 : cell.members.size();
+					area = new StatusSnapshot.AreaInfo(cellId, cell.ownerName, members);
+				}
+			}
+			String biome = level.getBiome(pos).unwrapKey()
+					.map(key -> key.identifier().toString())
+					.orElse("unknown");
+			String doing = activity.describe(player);
+			players.add(new StatusSnapshot.PlayerInfo(
+					player.getScoreboardName(),
+					WorldLabels.label(level),
+					WorldLabels.id(level),
+					area,
+					biome,
+					round(player.getHealth()),
+					player.getFoodData().getFoodLevel(),
+					player.connection.latency(),
+					player.gameMode().getName(),
+					activity.onlineSeconds(player),
+					activity.afkSeconds(player),
+					doing,
+					activity.lastAction(player),
+					activity.recent(player)));
+		}
+		players.sort(Comparator.comparingInt((StatusSnapshot.PlayerInfo p) -> worldRank(p.world()))
+				.thenComparing(StatusSnapshot.PlayerInfo::name));
+
+		StatusSnapshot.ServerInfo info = new StatusSnapshot.ServerInfo(
+				Math.max(0, (now - startedAtMs) / 1000L),
+				round2(measuredTps),
+				round2(srv.getAverageTickTimeNanos() / 1_000_000.0),
+				round2(p95TickMs(srv)),
+				online,
+				heap.getUsed() / MIB,
+				heap.getCommitted() / MIB,
+				heap.getMax() <= 0 ? runtime.maxMemory() / MIB : heap.getMax() / MIB,
+				nonHeap.getUsed() / MIB,
+				hostMetrics.rssMb(),
+				round2(hostMetrics.processCpuPercent()),
+				gcCount,
+				gcTime);
+
+		return new StatusSnapshot(now, info, threads, hostMetrics.processes(), worlds, players);
+	}
+
+	private static double p95TickMs(MinecraftServer srv) {
+		long[] times = srv.getTickTimesNanos();
+		if (times == null || times.length == 0) return 0;
+		long[] copy = times.clone();
+		java.util.Arrays.sort(copy);
+		int index = Math.max(0, Math.min(copy.length - 1, (int) Math.ceil(copy.length * 0.95) - 1));
+		return copy[index] / 1_000_000.0;
+	}
+
+	private static int worldRank(String label) {
+		if ("lobby".equals(label)) return 0;
+		if ("main".equals(label)) return 1;
+		return 2;
+	}
+
+	private static String key(ServerLevel level) {
+		return level.dimension().identifier().toString();
+	}
+
+	private TickStats stats(String key) {
+		return tickStats.computeIfAbsent(key, k -> new TickStats());
+	}
+
+	private static double round(double v) {
+		return Math.round(v * 10.0) / 10.0;
+	}
+
+	private static double round2(double v) {
+		return Math.round(v * 100.0) / 100.0;
+	}
+
+	private static final long MIB = 1024L * 1024L;
+
+	private static final class TickStats {
+		private final double[] values = new double[TICK_RING];
+		private int index;
+		private int size;
+		int entities;
+
+		void add(double ms) {
+			values[index] = ms;
+			index = (index + 1) % TICK_RING;
+			if (size < TICK_RING) size++;
+		}
+
+		double avg() {
+			if (size == 0) return 0;
+			double sum = 0;
+			for (int i = 0; i < size; i++) sum += values[i];
+			return sum / size;
+		}
+
+		double p95() {
+			if (size == 0) return 0;
+			double[] copy = java.util.Arrays.copyOf(values, size);
+			java.util.Arrays.sort(copy);
+			int i = Math.max(0, Math.min(size - 1, (int) Math.ceil(size * 0.95) - 1));
+			return copy[i];
+		}
+	}
+}

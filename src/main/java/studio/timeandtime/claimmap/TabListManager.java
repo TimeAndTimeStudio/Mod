@@ -92,9 +92,7 @@ public final class TabListManager {
 	}
 
 	private static String worldName(ServerPlayer player) {
-		if (studio.timeandtime.claimmap.world.WorldManager.isLobby(player.level())) return "lobby";
-		var id = player.level().dimension().identifier();
-		if (id.getNamespace().equals("minecraft") && id.getPath().equals("overworld")) return "main";
-		return id.getPath();
+		if (player == null || player.level() == null) return "unknown";
+		return studio.timeandtime.claimmap.world.WorldLabels.label(player.level());
 	}
 }

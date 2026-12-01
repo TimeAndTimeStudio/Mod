@@ -5,6 +5,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import studio.timeandtime.claimmap.status.PlayerActivityTracker;
+import studio.timeandtime.claimmap.status.StatusCollector;
+import studio.timeandtime.claimmap.status.StatusHistoryStore;
+import studio.timeandtime.claimmap.status.StatusHttpServer;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -110,6 +114,10 @@ public class ClaimMap implements ModInitializer {
 	private LandPriceService landPrices;
 	private GroundItemCleaner groundItemCleaner;
 	private TabListManager tabListManager;
+	private PlayerActivityTracker statusActivity;
+	private StatusHistoryStore statusHistory;
+	private StatusCollector statusCollector;
+	private StatusHttpServer statusHttpServer;
 	private AuthGate authGate;
 	private ScheduledExecutorService backupExecutor;
 	private ScheduledExecutorService priceExecutor;
@@ -218,6 +226,14 @@ public class ClaimMap implements ModInitializer {
 		groundItemCleaner = new GroundItemCleaner(config);
 		authGate.registerHooks();
 
+		statusActivity = new PlayerActivityTracker(config);
+		statusActivity.register();
+		statusHistory = new StatusHistoryStore(config.dataDir().resolve("status"),
+				config.statusHistoryDays, config.statusHistorySeconds);
+		statusCollector = new StatusCollector(config, regions, statusActivity, statusHistory);
+		statusCollector.register();
+		statusHttpServer = new StatusHttpServer(config, statusCollector, statusHistory);
+
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			this.server = server;
 			seedDefaultServerIconIfMissing();
@@ -229,10 +245,13 @@ public class ClaimMap implements ModInitializer {
 			worldManager.start(server);
 			ItemRegistryAdapter.init(server);
 			auctions.closeExpired(System.currentTimeMillis());
+			if (statusCollector != null) statusCollector.attach(server);
+			if (statusHttpServer != null) statusHttpServer.start();
 			LOGGER.info("[timesmp] Started (in-game GUI only; see config/timesmp/timesmp.properties)");
 		});
 
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			if (statusHttpServer != null) statusHttpServer.stop();
 			if (endArena != null) {
 				net.minecraft.server.level.ServerLevel endLevel = server.getLevel(net.minecraft.world.level.Level.END);
 				endArena.cleanupPlacedBlocks(endLevel);
