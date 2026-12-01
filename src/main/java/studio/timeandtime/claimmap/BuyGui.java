@@ -170,7 +170,6 @@ public final class BuyGui {
 							AuctionGui.open(sp, ClaimMap.instance().auctions(), economy, currency, 0, AuctionGui.ViewMode.ALL);
 						}
 					} else if (slotIndex == 48) {
-						sp.closeContainer();
 						var server = ClaimMap.getServer();
 						if (server != null) {
 							server.getCommands().performPrefixedCommand(sp.createCommandSourceStack(), "mail");

@@ -302,7 +302,6 @@ public final class PriceGui {
 				container,
 				(slotIndex, button, clickedStack, sp) -> {
 					if (slotIndex == 11) {
-						sp.closeContainer();
 						var server = ClaimMap.getServer();
 						if (server != null) {
 							server.getCommands().performPrefixedCommand(sp.createCommandSourceStack(), "sell");

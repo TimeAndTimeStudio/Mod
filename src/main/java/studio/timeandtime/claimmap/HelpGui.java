@@ -235,7 +235,6 @@ public final class HelpGui {
 							SellGui.open(sp, shop, auctions, prices, economy, config.currencyName);
 						}
 					} else if (slotIndex == 20) { // /buy
-						sp.closeContainer();
 						if (ClaimMap.instance() != null) {
 							BuyGui.open(sp, ClaimMap.instance().playerMarket(), economy, config != null ? config.currencyName : "Coin");
 						}
@@ -244,18 +243,15 @@ public final class HelpGui {
 							PriceGui.open(sp, prices, shop, config.currencyName, 0, 0);
 						}
 					} else if (slotIndex == 32) { // /mail
-						sp.closeContainer();
 						var server = ClaimMap.getServer();
 						if (server != null) {
 							server.getCommands().performPrefixedCommand(sp.createCommandSourceStack(), "mail");
 						}
 					} else if (slotIndex == 34) { // /tpa
-						sp.closeContainer();
 						if (ClaimMap.instance() != null) {
 							TpaGui.open(sp, ClaimMap.instance().teleports());
 						}
 					} else if (slotIndex == 38) { // /home
-						sp.closeContainer();
 						if (ClaimMap.instance() != null) {
 							HomeGui.open(sp, ClaimMap.instance().homeManager(), ClaimMap.instance().config(), ClaimMap.instance().teleports());
 						}

@@ -113,16 +113,12 @@ public final class ScoreboardGui {
 				container,
 				(slotIndex, button, input, sp) -> {
 					if (slotIndex == DEATHS_SLOT) {
-						sp.closeContainer();
 						open(sp, accounts, economy, config, PAGE_DEATHS, 0);
 					} else if (slotIndex == MONEY_SLOT) {
-						sp.closeContainer();
 						open(sp, accounts, economy, config, PAGE_MONEY, 0);
 					} else if (slotIndex == PREV_SLOT && start > 0) {
-						sp.closeContainer();
 						open(sp, accounts, economy, config, activePage, start - PAGE_SIZE);
 					} else if (slotIndex == NEXT_SLOT && end < rows.size()) {
-						sp.closeContainer();
 						open(sp, accounts, economy, config, activePage, start + PAGE_SIZE);
 					}
 				},

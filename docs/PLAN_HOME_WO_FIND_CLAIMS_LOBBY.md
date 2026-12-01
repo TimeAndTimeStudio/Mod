@@ -171,6 +171,10 @@
   - **yaw:** `atan2(-(18-0), (-30-0))` = `atan2(-18,-30)` ≈ **-149°** (หันไปทางเหนือ-ตะวันออก), pitch ≈ 0
   - **ทางเลือก (ถ้าอยากหันเข้ากำแพง item frame โดยตรง):** เป้าหมาย ≈ **`(28, -61, -31)`** → yaw ≈ **-138°**
 - ยืนยันพิกัดให้ตรงใจได้ทันที: แก้ `lobbyFacingTargetX/Y/Z` ใน `timesmp.properties` (ไม่ต้อง build ใหม่)
+- **ค่าที่ใช้จริงบนเซิร์ฟเวอร์ (2026-12-01):** ปรับจากค่าคํานวณให้ **หันขวาอีก ~20° และเงยขึ้น ~10°** โดยตั้ง override ตรง ๆ
+  - `lobbyFacingYaw=-129.04` (จาก -149.04 + 20)
+  - `lobbyFacingPitch=-7.35` (จาก +2.65 เงยขึ้น 10)
+  - ค่าเหล่านี้อยู่ใน `config/timesmp/timesmp.properties` และคงอยู่ข้ามการ deploy jar (ไม่ต้อง build ใหม่)
 
 ### แนวทางทํา
 - **`ClaimMapConfig.java`** เพิ่ม: `lobbyFacingTargetX=18`, `lobbyFacingTargetY=-62`, `lobbyFacingTargetZ=-30`

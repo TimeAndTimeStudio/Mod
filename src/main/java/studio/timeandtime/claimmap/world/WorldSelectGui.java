@@ -91,10 +91,8 @@ public final class WorldSelectGui {
 					} else if (slotIndex == SCAN_SLOT) {
 						scanAndReopen(sp, wm, config, search);
 					} else if (slotIndex == PREV_SLOT && start > 0) {
-						sp.closeContainer();
 						open(sp, wm, config, search, start - PAGE_SIZE);
 					} else if (slotIndex == NEXT_SLOT && end < worlds.size()) {
-						sp.closeContainer();
 						open(sp, wm, config, search, start + PAGE_SIZE);
 					}
 				},
@@ -174,7 +172,6 @@ public final class WorldSelectGui {
 		player.sendSystemMessage(Component.literal(after > before
 				? "§a[wo] พบโลกใหม่ " + (after - before) + " โลก (รวม " + after + ")"
 				: "§e[wo] สแกนแล้ว ไม่พบโลกใหม่ (รวม " + after + " โลก)"));
-		player.closeContainer();
 		open(player, wm, config, search, 0);
 	}
 
