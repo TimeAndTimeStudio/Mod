@@ -49,6 +49,13 @@ public final class WorldSpawnProtection {
 	 * player, which surfaces as "Tried to update ServerPlayer ... when not in map".
 	 */
 	private static final long LOBBY_TELEPORT_DELAY_TICKS = 5L;
+	/**
+	 * Wait this many ticks after a player is first seen in the lobby before
+	 * auto-opening the {@code /wo} world picker. The delay lets the deferred
+	 * lobby teleport land the player on the exact spawn first, so the open
+	 * packet is not dropped during the level change / chunk load.
+	 */
+	private static final long LOBBY_PICKER_DELAY_TICKS = 20L;
 
 	private final Path file;
 	private final Set<UUID> spawnedPlayers = new HashSet<>();
@@ -57,6 +64,10 @@ public final class WorldSpawnProtection {
 	private final Map<UUID, Long> lobbyTeleportRetryUntil = new ConcurrentHashMap<>();
 	/** Deferred lobby teleports: run only after the player has been fully added to the world. */
 	private final Map<UUID, PendingLobbyTeleport> pendingLobbyTeleports = new ConcurrentHashMap<>();
+	/** Players already shown the automatic {@code /wo} picker during their current lobby visit. */
+	private final Set<UUID> lobbyPickerShown = new HashSet<>();
+	/** Pending automatic {@code /wo} picker opens: player -> server tick at which to open. */
+	private final Map<UUID, Long> lobbyPickerDue = new ConcurrentHashMap<>();
 
 	private record PendingLobbyTeleport(long dueTick, boolean firstTime) {
 	}
@@ -129,6 +140,8 @@ public final class WorldSpawnProtection {
 			if (player != null) {
 				lobbyTeleportRetryUntil.remove(player.getUUID());
 				pendingLobbyTeleports.remove(player.getUUID());
+				lobbyPickerShown.remove(player.getUUID());
+				lobbyPickerDue.remove(player.getUUID());
 				var wm = ClaimMap.instance() != null ? ClaimMap.instance().worldManager() : null;
 				if (wm != null) {
 					wm.recordPlayerCurrentWorldPosition(player);
@@ -266,6 +279,7 @@ public final class WorldSpawnProtection {
 			}
 		}
 		if (ClaimMap.getServer() != null) {
+			long serverTick = ClaimMap.getServer().getTickCount();
 			for (ServerPlayer player : ClaimMap.getServer().getPlayerList().getPlayers()) {
 				if (studio.timeandtime.claimmap.world.WorldManager.isLobby(player.level())) {
 					// Hunger is no longer refilled in the lobby: the food bar drops in
@@ -281,6 +295,12 @@ public final class WorldSpawnProtection {
 								Set.of(), player.getYRot(), player.getXRot(), true);
 						ActionBar.send(player, "§e[Lobby] คุณตกนอกแมพ ระบบดึงกลับจุดเกิดให้แล้ว");
 					}
+					maybeOpenWorldPicker(player, serverTick);
+				} else {
+					// Reset so the picker is shown again the next time this
+					// player enters the lobby.
+					lobbyPickerShown.remove(player.getUUID());
+					lobbyPickerDue.remove(player.getUUID());
 				}
 			}
 		}
@@ -330,6 +350,33 @@ public final class WorldSpawnProtection {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Auto-opens the {@code /wo} world picker once per lobby visit. Every lobby
+	 * route (login, respawn, dimension change, {@code /lobby}) ends up with the
+	 * player standing in the lobby, so a single tick-side check covers them all.
+	 * The open is delayed a little so it lands after the deferred lobby teleport.
+	 */
+	private void maybeOpenWorldPicker(ServerPlayer player, long serverTick) {
+		if (player == null) return;
+		UUID uuid = player.getUUID();
+		if (lobbyPickerShown.contains(uuid)) return;
+		Long due = lobbyPickerDue.get(uuid);
+		if (due == null) {
+			lobbyPickerDue.put(uuid, serverTick + LOBBY_PICKER_DELAY_TICKS);
+			return;
+		}
+		if (serverTick < due) return;
+		lobbyPickerDue.remove(uuid);
+		lobbyPickerShown.add(uuid);
+		// Never fight a menu the player already has open.
+		if (player.hasContainerOpen()) return;
+		var mod = ClaimMap.instance();
+		var wm = mod == null ? null : mod.worldManager();
+		var config = mod == null ? null : mod.config();
+		if (wm == null || config == null || !wm.hasLobbyWorld()) return;
+		studio.timeandtime.claimmap.world.WorldSelectGui.open(player, wm, config, "", 0);
 	}
 
 	/** Queues a lobby teleport after the player has been fully added to the server. */
