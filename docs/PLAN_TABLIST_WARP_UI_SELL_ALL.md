@@ -1,6 +1,6 @@
 # แผนงาน: Tab แยกตามโลก / วาร์ปแล้วปิด UI / ขายไอเท็มได้ทุกอย่าง
 
-> สถานะ: วางแผนก่อนลงมือ (2026-12-01)
+> สถานะ: ลงมือแล้ว (2026-12-01) — รอ CI/deploy
 
 ## 1) กด Tab แล้วเห็นผู้เล่นแยกตามโลก
 
@@ -8,19 +8,23 @@
 ผู้เล่นทุกโลก (lobby, main, find, ...) ถูกแสดงใน Tab list แบบแบนรวมกัน มองไม่ออกว่าใครอยู่โลกไหน
 
 ### แนวทาง
-- เพิ่ม `TabListManager` (ไม่ใช้ mixin) ทํางานทุก 20 ticks (1 วินาที)
+- เพิ่ม `TabListManager` ทํางานทุก 20 ticks (1 วินาที)
 - คํานวณชื่อโลกของผู้เล่นแต่ละคนจาก dimension key:
   - `timesmp:lobby` → `lobby`
   - `minecraft:overworld` (main) → `main`
   - อื่น ๆ → path ของ dimension เช่น `find`
 - ตั้งชื่อใน Tab list เป็น `§e[lobby] §fชื่อ`, `§a[main] §fชื่อ`, `§b[find] §fชื่อ`
 - ตั้ง `listOrder` ให้โลกเดียวกันได้เลขเดียวกัน (lobby=0, main=1, โลกอื่น = 2 + hash ของชื่อโลก) เพื่อให้ client เรียงผู้เล่นโลกเดียวกันติดกัน
-- ส่ง `ClientboundPlayerInfoUpdatePacket` (actions `UPDATE_DISPLAY_NAME` + `UPDATE_LIST_ORDER`) ผ่าน `PlayerList.broadcastAll` เมื่อชื่อ/ลําดับเปลี่ยน (แคชค่าล่าสุดต่อผู้เล่น)
-- ใช้ `ClientboundPlayerInfoUpdatePacket.Entry` โดยตรง (constructor public) จึงไม่ต้องมี mixin และไม่แตะ `ServerPlayer#getTabListDisplayName`
+- ส่ง `ClientboundPlayerInfoUpdatePacket` (actions `UPDATE_DISPLAY_NAME` + `UPDATE_LIST_ORDER`) ผ่าน `PlayerList.broadcastAll` เมื่อชื่อ/ลําดับเปลี่ยน (แคชค่าล่าสุดต่อผู้เล่น + refresh ทุก 200 ticks)
+- ใน 26.3 `ServerPlayer#getTabListDisplayName` คืน `null` และ `#getTabListOrder` คืน `0` แบบคงที่ (ไม่มี field ให้ตั้ง) และ packet constructor รับ `Collection<ServerPlayer>` เท่านั้น จึงใช้ mixin `ServerPlayerTabListMixin` inject ที่ `RETURN` ของ getter ทั้งสองเพื่อคืนค่าโลก/ลําดับ (getter ทั้งสองถูกเรียกจาก `ClientboundPlayerInfoUpdatePacket.Entry(ServerPlayer)` ที่เดียว)
 
 ### ไฟล์
 - `src/main/java/studio/timeandtime/claimmap/TabListManager.java` (ใหม่)
+- `src/main/java/studio/timeandtime/claimmap/mixin/ServerPlayerTabListMixin.java` (ใหม่)
+- `src/main/resources/timesmp.mixins.json` (ลงทะเบียน mixin)
 - `src/main/java/studio/timeandtime/claimmap/ClaimMap.java` (ลงทะเบียน tick)
+- `src/main/java/studio/timeandtime/claimmap/mixin/ServerPlayerTabListMixin.java` (ใหม่)
+- `src/main/resources/timesmp.mixins.json` (ลงทะเบียน mixin)
 
 ## 2) กดวาร์ปไปโลกอื่นแล้วหน้า UI ต้องปิด
 
