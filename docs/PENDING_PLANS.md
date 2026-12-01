@@ -232,7 +232,7 @@ for each blockPos:
 
 ## 6) Lobby: เปิดประตู/ประตูกับดักได้
 
-> สถานะ: **แก้โค้ดแล้ว** — รอ build/deploy
+> สถานะ: **deploy แล้ว (build `b417473`, jar sha256 `0176daee...`)** — เซิร์ฟเวอร์สตาร์ทผ่านไม่มี error; รอผู้เล่นยืนยันในเกม
 
 - เดิม `Protection.isLobbyInteraction` อนุญาตแค่ประตู (`DOORS`), รั้ว (`FENCE_GATES`), ปุ่ม, แป้นเหยียบ และคันโยก — **trapdoor ถูกตัดออก** ใน commit `b234727` ("keep lobby trapdoors closed for non-admins") ทําให้ผู้เล่นเปิดประตู/ฝาที่เป็น trapdoor ใน lobby ไม่ได้
 - ใหม่: เพิ่ม `BlockTags.TRAPDOORS` กลับเข้าไปในรายการที่อนุญาตใน lobby (ยังคงบล็อกการวาง/ขุดบล็อกและหีบเหมือนเดิม)
