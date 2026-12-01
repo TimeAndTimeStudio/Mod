@@ -365,8 +365,7 @@ public final class WorldSpawnProtection {
 	/** The lobby's configured spawn point, without scanning chunks or adding tickets. */
 	private static BlockPos lobbySpawnPos(ServerLevel lobby) {
 		if (lobby == null) return BlockPos.ZERO;
-		BlockPos pos = lobby.getRespawnData().pos();
-		return pos != null ? pos : new BlockPos(0, lobby.getMinY() + 2, 0);
+		return studio.timeandtime.claimmap.world.WorldManager.LOBBY_SPAWN;
 	}
 
 	/**

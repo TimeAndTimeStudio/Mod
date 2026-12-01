@@ -98,6 +98,8 @@ import java.util.concurrent.TimeoutException;
  * server thread. HTTP callers are scheduled onto that thread and wait briefly.
  */
 public final class WorldManager {
+	/** The lobby spawn is a fixed contract, independent of runtime level data. */
+	public static final BlockPos LOBBY_SPAWN = new BlockPos(0, -60, 0);
 	private static final Logger LOGGER = LoggerFactory.getLogger("timesmp-worlds");
 	private static final String DIMENSION_NAMESPACE = "timesmp";
 	/**
@@ -683,8 +685,7 @@ public final class WorldManager {
 	 */
 	private static void ensureLobbySpawnSupport(ServerLevel level) {
 		if (level == null) return;
-		BlockPos base = level.getRespawnData().pos();
-		if (base == null) return;
+		BlockPos base = LOBBY_SPAWN;
 		BlockPos center = new BlockPos(base.getX(), base.getY() - 1, base.getZ());
 		level.getChunkSource().addTicketWithRadius(TicketType.PLAYER_SPAWN,
 				new ChunkPos(center.getX() >> 4, center.getZ() >> 4), 2);
@@ -1217,8 +1218,7 @@ public final class WorldManager {
 	 */
 	public static BlockPos findSafeLobbySpawn(ServerLevel lobby) {
 		if (lobby == null) return BlockPos.ZERO;
-		BlockPos base = lobby.getRespawnData().pos();
-		if (base == null) base = new BlockPos(0, lobby.getMinY() + 2, 0);
+		BlockPos base = LOBBY_SPAWN;
 		int x = base.getX();
 		int z = base.getZ();
 		int cx = x >> 4;
