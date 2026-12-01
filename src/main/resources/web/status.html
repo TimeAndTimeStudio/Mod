@@ -1,11 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="th">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Time SMP - Live Status</title>
 <style>
   :root {
+    color-scheme: dark;
     --bg: #070b16;
     --panel: #111a2f;
     --panel-2: #0d1526;
@@ -288,6 +290,11 @@
     border-left: 2px solid var(--line-strong); padding-left: 10px; line-height: 1.6;
   }
   .anchor { scroll-margin-top: 18px; }
+  .steps { margin: 0; padding-left: 20px; }
+  .steps li { padding: 6px 0; font-size: 12.5px; color: var(--muted); line-height: 1.65; border-bottom: 1px solid var(--line); }
+  .steps li:last-child { border-bottom: 0; }
+  .steps li b { color: var(--text); font-weight: 650; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); }
   .empty { color: var(--muted-2); padding: 10px 2px; font-size: 12.5px; }
   .foot { color: var(--muted-2); font-size: 11px; text-align: center; margin-top: 34px; }
 
@@ -326,7 +333,7 @@
       <span class="updated" id="updated">-</span>
       <a class="btn" href="#glossary">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.9.4-1.4 1-1.4 1.9V14"/><path d="M11.5 17.5h.01"/></svg>
-        What do these numbers mean?
+        ค่าต่างๆ หมายถึงอะไร?
       </a>
     </div>
   </header>
@@ -400,31 +407,31 @@
   </section>
 
   <section class="block">
-    <div class="block-head"><h2>Power &amp; Energy</h2><span class="muted" id="power-hint">estimated from CPU load</span></div>
+    <div class="block-head"><h2>ไฟและค่าไฟ (Power &amp; Energy)</h2><span class="muted" id="power-hint">ประมาณจาก CPU load</span></div>
     <div class="cols">
       <div class="panel">
         <div class="power-hero">
           <div>
             <div class="power-watts" id="p-watts">-</div>
-            <div class="power-caption">estimated wall power</div>
+            <div class="power-caption">กําลังไฟที่คาดว่าดึงจากปลั๊ก</div>
           </div>
           <span class="load-badge lvl-disabled" id="p-level">-</span>
         </div>
         <div class="gauge"><i id="p-gauge"></i></div>
-        <div class="kv"><span>CPU package</span><b id="p-cpu">-</b></div>
-        <div class="kv"><span>Platform (board + RAM + disk + fans)</span><b id="p-platform">-</b></div>
-        <div class="kv"><span>PSU efficiency</span><b id="p-psu">-</b></div>
-        <div class="kv"><span>Electricity price</span><b id="p-price">-</b></div>
+        <div class="kv"><span>CPU (แพ็กเกจ)</span><b id="p-cpu">-</b></div>
+        <div class="kv"><span>บอร์ด + RAM + ดิสก์ + พัดลม</span><b id="p-platform">-</b></div>
+        <div class="kv"><span>ประสิทธิภาพ PSU</span><b id="p-psu">-</b></div>
+        <div class="kv"><span>ราคาไฟต่อหน่วย</span><b id="p-price">-</b></div>
       </div>
       <div class="panel">
-        <h3>Energy &amp; cost</h3>
+        <h3>พลังงานและค่าใช้จ่าย</h3>
         <div class="energy-grid">
-          <div class="energy-cell"><span>Today</span><b id="e-day-kwh">-</b><small id="e-day-cost">&nbsp;</small></div>
-          <div class="energy-cell"><span>This month</span><b id="e-month-kwh">-</b><small id="e-month-cost">&nbsp;</small></div>
-          <div class="energy-cell"><span>Projected / day</span><b id="e-proj-day">-</b><small id="e-proj-day-cost">&nbsp;</small></div>
-          <div class="energy-cell"><span>Projected / month</span><b id="e-proj-month">-</b><small id="e-proj-month-cost">&nbsp;</small></div>
+          <div class="energy-cell"><span>วันนี้</span><b id="e-day-kwh">-</b><small id="e-day-cost">&nbsp;</small></div>
+          <div class="energy-cell"><span>เดือนนี้</span><b id="e-month-kwh">-</b><small id="e-month-cost">&nbsp;</small></div>
+          <div class="energy-cell"><span>คาดการณ์ / วัน</span><b id="e-proj-day">-</b><small id="e-proj-day-cost">&nbsp;</small></div>
+          <div class="energy-cell"><span>คาดการณ์ / เดือน</span><b id="e-proj-month">-</b><small id="e-proj-month-cost">&nbsp;</small></div>
         </div>
-        <div class="note" id="e-note">Estimates are based on measured CPU load and configured TDP. This is not a wall meter.</div>
+        <div class="note" id="e-note">ค่าประมาณจาก CPU load ที่วัดได้และ TDP ที่ตั้งไว้ — ไม่ใช่มิเตอร์วัดไฟจริง</div>
       </div>
     </div>
   </section>
@@ -453,7 +460,7 @@
       <div class="chart"><h3>Power (W, estimated)</h3><canvas class="chart-canvas" id="c-power"></canvas></div>
       <div class="chart wide"><h3>Players per world</h3><canvas class="chart-canvas" id="c-worlds"></canvas></div>
     </div>
-    <div class="note">Samples are written once per minute and kept for 7 days. Missing samples appear as gaps. Hover a chart to inspect a point; Export CSV downloads the same downsampled series (including power and temperature).</div>
+    <div class="note">บันทึกข้อมูลทุก 1 นาที เก็บย้อนหลัง 7 วัน และ<b>แสดงข้อมูลเดิมต่อเนื่องแม้รีสตาร์ทเซิร์ฟเวอร์</b> (อ่านจากไฟล์บนดิสก์ ไม่ได้อยู่ในหน่วยความจำ) ช่วงที่เซิร์ฟเวอร์ปิดจะเห็นเป็นช่องว่าง — วางเมาส์บนกราฟเพื่อดูค่าตรงจุด และปุ่ม Export CSV จะดาวน์โหลดชุดข้อมูลเดียวกับกราฟ (รวมค่าไฟและอุณหภูมิ)</div>
   </section>
 
   <section class="block">
@@ -474,65 +481,82 @@
   </section>
 
   <section class="block anchor" id="glossary">
-    <div class="block-head"><h2>What these numbers mean</h2><span class="muted">plain-language glossary</span></div>
+    <div class="block-head"><h2>ค่าต่างๆ หมายถึงอะไร</h2><span class="muted">อธิบายแบบภาษาไทย</span></div>
     <div class="glossary">
       <div class="gloss-card">
-        <h3>Server</h3>
+        <h3>เซิร์ฟเวอร์</h3>
         <dl>
-          <div class="gloss-item"><dt>Players</dt><dd>How many players are online right now across all worlds.</dd></div>
-          <div class="gloss-item"><dt>TPS (ticks per second)</dt><dd>Vanilla runs at <b>20</b>. Below ~19.5 means the game is running behind real time (lag). 20 = perfect.</dd></div>
-          <div class="gloss-item"><dt>MSPT (ms per tick)</dt><dd>Average time a server tick takes. At 20 TPS a tick has a <b>50&nbsp;ms</b> budget; lower is better.</dd></div>
-          <div class="gloss-item"><dt>P95 tick time</dt><dd>95% of ticks were faster than this number. It highlights worst-case lag spikes that the average hides.</dd></div>
-          <div class="gloss-item"><dt>Uptime</dt><dd>Time since this server process was last started. A restart resets it.</dd></div>
+          <div class="gloss-item"><dt>Players</dt><dd>จํานวนผู้เล่นที่ออนไลน์ตอนนี้ (รวมทุกโลก)</dd></div>
+          <div class="gloss-item"><dt>TPS (ticks per second)</dt><dd>ความเร็วการประมวลผลของเกม ปกติอยู่ที่ <b>20</b> ถ้าตํ่ากว่า ~19.5 แปลว่าเริ่มหน่วง/แลค ยิ่งใกล้ 20 ยิ่งลื่น</dd></div>
+          <div class="gloss-item"><dt>MSPT (ms per tick)</dt><dd>เวลาเฉลี่ยที่ใช้ต่อ 1 tick ของเซิร์ฟเวอร์ ที่ 20 TPS มีงบประมาณ <b>50&nbsp;ms</b> ต่อ tick ยิ่งน้อยยิ่งดี</dd></div>
+          <div class="gloss-item"><dt>P95 tick time</dt><dd>95% ของ tick ใช้เวลาน้อยกว่าค่านี้ ใช้ดูอาการกระตุกช่วงแย่ที่สุดที่ค่าเฉลี่ยมองไม่เห็น</dd></div>
+          <div class="gloss-item"><dt>Uptime</dt><dd>เวลาที่เซิร์ฟเวอร์ทํางานต่อเนื่องตั้งแต่เริ่ม process นี้ (รีสตาร์ทแล้วจะเริ่มนับใหม่)</dd></div>
         </dl>
       </div>
 
       <div class="gloss-card">
-        <h3>Host &amp; power</h3>
+        <h3>เครื่องโฮสต์ &amp; ค่าไฟ</h3>
         <dl>
-          <div class="gloss-item"><dt>Process CPU</dt><dd>CPU used by the Minecraft JVM only. <b>100% = one full core</b>, so on a 4-core box the ceiling is 400%.</dd></div>
-          <div class="gloss-item"><dt>System CPU</dt><dd>CPU used by the whole machine (game + OS + everything else), from <code>/proc/stat</code>.</dd></div>
-          <div class="gloss-item"><dt>Load average (1 / 5 / 15 min)</dt><dd>Runnable processes waiting for CPU. Compare it to the core count: 4 cores means a load near 4.0 is fully busy.</dd></div>
-          <div class="gloss-item"><dt>CPU temp</dt><dd>Hottest package/core temperature reported by the hardware sensor (coretemp).</dd></div>
-          <div class="gloss-item"><dt>Heap</dt><dd>Java heap in use vs. maximum. This is the memory the mod and the game allocate.</dd></div>
-          <div class="gloss-item"><dt>RSS</dt><dd>Total physical RAM used by the Java process (heap + native + JIT). Usually higher than the heap.</dd></div>
-          <div class="gloss-item"><dt>RAM / Disk</dt><dd>Used vs. total physical memory and root-filesystem space on the host.</dd></div>
-          <div class="gloss-item"><dt>Power (W, estimated)</dt><dd>Estimated wall power, not measured by a meter. Model: <code>cpuW = idle + (TDP - idle) × CPU%</code>, then <code>wallW = (cpuW + platformW) / PSU efficiency</code>.</dd></div>
-          <div class="gloss-item"><dt>Load level</dt><dd>Idle &rarr; Light &rarr; Normal &rarr; Busy &rarr; Heavy &rarr; Overloaded, derived from system CPU, TPS and MSPT. Higher = the server is working harder.</dd></div>
-          <div class="gloss-item"><dt>Energy today / this month</dt><dd>Estimated kWh accumulated <b>while the server was running</b>. It does not count time the server was off.</dd></div>
-          <div class="gloss-item"><dt>Projected / day, / month</dt><dd>What today&rsquo;s and this month&rsquo;s usage would be if the current draw stayed constant.</dd></div>
-          <div class="gloss-item"><dt>Cost</dt><dd>Estimated energy &times; the configured price per kWh (default 4.00 THB/kWh).</dd></div>
+          <div class="gloss-item"><dt>Process CPU</dt><dd>CPU ที่ตัวเกม (JVM) ใช้คนเดียว <b>100% = เต็ม 1 คอร์</b> เครื่อง 4 คอร์จึงขึ้นได้ถึง 400%</dd></div>
+          <div class="gloss-item"><dt>System CPU</dt><dd>CPU ที่ทั้งเครื่องใช้ (เกม + ระบบปฏิบัติการ + อย่างอื่น) อ่านจาก <code>/proc/stat</code></dd></div>
+          <div class="gloss-item"><dt>Load average (1 / 5 / 15 นาที)</dt><dd>จํานวนโปรเซสที่รอ CPU เทียบกับจํานวนคอร์ เช่น 4 คอร์ ค่าใกล้ 4.0 คือเต็มกําลัง</dd></div>
+          <div class="gloss-item"><dt>CPU temp</dt><dd>อุณหภูมิ CPU สูงสุดที่เซนเซอร์ฮาร์ดแวร์ (coretemp) อ่านได้</dd></div>
+          <div class="gloss-item"><dt>Heap</dt><dd>หน่วยความจํา Java ที่ใช้อยู่ เทียบกับเพดานสูงสุด (พื้นที่ที่เกมและม็อดจองไว้)</dd></div>
+          <div class="gloss-item"><dt>RSS</dt><dd>RAM จริงทั้งหมดที่ process Java ใช้ (heap + native + JIT) มักสูงกว่า heap</dd></div>
+          <div class="gloss-item"><dt>RAM / Disk</dt><dd>หน่วยความจําและพื้นที่ดิสก์ที่ใช้ไป เทียบกับทั้งหมดของเครื่อง</dd></div>
+          <div class="gloss-item"><dt>Power (W, ประมาณ)</dt><dd>กําลังไฟที่คาดว่าดึงจากปลั๊ก <b>ไม่ใช่วัดจากมิเตอร์จริง</b> สูตร: <code>cpuW = idle + (TDP - idle) × CPU%</code> แล้ว <code>wallW = (cpuW + platformW) / PSU efficiency</code></dd></div>
+          <div class="gloss-item"><dt>Load level</dt><dd>ระดับภาระ Idle &rarr; Light &rarr; Normal &rarr; Busy &rarr; Heavy &rarr; Overloaded คํานวณจาก System CPU, TPS และ MSPT ยิ่งสูง = เครื่องทํางานหนักขึ้น</dd></div>
+          <div class="gloss-item"><dt>Energy วันนี้ / เดือนนี้</dt><dd>หน่วยไฟ (kWh) ที่สะสม <b>เฉพาะช่วงที่เซิร์ฟเวอร์เปิดอยู่</b> ไม่นับเวลาที่ปิดเซิร์ฟเวอร์ และบันทึกต่อเนื่องหลังรีสตาร์ท</dd></div>
+          <div class="gloss-item"><dt>Projected / วัน, / เดือน</dt><dd>คาดการณ์การใช้ไฟหากกินไฟเท่าปัจจุบันตลอด 24 ชั่วโมง หรือตลอด 30 วัน</dd></div>
+          <div class="gloss-item"><dt>Cost</dt><dd>ค่าไฟโดยประมาณ = หน่วยไฟ &times; ราคาต่อหน่วย (ค่าเริ่มต้น 4.00 บาท/kWh)</dd></div>
         </dl>
       </div>
 
       <div class="gloss-card">
-        <h3>Worlds</h3>
+        <h3>โลก (Worlds)</h3>
         <dl>
-          <div class="gloss-item"><dt>Active worlds</dt><dd>The core <b>lobby</b> and <b>main</b> worlds, plus any other world (such as <b>find</b>) while at least one player is inside it. Disabled dimensions and empty worlds are hidden.</dd></div>
-          <div class="gloss-item"><dt>Players</dt><dd>Players currently standing in that world.</dd></div>
-          <div class="gloss-item"><dt>MSPT / P95</dt><dd>Average and 95th-percentile time the server spends ticking that world. High values point at the world causing lag.</dd></div>
-          <div class="gloss-item"><dt>Chunks</dt><dd>Number of chunks currently loaded in that world.</dd></div>
-          <div class="gloss-item"><dt>Entities</dt><dd>Entities currently loaded (counted up to 20,000). Many entities often mean higher MSPT.</dd></div>
+          <div class="gloss-item"><dt>Active worlds</dt><dd>แสดง <b>lobby</b> และ <b>main</b> เสมอ และโลกอื่น (เช่น <b>find</b>) เฉพาะตอนที่มีผู้เล่นอยู่ข้างใน โลกที่ปิด/ว่างจะถูกซ่อน</dd></div>
+          <div class="gloss-item"><dt>Players</dt><dd>ผู้เล่นที่อยู่ในโลกนั้นตอนนี้</dd></div>
+          <div class="gloss-item"><dt>MSPT / P95</dt><dd>เวลาเฉลี่ยและค่าที่ 95% ของ tick ใช้ในโลกนั้น ค่าสูงบอกว่าโลกนั้นเป็นตัวทําให้แลค</dd></div>
+          <div class="gloss-item"><dt>Chunks</dt><dd>จํานวน chunk ที่โหลดอยู่ในโลกนั้น</dd></div>
+          <div class="gloss-item"><dt>Entities</dt><dd>จํานวน entity ที่โหลดอยู่ (นับสูงสุด 20,000) ของเยอะมักทําให้ MSPT สูง</dd></div>
         </dl>
       </div>
 
       <div class="gloss-card">
-        <h3>Players</h3>
+        <h3>ผู้เล่น</h3>
         <dl>
-          <div class="gloss-item"><dt>World / Area / Biome</dt><dd>Which world, which claim area (if any) and which biome. Coordinates are never shown.</dd></div>
-          <div class="gloss-item"><dt>HP</dt><dd>Health out of 20 (10 hearts).</dd></div>
-          <div class="gloss-item"><dt>Food</dt><dd>Hunger bar out of 20.</dd></div>
-          <div class="gloss-item"><dt>Saturation</dt><dd>Hidden saturation buffer that drains before the hunger bar does.</dd></div>
-          <div class="gloss-item"><dt>XP level</dt><dd>The player&rsquo;s experience level.</dd></div>
-          <div class="gloss-item"><dt>Ping</dt><dd>Network latency in milliseconds; lower is better.</dd></div>
-          <div class="gloss-item"><dt>Online / AFK</dt><dd>How long the session has lasted and how long since the last movement or action.</dd></div>
-          <div class="gloss-item"><dt>Activity</dt><dd>The most recent thing the player did (moving, mining, building, fighting, &hellip;).</dd></div>
+          <div class="gloss-item"><dt>World / Area / Biome</dt><dd>อยู่โลกไหน พื้นที่เขตอะไร (ถ้ามี) และไบโอมอะไร — <b>ไม่แสดงพิกัด</b></dd></div>
+          <div class="gloss-item"><dt>HP</dt><dd>เลือด เต็ม 20 (10 หัวใจ)</dd></div>
+          <div class="gloss-item"><dt>Food</dt><dd>แถบความหิว เต็ม 20</dd></div>
+          <div class="gloss-item"><dt>Saturation</dt><dd>ค่าอิ่มตัวที่ซ่อนอยู่ จะลดก่อนแถบความหิว</dd></div>
+          <div class="gloss-item"><dt>XP level</dt><dd>เลเวลประสบการณ์ของผู้เล่น</dd></div>
+          <div class="gloss-item"><dt>Ping</dt><dd>ความหน่วงเครือข่าย (มิลลิวินาที) ยิ่งน้อยยิ่งดี</dd></div>
+          <div class="gloss-item"><dt>Online / AFK</dt><dd>ระยะเวลาที่ออนไลน์ และเวลาที่ไม่ได้ขยับ/ทําอะไร</dd></div>
+          <div class="gloss-item"><dt>Activity</dt><dd>กิจกรรมล่าสุดของผู้เล่น (เดิน, ขุด, สร้าง, สู้ ฯลฯ)</dd></div>
         </dl>
       </div>
     </div>
     <div class="gloss-note">
-      Power and energy figures are <b>estimates</b> derived from measured CPU load plus configurable constants; they are not read from a wall meter.
-      Tune them in <code>config/timesmp/timesmp.properties</code> under <code>statusPower*</code>.
+      ค่าไฟและพลังงานเป็น <b>ค่าประมาณ</b> จาก CPU load ที่วัดได้ บวกค่าคงที่ที่ตั้งไว้ ไม่ได้อ่านจากมิเตอร์วัดไฟจริง
+      ปรับได้ที่ <code>config/timesmp/timesmp.properties</code> หมวด <code>statusPower*</code>
+    </div>
+  </section>
+
+  <section class="block anchor" id="how">
+    <div class="block-head"><h2>หลักการทำงานของระบบ</h2><span class="muted">ข้อมูลไหลจากเกม → ไฟล์ → หน้าเว็บ</span></div>
+    <div class="panel">
+      <ol class="steps">
+        <li><b>เก็บข้อมูลทุก tick</b> — ม็อดฟัง event ของเกม วัดเวลา tick ต่อโลก (MSPT), ผู้เล่น, chunk, entity แล้วสร้าง snapshot ใหม่ทุก ~1 วินาทีบนเธรดของเซิร์ฟเวอร์</li>
+        <li><b>อ่านค่าเครื่อง</b> — ทุก ~5 วินาที อ่าน CPU/RAM/อุณหภูมิ/ดิสก์จาก <code>/proc</code> และ <code>/sys</code> แล้วคํานวณกําลังไฟโดยประมาณจาก CPU load</li>
+        <li><b>ให้บริการผ่าน HTTP</b> — Java <code>com.sun.net.httpserver</code> เปิดพอร์ต <span class="mono">8010</span> เสิร์ฟหน้าเว็บและ API (<code>/api/status</code>, <code>/api/power</code>, <code>/api/history</code>, ไฟล์ CSV) โดยอ่านจาก snapshot ล่าสุดเท่านั้น ไม่แตะสถานะเกม</li>
+        <li><b>เก็บประวัติลงดิสก์</b> — เขียน 1 จุดต่อนาทีลง <code>status/history-YYYY-MM-DD.jsonl</code> เก็บ 7 วัน หน้าเว็บอ่านไฟล์นี้มาวาดกราฟ <b>ข้อมูลเดิมจึงยังอยู่หลังรีสตาร์ท</b></li>
+        <li><b>สะสมหน่วยไฟ</b> — บวก kWh ตามเวลาจริงที่เซิร์ฟเวอร์เปิดอยู่ และบันทึกลง <code>status/energy.json</code> ทุก 60 วินาที (โหลดกลับมาตอนเปิดเซิร์ฟเวอร์ใหม่)</li>
+        <li><b>หน้าเว็บอัปเดตเอง</b> — เบราว์เซอร์ดึง <code>/api/status</code> ทุก 2 วินาที, ดึงกราฟ/ประวัติทุก 60 วินาที ไม่ต้องรีเฟรชหน้า</li>
+      </ol>
+      <div class="gloss-note">
+        ข้อมูลทั้งหมดเป็นแบบ <b>read-only</b> และไม่เปิดเผยพิกัดของผู้เล่น — แสดงเพียงโลก พื้นที่เขต และไบโอม
+      </div>
     </div>
   </section>
 
@@ -760,16 +784,16 @@
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(function (p) {
         renderPowerLive(p);
-        setHTML("e-day-kwh", fmtNum(p.dayKwh, 2) + " <small>kWh</small>");
+        setHTML("e-day-kwh", fmtNum(p.dayKwh, 3) + " <small>kWh</small>");
         setHTML("e-day-cost", fmtMoney(p.dayCost, p.currency));
-        setHTML("e-month-kwh", fmtNum(p.monthKwh, 2) + " <small>kWh</small>");
+        setHTML("e-month-kwh", fmtNum(p.monthKwh, 3) + " <small>kWh</small>");
         setHTML("e-month-cost", fmtMoney(p.monthCost, p.currency));
         setHTML("e-proj-day", fmtNum(p.projectedDayKwh, 2) + " <small>kWh</small>");
         setHTML("e-proj-day-cost", fmtMoney(p.projectedDayCost, p.currency));
         setHTML("e-proj-month", fmtNum(p.projectedMonthKwh, 2) + " <small>kWh</small>");
         setHTML("e-proj-month-cost", fmtMoney(p.projectedMonthCost, p.currency));
         var since = p.trackedSince ? new Date(p.trackedSince).toLocaleString() : "-";
-        setText("e-note", "Estimated from measured CPU load (not a wall meter). Tracking since " + since + ".");
+        setText("e-note", "ค่าประมาณจาก CPU load (ไม่ใช่มิเตอร์วัดไฟ) เริ่มสะสมตั้งแต่ " + since + " และต่อเนื่องหลังรีสตาร์ท");
       })
       .catch(function () {});
   }
