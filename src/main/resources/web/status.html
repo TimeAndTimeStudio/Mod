@@ -300,7 +300,10 @@
     var series = [];
     var i = 0;
     Object.keys(d.worlds || {}).forEach(function (label) {
-      series.push({ name: label, color: palette[i % palette.length], values: d.worlds[label].players });
+      var values = d.worlds[label].players || [];
+      var any = values.some(function (v) { return v > 0; });
+      if (!any) return;
+      series.push({ name: label, color: palette[i % palette.length], values: values });
       i++;
     });
     drawChart($("c-worlds"), ts, series, { min: 0 });
@@ -382,7 +385,7 @@
     var ticks = 3;
     for (var k = 0; k <= ticks; k++) {
       var tt = t0 + (t1 - t0) * k / ticks;
-      ctx.fillText(fmtTime(tt), x(tt), h - 5);
+      ctx.fillText(fmtAxisTime(tt, t1 - t0), x(tt), h - 5);
     }
 
     ctx.save();
@@ -404,6 +407,12 @@
       ctx.stroke();
     });
     ctx.restore();
+  }
+
+  function fmtAxisTime(ts, span) {
+    var d = new Date(ts);
+    if (span > 86400000) return (d.getMonth() + 1) + "/" + d.getDate() + " " + fmtTime(ts);
+    return fmtTime(ts);
   }
 
   function formatAxis(v) {
@@ -428,7 +437,7 @@
 
   fetchStatus();
   fetchHistory();
-  setInterval(fetchStatus, 2000);
+  setInterval(fetchStatus, __REFRESH_MS__);
   setInterval(fetchHistory, 60000);
 })();
 </script>

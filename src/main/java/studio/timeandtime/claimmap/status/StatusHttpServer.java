@@ -41,7 +41,7 @@ public final class StatusHttpServer {
 		this.config = config;
 		this.collector = collector;
 		this.history = history;
-		this.html = loadHtml();
+		this.html = loadHtml(config.statusRefreshMs);
 	}
 
 	public void start() {
@@ -158,6 +158,10 @@ public final class StatusHttpServer {
 		} catch (RuntimeException ignored) {
 		}
 		long now = System.currentTimeMillis();
+		if (rate.size() > 2_000) {
+			long cutoff = now - 60_000L;
+			rate.entrySet().removeIf(e -> e.getValue()[0] < cutoff);
+		}
 		long[] window = rate.computeIfAbsent(ip, k -> new long[]{now, 0});
 		synchronized (window) {
 			if (now - window[0] >= 1_000L) {
@@ -204,9 +208,13 @@ public final class StatusHttpServer {
 		}
 	}
 
-	private static byte[] loadHtml() {
+	private static byte[] loadHtml(int refreshMs) {
 		try (InputStream in = StatusHttpServer.class.getResourceAsStream("/web/status.html")) {
-			if (in != null) return in.readAllBytes();
+			if (in != null) {
+				String html = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+				html = html.replace("__REFRESH_MS__", Integer.toString(Math.max(500, refreshMs)));
+				return html.getBytes(StandardCharsets.UTF_8);
+			}
 		} catch (IOException e) {
 			ClaimMap.LOGGER.warn("[status] Could not read /web/status.html: {}", e.getMessage());
 		}

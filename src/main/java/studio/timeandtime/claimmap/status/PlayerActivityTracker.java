@@ -98,6 +98,7 @@ public final class PlayerActivityTracker {
 				long now = System.currentTimeMillis();
 				st.diedAt = now;
 				st.lastActionAt = now;
+				st.lastActiveAt = now;
 				st.lastActionType = "death";
 				st.lastActionDetail = "died";
 				push(st, "death", "died", now);
@@ -140,6 +141,7 @@ public final class PlayerActivityTracker {
 			long now = System.currentTimeMillis();
 			st.joinAt = now;
 			st.lastActionAt = now;
+			st.lastActiveAt = now;
 			st.lastX = player.getX();
 			st.lastZ = player.getZ();
 		}
@@ -161,7 +163,7 @@ public final class PlayerActivityTracker {
 		} else {
 			st.speed = 0;
 		}
-		if (st.speed > 0.5) st.lastActionAt = now;
+		if (st.speed > 0.5) st.lastActiveAt = now;
 
 		if (now - st.diedAt < 10_000) return "Dead";
 		if (player.isSleeping()) return "Sleeping";
@@ -181,7 +183,7 @@ public final class PlayerActivityTracker {
 			if (player.getAbilities().flying) return "Flying";
 			return player.isSprinting() ? "Running" : "Walking";
 		}
-		if (st.lastActionAt > 0 && now - st.lastActionAt > afkSeconds * 1000L) return "AFK";
+		if (st.lastActiveAt > 0 && now - st.lastActiveAt > afkSeconds * 1000L) return "AFK";
 		return "Idle";
 	}
 
@@ -193,8 +195,8 @@ public final class PlayerActivityTracker {
 
 	public long afkSeconds(ServerPlayer player) {
 		State st = state(player);
-		if (st.lastActionAt == 0) return 0;
-		return Math.max(0, (System.currentTimeMillis() - st.lastActionAt) / 1000L);
+		if (st.lastActiveAt == 0) return 0;
+		return Math.max(0, (System.currentTimeMillis() - st.lastActiveAt) / 1000L);
 	}
 
 	public StatusSnapshot.ActionInfo lastAction(ServerPlayer player) {
@@ -236,6 +238,7 @@ public final class PlayerActivityTracker {
 		st.lastTouchType = type;
 		st.lastTouchDetail = detail;
 		st.lastActionAt = now;
+		st.lastActiveAt = now;
 		st.lastActionType = type;
 		st.lastActionDetail = detail;
 		switch (type) {
@@ -286,7 +289,7 @@ public final class PlayerActivityTracker {
 	private static final class State {
 		long joinAt;
 		long lastActionAt;
-		long lastActionTypeAt;
+		long lastActiveAt;
 		String lastActionType = "join";
 		String lastActionDetail = "";
 		long lastTouchAt;
