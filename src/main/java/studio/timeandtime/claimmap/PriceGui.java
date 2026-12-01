@@ -239,6 +239,7 @@ public final class PriceGui {
 				: multPct < 100 ? "§cความต้องการต่ำ (" + (multPct - 100) + "%)" : "§7ความต้องการปกติ (100%)";
 
 		int inInv = countInInventory(player, validId);
+		long invValue = shop.inventoryValue(player, validId);
 
 		SimpleContainer container = new SimpleContainer(27);
 
@@ -261,8 +262,10 @@ public final class PriceGui {
 			lore.add(Component.literal("§cราคาขายออก: §7เซิร์ฟเวอร์ไม่มีขาย"));
 		}
 		lore.add(Component.literal("§7------------------------"));
+		lore.add(Component.literal("§7• ยา/ไอเท็มที่มี component: ขายได้ตามราคาไอเท็มนั้น"));
+		lore.add(Component.literal("§7• อุปกรณ์ที่มีหลอดการพัง: ได้เงินตามหลอดที่เหลือ"));
 		lore.add(Component.literal("§eแนวโน้มตลาด: " + demandText));
-		lore.add(Component.literal("§bของในตัวคุณ: §f" + inInv + " ชิ้น §7(ประเมินรวม: §a" + Money.format(sellPrice * inInv) + " " + currency + "§7)"));
+		lore.add(Component.literal("§bของในตัวคุณ: §f" + inInv + " ชิ้น §7(ประเมินรวม: §a" + Money.format(invValue) + " " + currency + "§7)"));
 		icon.set(DataComponents.LORE, new ItemLore(lore));
 		container.setItem(13, icon);
 

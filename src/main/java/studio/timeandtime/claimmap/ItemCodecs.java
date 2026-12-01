@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
@@ -69,5 +70,19 @@ public final class ItemCodecs {
 		if (stack == null || stack.isEmpty()) return false;
 		DataComponentPatch patch = stack.getComponentsPatch();
 		return patch == null || patch.isEmpty();
+	}
+
+	/**
+	 * Fraction of an item's value that is still left on its durability bar.
+	 * Items without a durability bar are worth their full price; a broken tool
+	 * (or armor) is worth nothing.
+	 */
+	public static float durabilityFactor(ItemStack stack) {
+		if (stack == null || stack.isEmpty()) return 0f;
+		Integer max = stack.get(DataComponents.MAX_DAMAGE);
+		if (max == null || max <= 0) return 1f;
+		int damage = stack.getOrDefault(DataComponents.DAMAGE, 0);
+		int remaining = Math.max(0, max - Math.max(0, damage));
+		return remaining <= 0 ? 0f : remaining / (float) max;
 	}
 }

@@ -118,6 +118,37 @@ public final class ShopManager {
 		return p.isEmpty() ? 0L : p.getAsLong();
 	}
 
+	/**
+	 * What the shop pays for one whole stack right now. Items with a durability
+	 * bar are valued from the fraction of the bar that is still left; potions,
+	 * enchanted gear and other component-carrying items are accepted too.
+	 */
+	public long sellValue(ItemStack stack) {
+		if (stack == null || stack.isEmpty()) return 0L;
+		String itemId = ItemCodecs.idOf(stack);
+		if (itemId.isEmpty() || !ItemRegistryAdapter.exists(itemId) || prices.isBlocked(itemId)) return 0L;
+		long unit = prices.sellPrice(itemId).orElse(0L);
+		if (unit < 1L) return 0L;
+		float factor = ItemCodecs.durabilityFactor(stack);
+		if (factor <= 0f) return 0L;
+		long perItem = Math.max(1L, Math.round(unit * factor));
+		return multiplyMoney(perItem, stack.getCount());
+	}
+
+	/** Total value the shop would pay for every matching stack in an inventory. */
+	public long inventoryValue(net.minecraft.world.entity.player.Player player, String itemId) {
+		if (player == null) return 0L;
+		String id = PriceService.normalize(itemId);
+		long total = 0L;
+		for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+			if (stack == null || stack.isEmpty()) continue;
+			if (!ItemCodecs.idOf(stack).equals(id)) continue;
+			long value = sellValue(stack);
+			if (value > 0L) total += value;
+		}
+		return total;
+	}
+
 	private static long multiplyMoney(long unit, int qty) {
 		try {
 			return Math.multiplyExact(unit, (long) qty);
@@ -245,14 +276,40 @@ public final class ShopManager {
 		return total;
 	}
 
+	/** Counts stacks the shop will actually buy (potions, damaged gear, ...). */
+	private int countSellable(Container inventory, String itemId) {
+		int total = 0;
+		if (inventory == null) return 0;
+		int slots = Math.min(36, inventory.getContainerSize());
+		for (int i = 0; i < slots; i++) {
+			ItemStack stack = inventory.getItem(i);
+			if (stack == null || stack.isEmpty()) continue;
+			if (!ItemCodecs.idOf(stack).equals(itemId)) continue;
+			if (sellValue(stack) <= 0L) continue;
+			total += stack.getCount();
+		}
+		return total;
+	}
+
 	/** Every (itemId, qty) the shop would buy from this player right now. */
 	public Map<String, Integer> sellableSummary(ServerPlayer player) {
 		Map<String, Integer> out = new LinkedHashMap<>();
 		for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
-			if (stack == null || stack.isEmpty() || !ItemCodecs.isPlain(stack)) continue;
-			String id = ItemCodecs.idOf(stack);
-			if (prices.isBlocked(id) || prices.sellPrice(id).isEmpty()) continue;
-			out.merge(id, stack.getCount(), Integer::sum);
+			if (stack == null || stack.isEmpty()) continue;
+			if (sellValue(stack) <= 0L) continue;
+			out.merge(ItemCodecs.idOf(stack), stack.getCount(), Integer::sum);
+		}
+		return out;
+	}
+
+	/** Actual money the shop would pay per item id, including durability. */
+	public Map<String, Long> sellableValueSummary(ServerPlayer player) {
+		Map<String, Long> out = new LinkedHashMap<>();
+		for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+			if (stack == null || stack.isEmpty()) continue;
+			long value = sellValue(stack);
+			if (value <= 0L) continue;
+			out.merge(ItemCodecs.idOf(stack), value, Long::sum);
 		}
 		return out;
 	}
@@ -279,22 +336,28 @@ public final class ShopManager {
 			if (isDisabled()) return new SellOutcome(Result.DISABLED, 0, 0, economy.balance(uuid));
 			if (economy.isFrozen(uuid)) return new SellOutcome(Result.FROZEN, 0, 0, economy.balance(uuid));
 			if (prices.isBlocked(itemId)) return new SellOutcome(Result.BLOCKED, 0, 0, economy.balance(uuid));
-			long unit = prices.sellPrice(itemId).orElse(0L);
-			if (unit < 1) return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
-
-			int have = countPlain(inventory, itemId);
-			if (have < qty) return new SellOutcome(Result.NOT_ENOUGH_ITEMS, 0, 0, economy.balance(uuid));
-
-			long total = multiplyMoney(unit, qty);
-			if (total < 1) return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
-			if (economy.balance(uuid) > EconomyManager.MAX_BALANCE - total) {
-				return new SellOutcome(Result.OVERFLOW, 0, 0, economy.balance(uuid));
+			if (prices.sellPrice(itemId).isEmpty()) {
+				return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
 			}
+
+			int have = countSellable(inventory, itemId);
+			if (have < qty) return new SellOutcome(Result.NOT_ENOUGH_ITEMS, 0, 0, economy.balance(uuid));
 
 			List<ItemStack> removed = takeItems(inventory, itemId, qty);
 			if (removed == null) {
 				return new SellOutcome(Result.NOT_ENOUGH_ITEMS, 0, 0, economy.balance(uuid));
 			}
+			long total = 0L;
+			for (ItemStack stack : removed) total += sellValue(stack);
+			if (total < 1L) {
+				for (ItemStack stack : removed) addTo(inventory, stack);
+				return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
+			}
+			if (economy.balance(uuid) > EconomyManager.MAX_BALANCE - total) {
+				for (ItemStack stack : removed) addTo(inventory, stack);
+				return new SellOutcome(Result.OVERFLOW, 0, 0, economy.balance(uuid));
+			}
+
 			TxResult credit = economy.deposit(uuid, total, "shop.sell:" + itemId, ref);
 			if (credit != TxResult.OK) {
 				for (ItemStack stack : removed) {
@@ -314,7 +377,8 @@ public final class ShopManager {
 			prices.recordSale(itemId, qty);
 			SalesTracker st = salesTracker;
 			if (st != null) {
-				st.record(uuid, playerName(uuid), itemId, itemId, qty, total, Math.max(1L, unit), "inventory");
+				long avg = Math.max(1L, total / qty);
+				st.record(uuid, playerName(uuid), itemId, itemId, qty, total, avg, "inventory");
 			}
 			return new SellOutcome(Result.OK, qty, total, economy.balance(uuid));
 		}
@@ -334,13 +398,15 @@ public final class ShopManager {
 			if (isDisabled()) return new SellOutcome(Result.DISABLED, 0, 0, economy.balance(uuid));
 			if (economy.isFrozen(uuid)) return new SellOutcome(Result.FROZEN, 0, 0, economy.balance(uuid));
 			if (prices.isBlocked(itemId)) return new SellOutcome(Result.BLOCKED, 0, 0, economy.balance(uuid));
-			long unit = prices.sellPrice(itemId).orElse(0L);
-			if (unit < 1) return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
+			if (prices.sellPrice(itemId).isEmpty()) {
+				return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
+			}
 			ItemStack before = source.get().copy();
-			if (before.isEmpty() || !ItemCodecs.isPlain(before) || before.getCount() < qty) {
+			if (before.isEmpty() || before.getCount() < qty) {
 				return new SellOutcome(Result.NOT_ENOUGH_ITEMS, 0, 0, economy.balance(uuid));
 			}
-			long total = multiplyMoney(unit, qty);
+			ItemStack part = before.copyWithCount(qty);
+			long total = sellValue(part);
 			if (total < 1) return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
 			if (economy.balance(uuid) > EconomyManager.MAX_BALANCE - total) {
 				return new SellOutcome(Result.OVERFLOW, 0, 0, economy.balance(uuid));
@@ -357,7 +423,7 @@ public final class ShopManager {
 			prices.recordSale(itemId, qty);
 			SalesTracker st = salesTracker;
 			if (st != null) {
-				st.record(uuid, playerName(uuid), itemId, itemId, qty, total, Math.max(1L, unit), "inventory");
+				st.record(uuid, playerName(uuid), itemId, itemId, qty, total, Math.max(1L, total / qty), "inventory");
 			}
 			return new SellOutcome(Result.OK, qty, total, economy.balance(uuid));
 		}
@@ -400,16 +466,8 @@ public final class ShopManager {
 				ItemStack stack = container.getItem(i);
 				if (stack == null || stack.isEmpty()) continue;
 				String itemId = ItemCodecs.idOf(stack);
-				if (itemId.isEmpty() || !ItemRegistryAdapter.exists(itemId)
-						|| prices.isBlocked(itemId) || !ItemCodecs.isPlain(stack)) {
-					returnedItems += stack.getCount();
-					giveOrDrop(player, stack);
-					container.setItem(i, ItemStack.EMPTY);
-					continue;
-				}
-
-				long unit = prices.sellPrice(itemId).orElse(0L);
-				if (unit < 1) {
+				long stackTotal = sellValue(stack);
+				if (stackTotal < 1) {
 					returnedItems += stack.getCount();
 					giveOrDrop(player, stack);
 					container.setItem(i, ItemStack.EMPTY);
@@ -417,13 +475,6 @@ public final class ShopManager {
 				}
 
 				int qty = stack.getCount();
-				long stackTotal = multiplyMoney(unit, qty);
-				if (stackTotal < 1) {
-					returnedItems += stack.getCount();
-					giveOrDrop(player, stack);
-					container.setItem(i, ItemStack.EMPTY);
-					continue;
-				}
 				if (economy.balance(uuid) + totalEarned > EconomyManager.MAX_BALANCE - stackTotal) {
 					returnedItems += stack.getCount();
 					giveOrDrop(player, stack);
@@ -442,7 +493,7 @@ public final class ShopManager {
 				prices.recordSale(itemId, qty);
 				SalesTracker st = salesTracker;
 				if (st != null) {
-					st.record(uuid, playerName(uuid), itemId, itemId, qty, stackTotal, Math.max(1L, unit), "chest_gui");
+					st.record(uuid, playerName(uuid), itemId, itemId, qty, stackTotal, Math.max(1L, stackTotal / qty), "chest_gui");
 				}
 
 				soldItems += qty;
@@ -455,7 +506,7 @@ public final class ShopManager {
 	}
 
 	/** Removes exactly {@code qty}; returns the removed stacks, or null when short. */
-	private static List<ItemStack> takeItems(Container inventory, String itemId, int qty) {
+	private List<ItemStack> takeItems(Container inventory, String itemId, int qty) {
 		List<ItemStack> removed = new ArrayList<>();
 		int left = qty;
 		int slots = Math.min(36, inventory.getContainerSize());
@@ -463,7 +514,7 @@ public final class ShopManager {
 			if (left <= 0) break;
 			ItemStack stack = inventory.getItem(i);
 			if (stack == null || stack.isEmpty()) continue;
-			if (!ItemCodecs.idOf(stack).equals(itemId) || !ItemCodecs.isPlain(stack)) continue;
+			if (!ItemCodecs.idOf(stack).equals(itemId) || sellValue(stack) <= 0L) continue;
 			int take = Math.min(left, stack.getCount());
 			if (take == stack.getCount()) {
 				removed.add(stack.copy());

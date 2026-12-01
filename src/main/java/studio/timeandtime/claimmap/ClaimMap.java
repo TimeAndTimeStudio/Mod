@@ -109,6 +109,7 @@ public class ClaimMap implements ModInitializer {
 	private studio.timeandtime.claimmap.world.WorldManager worldManager;
 	private LandPriceService landPrices;
 	private GroundItemCleaner groundItemCleaner;
+	private TabListManager tabListManager;
 	private AuthGate authGate;
 	private ScheduledExecutorService backupExecutor;
 	private ScheduledExecutorService priceExecutor;
@@ -163,12 +164,14 @@ public class ClaimMap implements ModInitializer {
 		endArena.load();
 		protection = new Protection(regions, endArena);
 		zoneAnnouncer = new ZoneAnnouncer(config, regions);
+		tabListManager = new TabListManager();
 		landPrices = new LandPriceService(config.dataDir().resolve("land-price.json"), regions.ownerMap().size());
 
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(srv -> {
 			studio.timeandtime.claimmap.world.PregenManager.instance().tick(srv);
 			if (teleports != null) teleports.tick(srv);
 			if (zoneAnnouncer != null) zoneAnnouncer.tick(srv);
+			if (tabListManager != null) tabListManager.tick(srv);
 			if (worldManager != null) worldManager.tick();
 			if (groundItemCleaner != null) groundItemCleaner.tick(srv);
 			// Keep the per-player item JSON warm when items are used or picked up.

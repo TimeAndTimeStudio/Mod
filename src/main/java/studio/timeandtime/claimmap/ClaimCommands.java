@@ -643,16 +643,16 @@ public final class ClaimCommands {
 		if (player == null) return 0;
 		Map<String, Integer> summary = shop.sellableSummary(player);
 		if (summary.isEmpty()) {
-			player.sendSystemMessage(Component.literal("ไม่มีของที่ขายได้ (ของมีเสน่ห์/ชื่อ/ความเสียหายขายไม่ได้)"));
+			player.sendSystemMessage(Component.literal("ไม่มีของที่ขายได้ (ไอเท็มนี้ไม่มีราคารับซื้อ)"));
 			return 0;
 		}
+		Map<String, Long> values = shop.sellableValueSummary(player);
 		long total = 0;
 		int stacks = 0;
 		StringBuilder sb = new StringBuilder("สรุปการขายทั้งหมด:\n");
 		for (Map.Entry<String, Integer> e : summary.entrySet()) {
-			var price = pricesSell(e.getKey());
-			if (price == 0) continue;
-			long value = price * e.getValue();
+			long value = values.getOrDefault(e.getKey(), 0L);
+			if (value <= 0) continue;
 			total += value;
 			stacks += e.getValue();
 			sb.append("- ").append(ItemRegistryAdapter.label(e.getKey())).append(" x").append(e.getValue())
@@ -808,10 +808,6 @@ public final class ClaimCommands {
 			case BAD_REQUEST -> "ข้อมูลไม่ถูกต้อง";
 			default -> "เกิดข้อผิดพลาด (" + r + ")";
 		};
-	}
-
-	private long pricesSell(String itemId) {
-		return shop.sellUnitPrice(itemId);
 	}
 
 	private int runBuy(CommandSourceStack src, String item, String qtyText) {

@@ -147,8 +147,11 @@ public final class WorldSelectGui {
 	}
 
 	private static void teleport(ServerPlayer player, WorldManager wm, String worldName) {
+		// Always close the world-select screen before starting the warp. The
+		// client only drops back to the game when it receives the container
+		// close packet; without it the chest screen stays open after a /wo warp.
+		player.closeContainer();
 		if (MAIN_SENTINEL.equals(worldName)) {
-			player.closeContainer();
 			wm.teleportToMainWorld(player);
 			return;
 		}
@@ -157,7 +160,6 @@ public final class WorldSelectGui {
 			player.sendSystemMessage(Component.literal("§a[wo] วาร์ปไปโลก §f" + worldName + " §aแล้ว"));
 		} catch (Exception e) {
 			player.sendSystemMessage(Component.literal("§c[wo] วาร์ปไม่สำเร็จ: " + e.getMessage()));
-			player.closeContainer();
 		}
 	}
 

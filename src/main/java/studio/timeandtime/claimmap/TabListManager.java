@@ -1,0 +1,93 @@
+package studio.timeandtime.claimmap;
+
+import com.mojang.authlib.GameProfile;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Keeps the player list (Tab) grouped by the world each player is currently in.
+ *
+ * <p>The display name becomes {@code §e[lobby] §fName}, {@code §a[main] §fName}
+ * or {@code §b[world] §fName}; the list order puts every player of the same
+ * world next to each other (lobby first, then main, then the rest). Vanilla only
+ * refreshes a player's list entry on join, so the entry is re-broadcast whenever
+ * the label changes (for example after a /wo warp) and periodically to undo any
+ * vanilla refresh that would otherwise drop the world prefix.
+ */
+public final class TabListManager {
+	private static final int REFRESH_TICKS = 200;
+
+	private record Sent(String key, int tick) {
+	}
+
+	private final Map<UUID, Sent> lastSent = new HashMap<>();
+
+	public void tick(MinecraftServer server) {
+		if (server == null) return;
+		int now = server.getTickCount();
+		if (now % 20 != 0) return;
+		List<ServerPlayer> players = server.getPlayerList().getPlayers();
+		if (players.isEmpty()) {
+			lastSent.clear();
+			return;
+		}
+		for (ServerPlayer player : players) {
+			String world = worldName(player);
+			int order = order(world);
+			String key = world + '\u0000' + order;
+			Sent prev = lastSent.get(player.getUUID());
+			if (prev != null && prev.key().equals(key) && now - prev.tick() < REFRESH_TICKS) continue;
+			lastSent.put(player.getUUID(), new Sent(key, now));
+			broadcast(server, player, displayName(world, player), order);
+		}
+		// Forget players that logged out so a re-join starts clean.
+		lastSent.keySet().removeIf(uuid -> server.getPlayerList().getPlayer(uuid) == null);
+	}
+
+	/** Reset one player so the next tick sends the entry again (on join/respawn). */
+	public void invalidate(UUID uuid) {
+		if (uuid != null) lastSent.remove(uuid);
+	}
+
+	private static void broadcast(MinecraftServer server, ServerPlayer player, Component name, int order) {
+		GameProfile profile = player.getGameProfile();
+		ClientboundPlayerInfoUpdatePacket.Entry entry = new ClientboundPlayerInfoUpdatePacket.Entry(
+				player.getUUID(), profile, true, 0, GameType.SURVIVAL, name, true, order, null);
+		ClientboundPlayerInfoUpdatePacket packet = new ClientboundPlayerInfoUpdatePacket(
+				EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME,
+						ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LIST_ORDER),
+				List.of(entry));
+		server.getPlayerList().broadcastAll(packet);
+	}
+
+	private static Component displayName(String world, ServerPlayer player) {
+		String color = switch (world) {
+			case "lobby" -> "§e";
+			case "main" -> "§a";
+			default -> "§b";
+		};
+		return Component.literal(color + "[" + world + "] §f" + player.getScoreboardName());
+	}
+
+	private static int order(String world) {
+		if ("lobby".equals(world)) return 0;
+		if ("main".equals(world)) return 1;
+		return 2 + Math.floorMod(world.hashCode(), 100_000);
+	}
+
+	private static String worldName(ServerPlayer player) {
+		if (studio.timeandtime.claimmap.world.WorldManager.isLobby(player.level())) return "lobby";
+		var id = player.level().dimension().identifier();
+		if (id.getNamespace().equals("minecraft") && id.getPath().equals("overworld")) return "main";
+		return id.getPath();
+	}
+}
