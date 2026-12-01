@@ -10,6 +10,8 @@ import java.util.List;
 public record StatusSnapshot(
 		long ts,
 		ServerInfo server,
+		HostInfo host,
+		PowerInfo power,
 		List<ThreadLoad> threads,
 		List<ProcessUsage> processes,
 		List<WorldUsage> worlds,
@@ -29,6 +31,37 @@ public record StatusSnapshot(
 			double cpuPercent,
 			long gcCount,
 			long gcTimeMs
+	) {
+	}
+
+	/** Physical machine details, measured from /proc and /sys (Linux). */
+	public record HostInfo(
+			String cpuModel,
+			int cores,
+			String os,
+			String javaVersion,
+			double systemCpuPercent,
+			double load1,
+			double load5,
+			double load15,
+			double cpuTempC,
+			long ramUsedMb,
+			long ramTotalMb,
+			double diskUsedGb,
+			double diskTotalGb,
+			long hostUptimeSec
+	) {
+	}
+
+	/** Estimated wall power and load level (no readable wall meter on this host). */
+	public record PowerInfo(
+			double watts,
+			double cpuWatts,
+			double platformWatts,
+			double psuEfficiency,
+			String level,
+			double pricePerKwh,
+			String currency
 	) {
 	}
 
@@ -63,6 +96,8 @@ public record StatusSnapshot(
 			String biome,
 			double health,
 			int food,
+			double saturation,
+			int xpLevel,
 			int pingMs,
 			String gameMode,
 			long onlineSec,

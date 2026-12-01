@@ -137,6 +137,14 @@ public final class ClaimMapConfig {
 	public boolean statusHistoryEnabled = true;
 	public int statusHistorySeconds = 60;
 	public int statusHistoryDays = 7;
+	/** Estimated power draw model (there is no readable wall meter on this host). */
+	public boolean statusPowerEnabled = true;
+	public double statusPowerCpuTdpW = 77.0;
+	public double statusPowerCpuIdleW = 12.0;
+	public double statusPowerPlatformW = 22.0;
+	public double statusPowerPsuEfficiency = 0.85;
+	public double statusPowerPricePerKwh = 4.0;
+	public String statusPowerCurrency = "THB";
 
 	public ClaimMapConfig() {
 		this(resolveConfigPath());
@@ -270,6 +278,15 @@ public final class ClaimMapConfig {
 		statusHistoryEnabled = getBool("statusHistoryEnabled", statusHistoryEnabled);
 		statusHistorySeconds = getInt("statusHistorySeconds", statusHistorySeconds, 10, 3_600);
 		statusHistoryDays = getInt("statusHistoryDays", statusHistoryDays, 1, 365);
+		statusPowerEnabled = getBool("statusPowerEnabled", statusPowerEnabled);
+		statusPowerCpuTdpW = getDouble("statusPowerCpuTdpW", statusPowerCpuTdpW, 1.0, 2_000.0);
+		statusPowerCpuIdleW = getDouble("statusPowerCpuIdleW", statusPowerCpuIdleW, 0.0, 1_000.0);
+		statusPowerPlatformW = getDouble("statusPowerPlatformW", statusPowerPlatformW, 0.0, 2_000.0);
+		statusPowerPsuEfficiency = getDouble("statusPowerPsuEfficiency", statusPowerPsuEfficiency, 0.3, 1.0);
+		if (statusPowerCpuIdleW > statusPowerCpuTdpW) statusPowerCpuIdleW = statusPowerCpuTdpW;
+		statusPowerPricePerKwh = getDouble("statusPowerPricePerKwh", statusPowerPricePerKwh, 0.0, 1_000.0);
+		statusPowerCurrency = props.getProperty("statusPowerCurrency", statusPowerCurrency).trim();
+		if (statusPowerCurrency.isEmpty()) statusPowerCurrency = "THB";
 
 		int sell = getInt("sellPercent", sellPercent, 1, 100);
 		int buy = getInt("buyPercent", buyPercent, 100, 100_000);
@@ -302,7 +319,10 @@ public final class ClaimMapConfig {
 				"statusWebEnabled", "statusWebBind", "statusWebPort", "statusWebToken",
 				"statusRefreshMs", "statusSnapshotMs", "statusActivityAfkSeconds",
 				"statusEntitySampleSeconds", "statusHostProcesses",
-				"statusHistoryEnabled", "statusHistorySeconds", "statusHistoryDays"}) {
+				"statusHistoryEnabled", "statusHistorySeconds", "statusHistoryDays",
+				"statusPowerEnabled", "statusPowerCpuTdpW", "statusPowerCpuIdleW",
+				"statusPowerPlatformW", "statusPowerPsuEfficiency",
+				"statusPowerPricePerKwh", "statusPowerCurrency"}) {
 			if (!props.containsKey(key)) {
 				props.setProperty(key, switch (key) {
 					case "players" -> players;
@@ -371,6 +391,13 @@ public final class ClaimMapConfig {
 					case "statusHistoryEnabled" -> Boolean.toString(statusHistoryEnabled);
 					case "statusHistorySeconds" -> Integer.toString(statusHistorySeconds);
 					case "statusHistoryDays" -> Integer.toString(statusHistoryDays);
+					case "statusPowerEnabled" -> Boolean.toString(statusPowerEnabled);
+					case "statusPowerCpuTdpW" -> Double.toString(statusPowerCpuTdpW);
+					case "statusPowerCpuIdleW" -> Double.toString(statusPowerCpuIdleW);
+					case "statusPowerPlatformW" -> Double.toString(statusPowerPlatformW);
+					case "statusPowerPsuEfficiency" -> Double.toString(statusPowerPsuEfficiency);
+					case "statusPowerPricePerKwh" -> Double.toString(statusPowerPricePerKwh);
+					case "statusPowerCurrency" -> statusPowerCurrency;
 					default -> throw new IllegalStateException("unhandled config key " + key);
 				});
 				changed = true;
@@ -457,6 +484,13 @@ public final class ClaimMapConfig {
 		props.setProperty("statusHistoryEnabled", Boolean.toString(statusHistoryEnabled));
 		props.setProperty("statusHistorySeconds", Integer.toString(statusHistorySeconds));
 		props.setProperty("statusHistoryDays", Integer.toString(statusHistoryDays));
+		props.setProperty("statusPowerEnabled", Boolean.toString(statusPowerEnabled));
+		props.setProperty("statusPowerCpuTdpW", Double.toString(statusPowerCpuTdpW));
+		props.setProperty("statusPowerCpuIdleW", Double.toString(statusPowerCpuIdleW));
+		props.setProperty("statusPowerPlatformW", Double.toString(statusPowerPlatformW));
+		props.setProperty("statusPowerPsuEfficiency", Double.toString(statusPowerPsuEfficiency));
+		props.setProperty("statusPowerPricePerKwh", Double.toString(statusPowerPricePerKwh));
+		props.setProperty("statusPowerCurrency", statusPowerCurrency);
 		try {
 			Path parent = file.getParent();
 			if (parent != null) Files.createDirectories(parent);

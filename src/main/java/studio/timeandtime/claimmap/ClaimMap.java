@@ -252,6 +252,7 @@ public class ClaimMap implements ModInitializer {
 
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			if (statusHttpServer != null) statusHttpServer.stop();
+			if (statusCollector != null) statusCollector.shutdown();
 			if (endArena != null) {
 				net.minecraft.server.level.ServerLevel endLevel = server.getLevel(net.minecraft.world.level.Level.END);
 				endArena.cleanupPlacedBlocks(endLevel);

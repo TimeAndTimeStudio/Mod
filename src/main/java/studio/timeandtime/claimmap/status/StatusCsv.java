@@ -11,7 +11,7 @@ public final class StatusCsv {
 	/** Players currently online, including area/biome but never coordinates. */
 	public static String players(StatusSnapshot snapshot) {
 		StringBuilder sb = new StringBuilder(512);
-		sb.append("name,world,world_id,area,claim_owner,claim_members,biome,health,food,ping_ms,")
+		sb.append("name,world,world_id,area,claim_owner,claim_members,biome,health,food,saturation,xp_level,ping_ms,")
 				.append("game_mode,online_sec,afk_sec,doing,last_action_type,last_action_detail,last_action_ago_sec\r\n");
 		if (snapshot == null) return sb.toString();
 
@@ -26,6 +26,8 @@ public final class StatusCsv {
 					.append(quote(p.biome())).append(',')
 					.append(p.health()).append(',')
 					.append(p.food()).append(',')
+					.append(p.saturation()).append(',')
+					.append(p.xpLevel()).append(',')
 					.append(p.pingMs()).append(',')
 					.append(quote(p.gameMode())).append(',')
 					.append(p.onlineSec()).append(',')

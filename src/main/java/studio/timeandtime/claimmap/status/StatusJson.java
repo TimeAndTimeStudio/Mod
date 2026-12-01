@@ -32,6 +32,39 @@ public final class StatusJson {
 		server.addProperty("gcTimeMs", info.gcTimeMs());
 		root.add("server", server);
 
+		StatusSnapshot.HostInfo h = s.host();
+		if (h != null) {
+			JsonObject host = new JsonObject();
+			host.addProperty("cpuModel", h.cpuModel());
+			host.addProperty("cores", h.cores());
+			host.addProperty("os", h.os());
+			host.addProperty("javaVersion", h.javaVersion());
+			host.addProperty("systemCpuPercent", h.systemCpuPercent());
+			host.addProperty("load1", h.load1());
+			host.addProperty("load5", h.load5());
+			host.addProperty("load15", h.load15());
+			host.addProperty("cpuTempC", h.cpuTempC());
+			host.addProperty("ramUsedMb", h.ramUsedMb());
+			host.addProperty("ramTotalMb", h.ramTotalMb());
+			host.addProperty("diskUsedGb", h.diskUsedGb());
+			host.addProperty("diskTotalGb", h.diskTotalGb());
+			host.addProperty("hostUptimeSec", h.hostUptimeSec());
+			root.add("host", host);
+		}
+
+		StatusSnapshot.PowerInfo p = s.power();
+		if (p != null) {
+			JsonObject power = new JsonObject();
+			power.addProperty("watts", p.watts());
+			power.addProperty("cpuWatts", p.cpuWatts());
+			power.addProperty("platformWatts", p.platformWatts());
+			power.addProperty("psuEfficiency", p.psuEfficiency());
+			power.addProperty("level", p.level());
+			power.addProperty("pricePerKwh", p.pricePerKwh());
+			power.addProperty("currency", p.currency());
+			root.add("power", power);
+		}
+
 		JsonArray threads = new JsonArray();
 		for (StatusSnapshot.ThreadLoad t : s.threads()) {
 			JsonObject o = new JsonObject();
@@ -85,6 +118,8 @@ public final class StatusJson {
 			o.addProperty("biome", p.biome());
 			o.addProperty("health", p.health());
 			o.addProperty("food", p.food());
+			o.addProperty("saturation", p.saturation());
+			o.addProperty("xpLevel", p.xpLevel());
 			o.addProperty("pingMs", p.pingMs());
 			o.addProperty("gameMode", p.gameMode());
 			o.addProperty("onlineSec", p.onlineSec());
@@ -111,5 +146,42 @@ public final class StatusJson {
 		o.addProperty("detail", a.detail());
 		o.addProperty("agoSec", a.agoSec());
 		return o;
+	}
+
+	/** {@code /api/power}: current estimate plus accumulated and projected energy cost. */
+	public static String power(StatusSnapshot s, EnergyMeter energy) {
+		JsonObject root = new JsonObject();
+		if (s == null || s.power() == null) return root.toString();
+		StatusSnapshot.PowerInfo p = s.power();
+		double price = p.pricePerKwh();
+		double watts = p.watts();
+
+		root.addProperty("watts", watts);
+		root.addProperty("cpuWatts", p.cpuWatts());
+		root.addProperty("platformWatts", p.platformWatts());
+		root.addProperty("psuEfficiency", p.psuEfficiency());
+		root.addProperty("level", p.level());
+		root.addProperty("pricePerKwh", price);
+		root.addProperty("currency", p.currency());
+
+		double dayKwh = energy == null ? 0 : energy.dayKwh();
+		double monthKwh = energy == null ? 0 : energy.monthKwh();
+		root.addProperty("dayKwh", round2(dayKwh));
+		root.addProperty("dayCost", round2(dayKwh * price));
+		root.addProperty("monthKwh", round2(monthKwh));
+		root.addProperty("monthCost", round2(monthKwh * price));
+		root.addProperty("trackedSince", energy == null ? 0 : energy.startMs());
+
+		double projectedDayKwh = watts * 24.0 / 1000.0;
+		double projectedMonthKwh = projectedDayKwh * 30.0;
+		root.addProperty("projectedDayKwh", round2(projectedDayKwh));
+		root.addProperty("projectedDayCost", round2(projectedDayKwh * price));
+		root.addProperty("projectedMonthKwh", round2(projectedMonthKwh));
+		root.addProperty("projectedMonthCost", round2(projectedMonthKwh * price));
+		return root.toString();
+	}
+
+	private static double round2(double v) {
+		return Math.round(v * 100.0) / 100.0;
 	}
 }

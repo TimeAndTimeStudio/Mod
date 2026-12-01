@@ -64,6 +64,9 @@ public final class StatusHistoryStore {
 		line.addProperty("heapUsedMb", snapshot.server().heapUsedMb());
 		line.addProperty("rssMb", snapshot.server().rssMb());
 		line.addProperty("cpuPercent", snapshot.server().cpuPercent());
+		line.addProperty("powerW", snapshot.power() == null ? 0 : snapshot.power().watts());
+		line.addProperty("systemCpuPercent", snapshot.host() == null ? 0 : snapshot.host().systemCpuPercent());
+		line.addProperty("cpuTempC", snapshot.host() == null ? 0 : snapshot.host().cpuTempC());
 		JsonObject worlds = new JsonObject();
 		for (StatusSnapshot.WorldUsage w : snapshot.worlds()) {
 			JsonObject o = new JsonObject();
@@ -124,7 +127,8 @@ public final class StatusHistoryStore {
 		}
 
 		StringBuilder sb = new StringBuilder(4096);
-		sb.append("time_iso,unix_ms,tps,mspt_ms,players_online,heap_used_mb,rss_mb,cpu_percent");
+		sb.append("time_iso,unix_ms,tps,mspt_ms,players_online,heap_used_mb,rss_mb,cpu_percent,")
+				.append("power_w,system_cpu_percent,cpu_temp_c");
 		for (String label : worldLabels.keySet()) {
 			sb.append(',').append(header("world_" + label + "_players"));
 			sb.append(',').append(header("world_" + label + "_mspt"));
@@ -143,6 +147,9 @@ public final class StatusHistoryStore {
 			sb.append(',').append(Math.round(a.heap / a.count));
 			sb.append(',').append(Math.round(a.rss / a.count));
 			sb.append(',').append(fmt(round2(a.cpu / a.count)));
+			sb.append(',').append(fmt(round2(a.power / a.count)));
+			sb.append(',').append(fmt(round2(a.sysCpu / a.count)));
+			sb.append(',').append(fmt(round2(a.temp / a.count)));
 			for (String label : worldLabels.keySet()) {
 				Double p = a.worldPlayers.get(label);
 				Double m = a.worldMspt.get(label);
@@ -186,6 +193,9 @@ public final class StatusHistoryStore {
 		JsonArray rss = new JsonArray();
 		JsonArray cpu = new JsonArray();
 		JsonArray online = new JsonArray();
+		JsonArray power = new JsonArray();
+		JsonArray sysCpu = new JsonArray();
+		JsonArray temp = new JsonArray();
 		for (Map.Entry<Long, Aggregate> e : buckets.entrySet()) {
 			Aggregate a = e.getValue();
 			ts.add(e.getKey());
@@ -195,6 +205,9 @@ public final class StatusHistoryStore {
 			rss.add(Math.round(a.rss / a.count));
 			cpu.add(round2(a.cpu / a.count));
 			online.add(Math.round(a.online / a.count));
+			power.add(round2(a.power / a.count));
+			sysCpu.add(round2(a.sysCpu / a.count));
+			temp.add(round2(a.temp / a.count));
 		}
 
 		JsonObject server = new JsonObject();
@@ -205,6 +218,9 @@ public final class StatusHistoryStore {
 		server.add("rssMb", rss);
 		server.add("cpuPercent", cpu);
 		server.add("playersOnline", online);
+		server.add("powerW", power);
+		server.add("systemCpuPercent", sysCpu);
+		server.add("cpuTempC", temp);
 
 		JsonObject worlds = new JsonObject();
 		for (String label : worldLabels.keySet()) {
@@ -268,6 +284,9 @@ public final class StatusHistoryStore {
 			s.heap = number(o, "heapUsedMb");
 			s.rss = number(o, "rssMb");
 			s.cpu = number(o, "cpuPercent");
+			s.power = number(o, "powerW");
+			s.sysCpu = number(o, "systemCpuPercent");
+			s.temp = number(o, "cpuTempC");
 			if (o.has("worlds") && o.get("worlds").isJsonObject()) {
 				for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("worlds").entrySet()) {
 					if (!e.getValue().isJsonObject()) continue;
@@ -344,6 +363,9 @@ public final class StatusHistoryStore {
 		double heap;
 		double rss;
 		double cpu;
+		double power;
+		double sysCpu;
+		double temp;
 		final Map<String, WorldSample> worlds = new HashMap<>();
 	}
 
@@ -360,6 +382,9 @@ public final class StatusHistoryStore {
 		double heap;
 		double rss;
 		double cpu;
+		double power;
+		double sysCpu;
+		double temp;
 		final Map<String, Double> worldPlayers = new HashMap<>();
 		final Map<String, Double> worldMspt = new HashMap<>();
 		final Map<String, Integer> worldCounts = new HashMap<>();
@@ -372,6 +397,9 @@ public final class StatusHistoryStore {
 			heap += s.heap;
 			rss += s.rss;
 			cpu += s.cpu;
+			power += s.power;
+			sysCpu += s.sysCpu;
+			temp += s.temp;
 			for (Map.Entry<String, WorldSample> e : s.worlds.entrySet()) {
 				worldPlayers.merge(e.getKey(), e.getValue().players, Double::sum);
 				worldMspt.merge(e.getKey(), e.getValue().mspt, Double::sum);

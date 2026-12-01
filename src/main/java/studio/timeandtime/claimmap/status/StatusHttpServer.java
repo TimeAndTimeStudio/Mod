@@ -103,6 +103,7 @@ public final class StatusHttpServer {
 			switch (path) {
 				case "/", "/index.html" -> send(exchange, 200, HTML, html);
 				case "/api/status" -> send(exchange, 200, JSON, collector.statusJson());
+				case "/api/power" -> send(exchange, 200, JSON, collector.powerJson());
 				case "/api/history" -> {
 					Map<String, String> query = query(exchange);
 					send(exchange, 200, JSON,

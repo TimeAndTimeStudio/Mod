@@ -34,6 +34,8 @@ public final class StatusCollector {
 	private final RegionManager regions;
 	private final PlayerActivityTracker activity;
 	private final StatusHistoryStore history;
+	private final PowerModel powerModel;
+	private final EnergyMeter energyMeter;
 	private final ThreadMetrics threadMetrics = new ThreadMetrics();
 	private final HostMetrics hostMetrics = new HostMetrics();
 	private final Map<String, TickStats> tickStats = new HashMap<>();
@@ -60,6 +62,8 @@ public final class StatusCollector {
 		this.regions = regions;
 		this.activity = activity;
 		this.history = history;
+		this.powerModel = new PowerModel(config);
+		this.energyMeter = new EnergyMeter(config.dataDir().resolve("status"));
 	}
 
 	public void register() {
@@ -86,6 +90,15 @@ public final class StatusCollector {
 
 	public String statusJson() {
 		return statusJson;
+	}
+
+	/** Detailed power/energy view for {@code /api/power}. */
+	public String powerJson() {
+		return StatusJson.power(snapshot, energyMeter);
+	}
+
+	public void shutdown() {
+		energyMeter.flush();
 	}
 
 	private void endLevelTick(ServerLevel level) {
@@ -116,6 +129,7 @@ public final class StatusCollector {
 		StatusSnapshot built = build(now, srv);
 		snapshot = built;
 		statusJson = StatusJson.status(built);
+		energyMeter.update(built.power().watts(), now);
 
 		if (config.statusHistoryEnabled
 				&& now - lastHistoryMs >= Math.max(10, config.statusHistorySeconds) * 1000L) {
@@ -203,6 +217,8 @@ public final class StatusCollector {
 					biome,
 					round(player.getHealth()),
 					player.getFoodData().getFoodLevel(),
+					player.getFoodData().getSaturationLevel(),
+					player.experienceLevel,
 					player.connection.latency(),
 					player.gameMode().getName(),
 					activity.onlineSeconds(player),
@@ -229,7 +245,27 @@ public final class StatusCollector {
 				gcCount,
 				gcTime);
 
-		return new StatusSnapshot(now, info, threads, hostMetrics.processes(), worlds, players);
+		StatusSnapshot.HostInfo host = new StatusSnapshot.HostInfo(
+				hostMetrics.cpuModel(),
+				hostMetrics.cores(),
+				hostMetrics.osName(),
+				hostMetrics.javaVersion(),
+				round2(hostMetrics.systemCpuPercent()),
+				hostMetrics.load1(),
+				hostMetrics.load5(),
+				hostMetrics.load15(),
+				hostMetrics.cpuTempC(),
+				hostMetrics.ramUsedMb(),
+				hostMetrics.ramTotalMb(),
+				hostMetrics.diskUsedGb(),
+				hostMetrics.diskTotalGb(),
+				hostMetrics.hostUptimeSec());
+
+		StatusSnapshot.PowerInfo power = powerModel.estimate(
+				hostMetrics.systemCpuPercent(), info.tps(), info.mspt());
+
+		return new StatusSnapshot(now, info, host, power, threads,
+				hostMetrics.processes(), worlds, players);
 	}
 
 	private static double p95TickMs(MinecraftServer srv) {
