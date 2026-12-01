@@ -119,6 +119,17 @@ public final class ClaimCommands {
 			dispatcher.register(Commands.literal("bal").requires(src -> src.getPlayer() != null)
 					.executes(ctx -> runBal(ctx.getSource())));
 
+			dispatcher.register(Commands.literal("sb").requires(src -> src.getPlayer() != null)
+					.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_DEATHS))
+					.then(Commands.literal("deaths")
+							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_DEATHS)))
+					.then(Commands.literal("death")
+							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_DEATHS)))
+					.then(Commands.literal("money")
+							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_MONEY)))
+					.then(Commands.literal("bal")
+							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_MONEY))));
+
 			dispatcher.register(Commands.literal("pay").requires(src -> src.getPlayer() != null)
 					.then(Commands.argument("player", StringArgumentType.word())
 							.then(Commands.argument("amount", StringArgumentType.word())
@@ -511,6 +522,13 @@ public final class ClaimCommands {
 		economy.ensureAccount(player.getUUID());
 		player.sendSystemMessage(Component.literal("ยอดเงิน: " + Money.format(economy.balance(player.getUUID()))
 				+ " " + config.currencyName));
+		return 1;
+	}
+
+	private int runScoreboard(CommandSourceStack src, int page) {
+		ServerPlayer player = src.getPlayer();
+		if (player == null) return 0;
+		ScoreboardGui.open(player, accounts, economy, config, page, 0);
 		return 1;
 	}
 
