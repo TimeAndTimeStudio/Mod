@@ -220,7 +220,7 @@ for each blockPos:
 
 ## 5) UI: คงตําแหน่ง cursor ไว้เมื่อกดเปลี่ยนหน้า
 
-> สถานะ: **แก้โค้ดแล้ว (build `1b3fd29`)** — รอทดสอบในเกม
+> สถานะ: **deploy แล้ว (build `db157e1`, jar sha256 `9efd47fa...`)** — เซิร์ฟเวอร์สตาร์ทผ่านไม่มี error; รอผู้เล่นยืนยันในเกม
 
 - เดิม: กดปุ่มใน GUI แล้วเปิดหน้าใหม่ → เซิร์ฟเวอร์ส่ง `ClientboundContainerClosePacket` ก่อน ทําให้ client กลับเข้าเกม (mouse ถูก grab ใหม่) แล้วค่อยเปิดหน้าใหม่ → cursor เด้งไปกลางจอ
 - ใหม่: `VirtualChestMenu.open` ใช้ `MenuProvider` ที่ override `shouldCloseCurrentScreen()` → `false` (Fabric menu API: `fabric-menu-api-v1`) ทําให้ `ServerPlayer#openMenu` เรียก `doCloseContainer()` (cleanup เดิม) แต่ไม่ส่ง close packet → client สลับหน้าจอตรง ๆ cursor อยู่ที่เดิม
