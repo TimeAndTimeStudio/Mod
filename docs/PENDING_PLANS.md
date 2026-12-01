@@ -267,3 +267,17 @@ for each blockPos:
 - **ขายได้ทุกไอเท็ม**: เลิกใช้ `isPlain` กรองการขาย, เพิ่ม `ItemCodecs.durabilityFactor` + `ShopManager.sellValue` คิดเงินตามหลอด durability ที่เหลือ, `/sell all` สรุปยอดจริง, `PriceGui` แสดงมูลค่าจริงในกระเป๋า
 - ไอเท็มที่ไม่มีราคา (ของ creative-only เช่น barrier/bedrock) ยังขายไม่ได้ตามเดิม
 
+---
+
+## 8) หน้าเว็บสถานะเซิร์ฟเวอร์ (ผู้เล่น / กิจกรรม / CPU-RAM)
+
+> แผนฉบับเต็ม: `docs/PLAN_WEB_DASHBOARD.md`
+> สถานะ: **วางแผนเท่านั้น ยังไม่ลงมือ** (2026-12-01)
+
+- หน้าเว็บ read-only หน้าเดียว แสดงจำนวนผู้เล่นแต่ละโลก, ผู้เล่นกำลังทำอะไร/อยู่ไหน, และ CPU/RAM
+- ทำในม็อด: `StatusCollector` (snapshot ทุก 1 วิ) + `StatusHttpServer` (JDK `com.sun.net.httpserver`, bind `127.0.0.1` ค่าเริ่มต้น)
+- ข้อมูล: TPS/MSPT, heap/non-heap/RSS, thread-group CPU, tick time/chunk/entity ต่อโลก, host process (java/node), ต่อผู้เล่น = โลก/พิกัด/ไบโอม/เขต/ping/health/food/activity/AFK
+- ข้อจำกัด: Java วัด RAM แยกต่อม็อด/ต่อโลกไม่ได้ → ใช้ tick time + chunk/entity เป็น proxy
+- แบ่ง 3 เฟส: MVP (ผู้เล่น+โลก+TPS+RAM) → กิจกรรม+ทรัพยากรละเอียด → reverse proxy/ประวัติ/แจ้งเตือน
+- รอผู้ใช้ยืนยัน 5 คำถามในแผนก่อนลงมือ (พอร์ตสาธารณะ?, ละเอียดพิกัด?, ความหมาย CPU/RAM?, กราฟย้อนหลัง?, ภาษา?)
+
