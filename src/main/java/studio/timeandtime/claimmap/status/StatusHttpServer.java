@@ -26,6 +26,7 @@ public final class StatusHttpServer {
 	private static final String JSON = "application/json; charset=utf-8";
 	private static final String HTML = "text/html; charset=utf-8";
 	private static final String TEXT = "text/plain; charset=utf-8";
+	private static final String CSV = "text/csv; charset=utf-8";
 	private static final int MAX_REQ_PER_SECOND = 20;
 
 	private final ClaimMapConfig config;
@@ -104,16 +105,19 @@ public final class StatusHttpServer {
 				case "/api/status" -> send(exchange, 200, JSON, collector.statusJson());
 				case "/api/history" -> {
 					Map<String, String> query = query(exchange);
-					Integer step = null;
-					if (query.containsKey("step")) {
-						try {
-							step = Integer.parseInt(query.get("step"));
-						} catch (NumberFormatException ignored) {
-						}
-					}
-					String range = query.getOrDefault("range", "24h");
-					send(exchange, 200, JSON, history.historyJson(range, step));
+					send(exchange, 200, JSON,
+							history.historyJson(safeRange(query.get("range")), parseStep(query.get("step"))));
 				}
+				case "/api/history.csv" -> {
+					Map<String, String> query = query(exchange);
+					String range = safeRange(query.get("range"));
+					sendCsv(exchange, "timesmp-history-" + range + ".csv",
+							history.historyCsv(range, parseStep(query.get("step"))));
+				}
+				case "/api/players.csv" -> sendCsv(exchange, "timesmp-players.csv",
+						StatusCsv.players(collector.snapshot()));
+				case "/api/worlds.csv" -> sendCsv(exchange, "timesmp-worlds.csv",
+						StatusCsv.worlds(collector.snapshot()));
 				case "/healthz" -> send(exchange, 200, TEXT, "ok");
 				default -> send(exchange, 404, TEXT, "not found");
 			}
@@ -171,6 +175,30 @@ public final class StatusHttpServer {
 			window[1]++;
 			return window[1] <= MAX_REQ_PER_SECOND;
 		}
+	}
+
+	private static Integer parseStep(String raw) {
+		if (raw == null || raw.isBlank()) return null;
+		try {
+			return Integer.parseInt(raw.trim());
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	/** Only the ranges the history store knows about are valid (also used in filenames). */
+	private static String safeRange(String raw) {
+		if (raw == null) return "24h";
+		return switch (raw) {
+			case "1h", "6h", "24h", "7d" -> raw;
+			default -> "24h";
+		};
+	}
+
+	private static void sendCsv(HttpExchange exchange, String filename, String body) throws IOException {
+		exchange.getResponseHeaders().set("Content-Disposition",
+				"attachment; filename=\"" + filename + "\"");
+		send(exchange, 200, CSV, body);
 	}
 
 	private static Map<String, String> query(HttpExchange exchange) {

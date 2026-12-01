@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -102,6 +103,70 @@ public final class StatusHistoryStore {
 		cacheJson = json;
 		cacheAt = now;
 		return json;
+	}
+
+	/**
+	 * CSV for {@code /api/history.csv?range=24h}. One row per bucket with the
+	 * same averaging rules as the JSON view, so the download matches the charts.
+	 */
+	public String historyCsv(String range, Integer requestedStepSec) {
+		long now = System.currentTimeMillis();
+		long rangeMs = rangeMs(range);
+		int step = requestedStepSec == null ? defaultStep(rangeMs) : clampStep(requestedStepSec);
+		List<Sample> samples = read(now - rangeMs);
+
+		long bucketMs = step * 1000L;
+		Map<Long, Aggregate> buckets = new TreeMap<>();
+		Map<String, Boolean> worldLabels = new LinkedHashMap<>();
+		for (Sample s : samples) {
+			buckets.computeIfAbsent((s.ts / bucketMs) * bucketMs, k -> new Aggregate()).add(s);
+			for (String label : s.worlds.keySet()) worldLabels.put(label, Boolean.TRUE);
+		}
+
+		StringBuilder sb = new StringBuilder(4096);
+		sb.append("time_iso,unix_ms,tps,mspt_ms,players_online,heap_used_mb,rss_mb,cpu_percent");
+		for (String label : worldLabels.keySet()) {
+			sb.append(',').append(header("world_" + label + "_players"));
+			sb.append(',').append(header("world_" + label + "_mspt"));
+		}
+		sb.append("\r\n");
+
+		DateTimeFormatter iso = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
+		for (Map.Entry<Long, Aggregate> e : buckets.entrySet()) {
+			long ts = e.getKey();
+			Aggregate a = e.getValue();
+			sb.append(iso.format(Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault())));
+			sb.append(',').append(ts);
+			sb.append(',').append(fmt(round2(a.tps / a.count)));
+			sb.append(',').append(fmt(round2(a.mspt / a.count)));
+			sb.append(',').append(Math.round(a.online / a.count));
+			sb.append(',').append(Math.round(a.heap / a.count));
+			sb.append(',').append(Math.round(a.rss / a.count));
+			sb.append(',').append(fmt(round2(a.cpu / a.count)));
+			for (String label : worldLabels.keySet()) {
+				Double p = a.worldPlayers.get(label);
+				Double m = a.worldMspt.get(label);
+				sb.append(',').append(p == null ? 0 : Math.round(p / a.worldCount(label)));
+				sb.append(',').append(m == null ? "0" : fmt(round2(m / a.worldCount(label))));
+			}
+			sb.append("\r\n");
+		}
+		return sb.toString();
+	}
+
+	private static String header(String raw) {
+		StringBuilder b = new StringBuilder(raw.length());
+		for (int i = 0; i < raw.length(); i++) {
+			char c = raw.charAt(i);
+			boolean ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+					|| (c >= '0' && c <= '9') || c == '_';
+			b.append(ok ? c : '_');
+		}
+		return b.toString().toLowerCase(Locale.ROOT);
+	}
+
+	private static String fmt(double v) {
+		return Double.toString(v);
 	}
 
 	private String render(String range, int stepSec, List<Sample> samples) {

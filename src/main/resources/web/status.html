@@ -6,161 +6,374 @@
 <title>Time SMP - Live Status</title>
 <style>
   :root {
-    --bg: #0b1020;
-    --panel: #131a2e;
-    --panel-2: #1a2340;
-    --line: #263052;
-    --text: #e6ebff;
-    --muted: #8e9bc4;
-    --good: #46d39a;
-    --warn: #f2c14e;
+    --bg: #070b16;
+    --panel: #111a2f;
+    --panel-2: #0d1526;
+    --line: rgba(94,116,178,.18);
+    --line-strong: rgba(94,116,178,.34);
+    --text: #e8edfb;
+    --muted: #8b98bf;
+    --muted-2: #66739a;
+    --accent: #5b8cff;
+    --accent-2: #8f6bff;
+    --good: #3ddc97;
+    --warn: #f4c44e;
     --bad: #ef6b6b;
-    --accent: #6ea8ff;
-    --lobby: #f2c14e;
-    --main: #46d39a;
+    --lobby: #f4c44e;
+    --main: #3ddc97;
     --other: #b98cff;
+    --radius: 16px;
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0;
-    background: radial-gradient(1200px 600px at 20% -10%, #17224a 0%, var(--bg) 55%);
     color: var(--text);
-    font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(91,140,255,.20), transparent 60%),
+      radial-gradient(820px 520px at 94% 0%, rgba(143,107,255,.17), transparent 56%),
+      var(--bg);
     min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 18px 48px; }
-  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; margin-bottom: 16px; }
-  h1 { font-size: 22px; margin: 0; letter-spacing: .3px; }
-  .badge { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 10px var(--bad); }
-  .dot.on { background: var(--good); box-shadow: 0 0 10px var(--good); }
-  .sub { color: var(--muted); font-size: 12px; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0 18px; }
-  .stat { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
-  .stat .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .7px; }
-  .stat .v { font-size: 20px; font-weight: 600; margin-top: 3px; font-variant-numeric: tabular-nums; }
-  .stat .v small { font-size: 12px; color: var(--muted); font-weight: 400; }
-  section { margin: 22px 0; }
-  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-  h2 { font-size: 15px; margin: 0; letter-spacing: .4px; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; font-weight: 600; }
-  tr:last-child td { border-bottom: 0; }
-  .num { text-align: right; }
-  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--muted); }
-  .tag.lobby { color: var(--lobby); border-color: #4a3f1d; }
-  .tag.main { color: var(--main); border-color: #1d4a38; }
-  .tag.other { color: var(--other); border-color: #3a2a55; }
-  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
-  .player { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; }
-  .pname { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 15px; }
-  .doing { margin-top: 8px; color: var(--accent); font-size: 13px; }
-  .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
-  .meta b { color: var(--text); font-weight: 500; }
-  .recent { list-style: none; margin: 9px 0 0; padding: 9px 0 0; border-top: 1px dashed var(--line); }
-  .recent li { color: var(--muted); font-size: 11px; margin: 2px 0; }
-  .empty { color: var(--muted); padding: 10px 2px; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-  .row:last-child { border-bottom: 0; }
-  .row .muted { color: var(--muted); }
-  .bar { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 4px; }
-  .bar > i { display: block; height: 100%; background: var(--accent); }
-  .controls { display: flex; gap: 6px; flex-wrap: wrap; }
-  button { background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; font: inherit; font-size: 12px; cursor: pointer; }
-  button:hover { color: var(--text); }
-  button.active { color: #0b1020; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px 56px; }
+
+  /* header */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; padding: 22px 0 8px;
+  }
+  .brand { display: flex; align-items: center; gap: 13px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 13px; flex: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center;
+    box-shadow: 0 10px 28px rgba(91,140,255,.38);
+  }
+  .logo svg { width: 25px; height: 25px; }
+  .brand h1 { font-size: 21px; margin: 0; letter-spacing: .2px; font-weight: 700; }
+  .tagline { color: var(--muted); font-size: 12px; margin-top: 1px; }
+  .top-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 600; color: var(--bad);
+    background: rgba(239,107,107,.08); border: 1px solid rgba(239,107,107,.28);
+    border-radius: 999px; padding: 5px 12px;
+  }
+  .live-pill.on { color: var(--good); background: rgba(61,220,151,.08); border-color: rgba(61,220,151,.28); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+  .live-pill.on .dot { animation: pulse 1.8s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+  .updated { color: var(--muted); font-size: 12px; }
+
+  /* KPI */
+  .kpis {
+    display: grid; grid-template-columns: repeat(6, 1fr);
+    gap: 12px; margin: 20px 0 6px;
+  }
+  .kpi {
+    position: relative; overflow: hidden;
+    background: linear-gradient(180deg, rgba(20,28,50,.94), rgba(12,18,33,.94));
+    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px 14px 8px;
+  }
+  .kpi::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(130px 80px at 100% 0, rgba(91,140,255,.13), transparent 70%);
+  }
+  .kpi-head { display: flex; align-items: center; justify-content: space-between; }
+  .kpi-label { font-size: 10.5px; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .kpi-icon { color: var(--muted-2); display: inline-flex; }
+  .kpi-icon svg { width: 16px; height: 16px; }
+  .kpi-value { font-size: 26px; font-weight: 650; margin-top: 7px; line-height: 1.08; font-variant-numeric: tabular-nums; }
+  .kpi-value small { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .kpi-sub { font-size: 11px; color: var(--muted-2); margin-top: 3px; min-height: 15px; }
+  .spark { width: 100%; height: 30px; display: block; margin-top: 6px; }
+
+  /* sections */
+  .block { margin: 28px 0; }
+  .block-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .block-head h2 {
+    font-size: 15px; margin: 0; display: flex; align-items: center; gap: 9px;
+    letter-spacing: .3px; font-weight: 650;
+  }
+  .block-head h2::before {
+    content: ""; width: 4px; height: 16px; border-radius: 2px;
+    background: linear-gradient(var(--accent), var(--accent-2));
+  }
+  .head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .muted { color: var(--muted); font-size: 12px; }
+
+  /* buttons */
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    font: inherit; font-size: 12px; font-weight: 600; color: var(--muted);
+    background: var(--panel-2); border: 1px solid var(--line-strong);
+    border-radius: 10px; padding: 7px 12px; cursor: pointer; text-decoration: none;
+    transition: transform .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .btn svg { width: 14px; height: 14px; }
+  .btn:hover { color: var(--text); border-color: var(--accent); transform: translateY(-1px); }
+  .btn.accent {
+    color: #08101f; border-color: transparent;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 6px 18px rgba(91,140,255,.30);
+  }
+  .btn.accent:hover { filter: brightness(1.08); }
+  .seg {
+    display: inline-flex; gap: 2px; padding: 3px;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .seg button {
+    background: transparent; border: 0; color: var(--muted);
+    font: inherit; font-size: 12px; font-weight: 600;
+    padding: 5px 12px; border-radius: 7px; cursor: pointer;
+  }
+  .seg button.active {
+    color: #08101f; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+
+  /* worlds */
+  .worlds { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 12px; }
+  .world-card {
+    background: linear-gradient(180deg, rgba(20,28,50,.92), rgba(12,18,33,.92));
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 14px;
+  }
+  .wc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .wc-players { font-size: 23px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .wc-players small { font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 2px; }
+  .wc-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 11px; }
+  .wc-metrics div { display: flex; flex-direction: column; gap: 1px; }
+  .wc-metrics span { font-size: 9.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted-2); }
+  .wc-metrics b { font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .wc-bar { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .wc-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+  .world-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+    color: var(--muted); border: 1px solid var(--line-strong);
+  }
+  .world-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .world-tag.lobby { color: var(--lobby); border-color: rgba(244,196,78,.36); background: rgba(244,196,78,.08); }
+  .world-tag.main { color: var(--main); border-color: rgba(61,220,151,.32); background: rgba(61,220,151,.08); }
+  .world-tag.other { color: var(--other); border-color: rgba(185,140,255,.32); background: rgba(185,140,255,.08); }
+
+  /* players */
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(304px, 1fr)); gap: 12px; }
+  .player-card {
+    background: linear-gradient(180deg, rgba(20,28,50,.92), rgba(12,18,33,.92));
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 14px;
+  }
+  .pc-top { display: flex; align-items: center; gap: 11px; }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 12px; flex: none;
+    display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 16px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
+  }
+  .pc-id { flex: 1; min-width: 0; }
+  .pc-name { font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pc-world { display: flex; align-items: center; gap: 7px; margin-top: 3px; }
+  .pc-area { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pc-ping { font-size: 11px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .pc-ping b { display: block; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .pc-doing {
+    margin-top: 11px; font-size: 12.5px; color: var(--accent);
+    background: rgba(91,140,255,.08); border: 1px solid rgba(91,140,255,.2);
+    border-radius: 9px; padding: 6px 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin: 7px 0; font-size: 11px; color: var(--muted); }
+  .bar-row .lbl { width: 36px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted-2); }
+  .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; }
+  .bar.hp i { background: linear-gradient(90deg, #3ddc97, #7be0b3); }
+  .bar.food i { background: linear-gradient(90deg, #f4c44e, #f7d97e); }
+  .bar-row b { width: 34px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .pc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+  .chip {
+    font-size: 11px; color: var(--muted); padding: 2px 8px;
+    border: 1px solid var(--line); border-radius: 7px; background: rgba(255,255,255,.02);
+  }
+  .recent { list-style: none; margin: 11px 0 0; padding: 9px 0 0; border-top: 1px dashed var(--line-strong); }
+  .recent li { display: flex; gap: 6px; font-size: 11px; color: var(--muted-2); margin: 3px 0; }
+  .recent li b { color: var(--muted); font-weight: 500; }
+
+  /* charts */
   .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px 6px; }
-  .chart h3 { margin: 0 0 2px; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .4px; }
-  canvas { width: 100%; height: 150px; display: block; }
-  .note { color: var(--muted); font-size: 11px; margin-top: 10px; }
-  .foot { color: var(--muted); font-size: 11px; margin-top: 26px; text-align: center; }
-  @media (max-width: 760px) {
-    .cols, .charts { grid-template-columns: 1fr; }
-    th, td { padding: 7px 6px; }
-    .hide-sm { display: none; }
+  .chart {
+    background: linear-gradient(180deg, rgba(20,28,50,.92), rgba(12,18,33,.92));
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px 8px;
+  }
+  .chart.wide { grid-column: 1 / -1; }
+  .chart h3 { margin: 0 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .4px; }
+  canvas.chart-canvas { width: 100%; height: 160px; display: block; cursor: crosshair; }
+  .note { color: var(--muted-2); font-size: 11px; margin-top: 12px; line-height: 1.6; }
+
+  /* resource detail */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .panel {
+    background: linear-gradient(180deg, rgba(20,28,50,.92), rgba(12,18,33,.92));
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 14px;
+  }
+  .panel h3 { margin: 0 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .row:last-child { border-bottom: 0; }
+  .row .grow { flex: 1; min-width: 0; }
+  .row .name { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .state { font-size: 11px; color: var(--muted-2); }
+  .row .val { font-size: 12.5px; min-width: 58px; text-align: right; font-weight: 600; }
+  .row .sub { font-size: 11px; color: var(--muted-2); min-width: 74px; text-align: right; }
+  .mini-bar { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 4px; }
+  .mini-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+  .empty { color: var(--muted-2); padding: 10px 2px; font-size: 12.5px; }
+  .foot { color: var(--muted-2); font-size: 11px; text-align: center; margin-top: 34px; }
+
+  @media (max-width: 980px) {
+    .kpis { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 820px) {
+    .charts, .cols { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 0 14px 40px; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .kpi-value { font-size: 22px; }
+    .head-actions { width: 100%; }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <h1>Time SMP <span style="color:var(--muted);font-weight:400">Live Status</span></h1>
-    <span class="badge"><span id="dot" class="dot"></span><span id="conn">Connecting...</span></span>
-    <span class="sub" id="updated">-</span>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round">
+          <path d="M12 2.6 20 7v10l-8 4.4L4 17V7z"/>
+          <path d="M4 7l8 4.4L20 7M12 11.4V21.4"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Time SMP</h1>
+        <div class="tagline">Live server status</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="live-pill" id="live-pill"><span class="dot" id="dot"></span><span id="conn">Connecting...</span></span>
+      <span class="updated" id="updated">-</span>
+    </div>
   </header>
 
-  <div class="stats">
-    <div class="stat"><div class="k">TPS</div><div class="v" id="s-tps">-</div></div>
-    <div class="stat"><div class="k">MSPT</div><div class="v" id="s-mspt">-</div></div>
-    <div class="stat"><div class="k">CPU (JVM)</div><div class="v" id="s-cpu">-</div></div>
-    <div class="stat"><div class="k">Heap</div><div class="v" id="s-heap">-</div></div>
-    <div class="stat"><div class="k">RSS</div><div class="v" id="s-rss">-</div></div>
-    <div class="stat"><div class="k">Players</div><div class="v" id="s-players">-</div></div>
-    <div class="stat"><div class="k">Uptime</div><div class="v" id="s-uptime">-</div></div>
-  </div>
-
-  <section>
-    <div class="sec-head"><h2>Worlds</h2><span class="sub" id="world-total"></span></div>
-    <div class="panel"><table>
-      <thead><tr><th>World</th><th class="num">Players</th><th class="num">MSPT</th><th class="num hide-sm">P95</th><th class="num">Chunks</th><th class="num">Entities</th></tr></thead>
-      <tbody id="world-rows"><tr><td colspan="6" class="empty">Waiting for data...</td></tr></tbody>
-    </table></div>
+  <section class="kpis">
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">Players</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6"/></svg></span></div>
+      <div class="kpi-value" id="s-players">-</div>
+      <div class="kpi-sub" id="s-players-sub">online now</div>
+      <canvas class="spark" id="spark-players"></canvas>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">TPS</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg></span></div>
+      <div class="kpi-value" id="s-tps">-</div>
+      <div class="kpi-sub">20 = perfect</div>
+      <canvas class="spark" id="spark-tps"></canvas>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">MSPT</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span></div>
+      <div class="kpi-value" id="s-mspt">-</div>
+      <div class="kpi-sub">lower is better</div>
+      <canvas class="spark" id="spark-mspt"></canvas>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">CPU</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span></div>
+      <div class="kpi-value" id="s-cpu">-</div>
+      <div class="kpi-sub">process total</div>
+      <canvas class="spark" id="spark-cpu"></canvas>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">Memory</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16v10H4z"/><path d="M8 7v10M12 7v10M16 7v10"/></svg></span></div>
+      <div class="kpi-value" id="s-mem">-</div>
+      <div class="kpi-sub" id="s-mem-sub">heap used</div>
+      <canvas class="spark" id="spark-mem"></canvas>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">Uptime</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg></span></div>
+      <div class="kpi-value" id="s-uptime">-</div>
+      <div class="kpi-sub">since restart</div>
+    </div>
   </section>
 
-  <section>
-    <div class="sec-head"><h2>Players</h2><span class="sub">Area-level location only (no coordinates)</span></div>
+  <section class="block">
+    <div class="block-head"><h2>Worlds</h2><span class="muted" id="world-total"></span></div>
+    <div class="worlds" id="world-cards"><div class="empty">Waiting for data...</div></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head">
+      <h2>Players</h2>
+      <div class="head-actions">
+        <span class="muted">Area-level only &middot; no coordinates</span>
+        <a class="btn" id="export-players" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+          Players CSV
+        </a>
+      </div>
+    </div>
     <div class="players" id="player-cards"><div class="empty">Waiting for data...</div></div>
   </section>
 
-  <section>
-    <div class="sec-head">
+  <section class="block">
+    <div class="block-head">
       <h2>History</h2>
-      <div class="controls" id="ranges">
-        <button data-range="1h">1h</button>
-        <button data-range="6h">6h</button>
-        <button data-range="24h" class="active">24h</button>
-        <button data-range="7d">7d</button>
+      <div class="head-actions">
+        <div class="seg" id="ranges">
+          <button data-range="1h">1h</button>
+          <button data-range="6h">6h</button>
+          <button data-range="24h" class="active">24h</button>
+          <button data-range="7d">7d</button>
+        </div>
+        <a class="btn accent" id="export-history" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+          Export CSV
+        </a>
       </div>
     </div>
     <div class="charts">
-      <div class="chart"><h3>TPS</h3><canvas id="c-tps"></canvas></div>
-      <div class="chart"><h3>MSPT (ms)</h3><canvas id="c-mspt"></canvas></div>
-      <div class="chart"><h3>CPU % (1 core = 100%)</h3><canvas id="c-cpu"></canvas></div>
-      <div class="chart"><h3>Memory (MB)</h3><canvas id="c-mem"></canvas></div>
-      <div class="chart" style="grid-column: 1 / -1"><h3>Players per world</h3><canvas id="c-worlds"></canvas></div>
+      <div class="chart"><h3>TPS</h3><canvas class="chart-canvas" id="c-tps"></canvas></div>
+      <div class="chart"><h3>MSPT (ms)</h3><canvas class="chart-canvas" id="c-mspt"></canvas></div>
+      <div class="chart"><h3>CPU % (1 core = 100%)</h3><canvas class="chart-canvas" id="c-cpu"></canvas></div>
+      <div class="chart"><h3>Memory (MB)</h3><canvas class="chart-canvas" id="c-mem"></canvas></div>
+      <div class="chart wide"><h3>Players per world</h3><canvas class="chart-canvas" id="c-worlds"></canvas></div>
     </div>
-    <div class="note">History samples are written once per minute and kept for 7 days. Missing samples appear as gaps.</div>
+    <div class="note">Samples are written once per minute and kept for 7 days. Missing samples appear as gaps. Hover a chart to inspect a point; Export CSV downloads the same downsampled series.</div>
   </section>
 
-  <section>
-    <div class="sec-head"><h2>Resource detail</h2><span class="sub">JVM threads and host processes</span></div>
+  <section class="block">
+    <div class="block-head"><h2>Resources</h2><span class="muted">JVM threads &amp; host processes</span></div>
     <div class="cols">
-      <div class="panel">
-        <h2 style="margin-bottom:8px">Thread groups</h2>
-        <div id="threads"><div class="empty">Waiting for data...</div></div>
-      </div>
-      <div class="panel">
-        <h2 style="margin-bottom:8px">Host processes</h2>
-        <div id="processes"><div class="empty">Waiting for data...</div></div>
-      </div>
+      <div class="panel"><h3>Thread groups</h3><div id="threads"><div class="empty">Waiting for data...</div></div></div>
+      <div class="panel"><h3>Host processes</h3><div id="processes"><div class="empty">Waiting for data...</div></div></div>
     </div>
     <div class="note">
-      Java cannot measure RAM per mod or per world at runtime. This page reports the whole JVM plus
-      per-thread CPU and per-world tick/chunk/entity counts as proxies. Use Spark or a heap dump for deeper profiling.
+      Java cannot report RAM per mod or per world at runtime. This page shows the whole JVM plus per-thread CPU
+      and per-world tick/chunk/entity counts as proxies. Use Spark or a heap dump for deeper profiling.
     </div>
   </section>
 
-  <div class="foot">Time SMP status dashboard - read-only - served by the mod's Java HttpServer</div>
+  <div class="foot">Time SMP status dashboard &middot; read-only &middot; served by the mod's Java HttpServer</div>
 </div>
 
 <script>
 (function () {
   "use strict";
+
   var TOKEN = new URLSearchParams(location.search).get("token") || "";
+  var REFRESH_MS = __REFRESH_MS__;
   var range = "24h";
   var historyData = null;
   var lastStatus = null;
@@ -175,6 +388,8 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
+  function setHTML(id, html) { var el = $(id); if (el) el.innerHTML = html; }
+  function setText(id, text) { var el = $(id); if (el) el.textContent = text; }
   function fmtDur(sec) {
     sec = Math.max(0, Math.floor(sec || 0));
     var d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600),
@@ -189,88 +404,124 @@
     return Number(v).toFixed(digits == null ? 2 : digits);
   }
   function fmtTime(ts) {
-    var d = new Date(ts);
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  }
-  function tagClass(label) {
-    if (label === "lobby") return "tag lobby";
-    if (label === "main") return "tag main";
-    return "tag other";
+    return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   }
   function shortName(id) {
     if (!id) return "unknown";
     var i = String(id).indexOf(":");
     return i >= 0 ? String(id).slice(i + 1) : String(id);
   }
-
-  function setConn(ok) {
-    $("dot").className = "dot" + (ok ? " on" : "");
-    $("conn").textContent = ok ? "Live" : "Disconnected";
+  function tagClass(label) {
+    if (label === "lobby") return "world-tag lobby";
+    if (label === "main") return "world-tag main";
+    return "world-tag other";
   }
+  function avatarHue(name) {
+    var h = 0;
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+    return h;
+  }
+  function setConn(ok) {
+    var pill = $("live-pill");
+    if (pill) pill.className = "live-pill" + (ok ? " on" : "");
+    setText("conn", ok ? "Live" : "Disconnected");
+  }
+
+  /* ---------------- live status ---------------- */
 
   function renderStatus(d) {
     lastStatus = d;
     setConn(true);
     var s = d.server || {};
-    $("s-tps").textContent = fmtNum(s.tps, 2);
-    $("s-mspt").innerHTML = fmtNum(s.mspt, 1) + " <small>ms</small>";
-    $("s-cpu").innerHTML = fmtNum(s.cpuPercent, 1) + " <small>%</small>";
-    $("s-heap").innerHTML = fmtNum(s.heapUsedMb, 0) + " <small>/ " + fmtNum(s.heapMaxMb, 0) + " MB</small>";
-    $("s-rss").innerHTML = fmtNum(s.rssMb, 0) + " <small>MB</small>";
-    $("s-players").textContent = s.playersOnline;
-    $("s-uptime").textContent = fmtDur(s.uptimeSec);
-    $("updated").textContent = "Updated " + new Date(d.ts).toLocaleTimeString();
+    setText("s-players", s.playersOnline == null ? "-" : s.playersOnline);
+    setText("s-players-sub", (d.players || []).length + " listed");
+    setHTML("s-tps", fmtNum(s.tps, 2));
+    setHTML("s-mspt", fmtNum(s.mspt, 1) + " <small>ms</small>");
+    setHTML("s-cpu", fmtNum(s.cpuPercent, 1) + " <small>%</small>");
+    setHTML("s-mem", fmtNum(s.heapUsedMb, 0) + " <small>/ " + fmtNum(s.heapMaxMb, 0) + " MB</small>");
+    setText("s-mem-sub", "heap used \u00b7 RSS " + fmtNum(s.rssMb, 0) + " MB");
+    setText("s-uptime", fmtDur(s.uptimeSec));
+    setText("updated", "Updated " + new Date(d.ts).toLocaleTimeString());
 
-    var rows = (d.worlds || []).map(function (w) {
-      return "<tr><td><span class=\"" + tagClass(w.label) + "\">" + esc(w.label) + "</span></td>" +
-        "<td class=\"num\">" + w.players + "</td>" +
-        "<td class=\"num\">" + fmtNum(w.mspt, 2) + "</td>" +
-        "<td class=\"num hide-sm\">" + fmtNum(w.msptP95, 2) + "</td>" +
-        "<td class=\"num\">" + w.chunks + "</td>" +
-        "<td class=\"num\">" + w.entities + "</td></tr>";
+    var worlds = d.worlds || [];
+    setText("world-total", worlds.length + " loaded world(s)");
+    var wcards = worlds.map(function (w) {
+      var pct = Math.max(2, Math.min(100, (w.mspt / 50) * 100));
+      return '<div class="world-card">' +
+        '<div class="wc-head"><span class="' + tagClass(w.label) + '">' + esc(w.label) + '</span>' +
+        '<span class="wc-players">' + w.players + '<small>players</small></span></div>' +
+        '<div class="wc-metrics">' +
+          '<div><span>MSPT</span><b>' + fmtNum(w.mspt, 2) + '</b></div>' +
+          '<div><span>P95</span><b>' + fmtNum(w.msptP95, 2) + '</b></div>' +
+          '<div><span>Chunks</span><b>' + w.chunks + '</b></div>' +
+          '<div><span>Entities</span><b>' + w.entities + '</b></div>' +
+        '</div>' +
+        '<div class="wc-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
+      '</div>';
     }).join("");
-    $("world-rows").innerHTML = rows || "<tr><td colspan=\"6\" class=\"empty\">No worlds loaded.</td></tr>";
-    $("world-total").textContent = (d.worlds || []).length + " loaded world(s)";
+    setHTML("world-cards", wcards || '<div class="empty">No worlds loaded.</div>');
 
-    var cards = (d.players || []).map(function (p) {
-      var area = p.area ? ("Claim " + p.area.id + (p.area.owner ? " - " + p.area.owner : "")) : "Wilderness";
+    var players = d.players || [];
+    var pcards = players.map(function (p) {
+      var hue = avatarHue(p.name);
+      var area = p.area ? ("Claim " + p.area.id + (p.area.owner ? " \u00b7 " + p.area.owner : "")) : "Wilderness";
+      var hp = Math.max(0, Math.min(100, (p.health / 20) * 100));
+      var food = Math.max(0, Math.min(100, (p.food / 20) * 100));
       var recent = (p.recent || []).map(function (a) {
-        return "<li>" + esc(a.type) + " " + esc(a.detail) + " - " + a.agoSec + "s ago</li>";
+        return '<li><b>' + esc(a.type) + '</b> ' + esc(a.detail) + ' \u00b7 ' + a.agoSec + 's ago</li>';
       }).join("");
-      return "<div class=\"player\">" +
-        "<div class=\"pname\"><span>" + esc(p.name) + "</span><span class=\"" + tagClass(p.world) + "\">" + esc(p.world) + "</span></div>" +
-        "<div class=\"doing\">" + esc(p.doing) + "</div>" +
-        "<div class=\"meta\"><b>" + esc(area) + "</b></div>" +
-        "<div class=\"meta\">Biome: " + esc(shortName(p.biome)) + "</div>" +
-        "<div class=\"meta\">" + fmtNum(p.health, 1) + "/20 HP - food " + p.food + " - ping " + p.pingMs + " ms - " + esc(p.gameMode) + "</div>" +
-        "<div class=\"meta\">online " + fmtDur(p.onlineSec) + " - AFK " + fmtDur(p.afkSec) + "</div>" +
-        (recent ? "<ul class=\"recent\">" + recent + "</ul>" : "") +
-        "</div>";
+      return '<div class="player-card">' +
+        '<div class="pc-top">' +
+          '<div class="avatar" style="background:linear-gradient(135deg,hsl(' + hue + ' 70% 55%),hsl(' + ((hue + 50) % 360) + ' 70% 45%))">' +
+            esc(p.name.charAt(0).toUpperCase()) + '</div>' +
+          '<div class="pc-id"><div class="pc-name">' + esc(p.name) + '</div>' +
+            '<div class="pc-world"><span class="' + tagClass(p.world) + '">' + esc(p.world) + '</span>' +
+            '<span class="pc-area">' + esc(area) + '</span></div></div>' +
+          '<div class="pc-ping"><b>' + p.pingMs + '</b>ms</div>' +
+        '</div>' +
+        '<div class="pc-doing">' + esc(p.doing) + '</div>' +
+        '<div class="bar-row"><span class="lbl">HP</span><div class="bar hp"><i style="width:' + hp.toFixed(1) + '%"></i></div><b>' + fmtNum(p.health, 1) + '</b></div>' +
+        '<div class="bar-row"><span class="lbl">Food</span><div class="bar food"><i style="width:' + food.toFixed(1) + '%"></i></div><b>' + p.food + '</b></div>' +
+        '<div class="pc-chips">' +
+          '<span class="chip">' + esc(shortName(p.biome)) + '</span>' +
+          '<span class="chip">' + esc(p.gameMode) + '</span>' +
+          '<span class="chip">Online ' + fmtDur(p.onlineSec) + '</span>' +
+          '<span class="chip">AFK ' + fmtDur(p.afkSec) + '</span>' +
+        '</div>' +
+        (recent ? '<ul class="recent">' + recent + '</ul>' : "") +
+      '</div>';
     }).join("");
-    $("player-cards").innerHTML = cards || "<div class=\"empty\">No players online.</div>";
+    setHTML("player-cards", pcards || '<div class="empty">No players online.</div>');
 
     var threads = (d.threads || []).map(function (t) {
       var pct = Math.max(0, Math.min(100, t.cpuPercent || 0));
-      return "<div class=\"row\"><div style=\"flex:1\"><div>" + esc(t.group) +
-        " <span class=\"muted\">" + esc(t.state) + "</span></div><div class=\"bar\"><i style=\"width:" + pct + "%\"></i></div></div>" +
-        "<div style=\"min-width:64px;text-align:right\">" + fmtNum(t.cpuPercent, 2) + "%</div></div>";
+      return '<div class="row"><div class="grow"><div class="name">' + esc(t.group) +
+        ' <span class="state">' + esc(t.state) + '</span></div>' +
+        '<div class="mini-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div></div>' +
+        '<div class="val">' + fmtNum(t.cpuPercent, 2) + '%</div></div>';
     }).join("");
-    $("threads").innerHTML = threads || "<div class=\"empty\">No thread data.</div>";
+    setHTML("threads", threads || '<div class="empty">No thread data.</div>');
 
     var procs = (d.processes || []).map(function (p) {
-      return "<div class=\"row\"><div style=\"flex:1\"><div>" + esc(p.name) + " <span class=\"muted\">pid " + p.pid + "</span></div></div>" +
-        "<div style=\"min-width:56px;text-align:right\">" + fmtNum(p.cpuPercent, 1) + "%</div>" +
-        "<div style=\"min-width:74px;text-align:right\" class=\"muted\">" + p.rssMb + " MB</div></div>";
+      return '<div class="row"><div class="grow"><div class="name">' + esc(p.name) +
+        ' <span class="state">pid ' + p.pid + '</span></div></div>' +
+        '<div class="val">' + fmtNum(p.cpuPercent, 1) + '%</div>' +
+        '<div class="sub">' + Math.round(p.rssMb) + ' MB</div></div>';
     }).join("");
-    $("processes").innerHTML = procs || "<div class=\"empty\">Process list disabled or unavailable.</div>";
+    setHTML("processes", procs || '<div class="empty">Process list disabled or unavailable.</div>');
   }
 
   function fetchStatus() {
     fetch(withToken("/api/status"), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(renderStatus)
-      .catch(function () { setConn(false); $("updated").textContent = "No connection"; });
+      .catch(function () {
+        setConn(false);
+        setText("updated", "No connection");
+      });
   }
+
+  /* ---------------- history + charts ---------------- */
 
   function fetchHistory() {
     fetch(withToken("/api/history?range=" + encodeURIComponent(range)), { cache: "no-store" })
@@ -279,7 +530,27 @@
       .catch(function () { historyData = null; drawAll(); });
   }
 
+  function updateExports() {
+    var h = $("export-history");
+    if (h) {
+      h.href = withToken("/api/history.csv?range=" + encodeURIComponent(range));
+      h.setAttribute("download", "timesmp-history-" + range + ".csv");
+    }
+    var p = $("export-players");
+    if (p) {
+      p.href = withToken("/api/players.csv");
+      p.setAttribute("download", "timesmp-players.csv");
+    }
+  }
+
+  var PALETTE = ["#f4c44e", "#3ddc97", "#b98cff", "#5b8cff", "#ef6b6b", "#59d6d6", "#f29d4e"];
+
   function drawAll() {
+    drawCharts();
+    drawSparks();
+  }
+
+  function drawCharts() {
     var d = historyData;
     if (!d || !d.server || !d.server.ts || !d.server.ts.length) {
       ["c-tps", "c-mspt", "c-cpu", "c-mem", "c-worlds"].forEach(function (id) {
@@ -288,45 +559,113 @@
       return;
     }
     var ts = d.server.ts;
-    drawChart($("c-tps"), ts, [{ name: "TPS", color: "#46d39a", values: d.server.tps }], { min: 0, max: 20 });
-    drawChart($("c-mspt"), ts, [{ name: "MSPT", color: "#f2c14e", values: d.server.mspt }], {});
-    drawChart($("c-cpu"), ts, [{ name: "CPU", color: "#6ea8ff", values: d.server.cpuPercent }], { min: 0 });
+    drawChart($("c-tps"), ts, [{ name: "TPS", color: "#3ddc97", values: d.server.tps }], { min: 0, max: 20 });
+    drawChart($("c-mspt"), ts, [{ name: "MSPT", color: "#f4c44e", values: d.server.mspt }], {});
+    drawChart($("c-cpu"), ts, [{ name: "CPU", color: "#5b8cff", values: d.server.cpuPercent }], { min: 0 });
     drawChart($("c-mem"), ts, [
       { name: "Heap used", color: "#b98cff", values: d.server.heapUsedMb },
-      { name: "RSS", color: "#46d39a", values: d.server.rssMb }
+      { name: "RSS", color: "#3ddc97", values: d.server.rssMb }
     ], { min: 0 });
 
-    var palette = ["#f2c14e", "#46d39a", "#b98cff", "#6ea8ff", "#ef6b6b", "#59d6d6", "#f29d4e"];
     var series = [];
     var i = 0;
     Object.keys(d.worlds || {}).forEach(function (label) {
       var values = d.worlds[label].players || [];
       var any = values.some(function (v) { return v > 0; });
       if (!any) return;
-      series.push({ name: label, color: palette[i % palette.length], values: values });
+      series.push({ name: label, color: PALETTE[i % PALETTE.length], values: values });
       i++;
     });
     drawChart($("c-worlds"), ts, series, { min: 0 });
   }
 
-  function drawChart(canvas, labels, series, opts) {
+  function drawSparks() {
+    var d = historyData;
+    if (!d || !d.server) {
+      ["spark-players", "spark-tps", "spark-mspt", "spark-cpu", "spark-mem"].forEach(function (id) {
+        drawSpark($(id), [], "");
+      });
+      return;
+    }
+    var s = d.server;
+    drawSpark($("spark-players"), s.playersOnline, "#3ddc97");
+    drawSpark($("spark-tps"), s.tps, "#3ddc97", { min: 0, max: 20 });
+    drawSpark($("spark-mspt"), s.mspt, "#f4c44e", { min: 0 });
+    drawSpark($("spark-cpu"), s.cpuPercent, "#5b8cff", { min: 0 });
+    drawSpark($("spark-mem"), s.heapUsedMb, "#b98cff", { min: 0 });
+  }
+
+  function drawSpark(canvas, values, color, opts) {
+    if (!canvas) return;
     opts = opts || {};
     var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth || 120;
+    var h = canvas.clientHeight || 30;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!values || values.length < 2 || !color) return;
+
+    var min = opts.min != null ? opts.min : Math.min.apply(null, values);
+    var max = opts.max != null ? opts.max : Math.max.apply(null, values);
+    if (max <= min) max = min + 1;
+    var pad = 2;
+    var x = function (i) { return pad + (i / (values.length - 1)) * (w - pad * 2); };
+    var y = function (v) { return h - pad - ((v - min) / (max - min)) * (h - pad * 2); };
+
+    ctx.beginPath();
+    ctx.moveTo(x(0), h);
+    for (var i = 0; i < values.length; i++) ctx.lineTo(x(i), y(values[i]));
+    ctx.lineTo(x(values.length - 1), h);
+    ctx.closePath();
+    var grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, color + "55");
+    grad.addColorStop(1, color + "00");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    for (var j = 0; j < values.length; j++) {
+      var px = x(j), py = y(values[j]);
+      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+
+  function drawChart(canvas, labels, series, opts) {
+    if (!canvas) return;
+    canvas._chart = { labels: labels || [], series: series || [], opts: opts || {}, hover: null };
+    renderChart(canvas);
+  }
+
+  function renderChart(canvas) {
+    var chart = canvas._chart;
+    if (!chart) return;
+    var labels = chart.labels;
+    var series = chart.series;
+    var opts = chart.opts;
+
+    var dpr = window.devicePixelRatio || 1;
     var w = canvas.clientWidth || 320;
-    var h = canvas.clientHeight || 150;
+    var h = canvas.clientHeight || 160;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     var ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    var legendH = series.length > 1 ? 16 : 0;
-    var padL = 44, padR = 12, padT = 8 + legendH, padB = 20;
+    var legendH = series.length > 1 ? 18 : 0;
+    var padL = 46, padR = 14, padT = 10 + legendH, padB = 22;
     var pw = w - padL - padR, ph = h - padT - padB;
 
     ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
-    if (!labels || !labels.length || !series.length) {
-      ctx.fillStyle = "#8e9bc4";
+    if (!labels.length || !series.length) {
+      ctx.fillStyle = "#66739a";
       ctx.textAlign = "center";
       ctx.fillText(opts.empty || "No data", w / 2, h / 2);
       return;
@@ -336,11 +675,11 @@
       var lx = padL;
       series.forEach(function (s) {
         ctx.fillStyle = s.color;
-        ctx.fillRect(lx, 2, 7, 7);
-        ctx.fillStyle = "#8e9bc4";
+        ctx.fillRect(lx, 3, 8, 8);
+        ctx.fillStyle = "#8b98bf";
         ctx.textAlign = "left";
-        ctx.fillText(s.name, lx + 11, 9);
-        lx += 14 + ctx.measureText(s.name).width + 12;
+        ctx.fillText(s.name, lx + 12, 11);
+        lx += 16 + ctx.measureText(s.name).width + 14;
       });
     }
 
@@ -349,11 +688,12 @@
       (s.values || []).forEach(function (v) { if (v != null && !isNaN(v)) all.push(v); });
     });
     if (!all.length) {
-      ctx.fillStyle = "#8e9bc4";
+      ctx.fillStyle = "#66739a";
       ctx.textAlign = "center";
       ctx.fillText(opts.empty || "No data", w / 2, h / 2);
       return;
     }
+
     var min = opts.min != null ? opts.min : Math.min.apply(null, all);
     var max = opts.max != null ? opts.max : Math.max.apply(null, all);
     if (max <= min) max = min + 1;
@@ -368,8 +708,8 @@
     var x = function (t) { return padL + (t - t0) / (t1 - t0) * pw; };
     var y = function (v) { return padT + (1 - (v - min) / (max - min)) * ph; };
 
-    ctx.strokeStyle = "rgba(38,48,82,.9)";
-    ctx.fillStyle = "#8e9bc4";
+    // grid
+    ctx.strokeStyle = "rgba(94,116,178,.16)";
     ctx.lineWidth = 1;
     ctx.textAlign = "right";
     for (var g = 0; g <= 4; g++) {
@@ -379,34 +719,93 @@
       ctx.moveTo(padL, yy);
       ctx.lineTo(padL + pw, yy);
       ctx.stroke();
-      ctx.fillText(formatAxis(val), padL - 6, yy + 3);
-    }
-    ctx.textAlign = "center";
-    var ticks = 3;
-    for (var k = 0; k <= ticks; k++) {
-      var tt = t0 + (t1 - t0) * k / ticks;
-      ctx.fillText(fmtAxisTime(tt, t1 - t0), x(tt), h - 5);
+      ctx.fillStyle = "#66739a";
+      ctx.fillText(formatAxis(val), padL - 8, yy + 3);
     }
 
+    // time axis
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#66739a";
+    var span = t1 - t0;
+    for (var k = 0; k <= 3; k++) {
+      var tt = t0 + span * k / 3;
+      ctx.fillText(fmtAxisTime(tt, span), x(tt), h - 6);
+    }
+
+    // series
     ctx.save();
     ctx.beginPath();
     ctx.rect(padL, padT, pw, ph);
     ctx.clip();
     series.forEach(function (s) {
       ctx.strokeStyle = s.color;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.7;
       ctx.beginPath();
       var started = false;
       for (var i = 0; i < labels.length; i++) {
         var v = s.values[i];
         if (v == null || isNaN(v)) { started = false; continue; }
         var px = x(labels[i]), py = y(v);
-        if (!started) { ctx.moveTo(px, py); started = true; }
-        else ctx.lineTo(px, py);
+        if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
       }
       ctx.stroke();
     });
     ctx.restore();
+
+    // hover crosshair + tooltip
+    if (chart.hover != null && labels[chart.hover] != null) {
+      var hx = x(labels[chart.hover]);
+      ctx.strokeStyle = "rgba(232,237,251,.28)";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(hx, padT);
+      ctx.lineTo(hx, padT + ph);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      series.forEach(function (s) {
+        var v = s.values[chart.hover];
+        if (v == null || isNaN(v)) return;
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(hx, y(v), 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      var lines = [fmtAxisTime(labels[chart.hover], span)];
+      series.forEach(function (s) {
+        var v = s.values[chart.hover];
+        lines.push(s.name + ": " + (v == null || isNaN(v) ? "-" : formatAxis(v)));
+      });
+      var boxW = 0;
+      lines.forEach(function (line) { boxW = Math.max(boxW, ctx.measureText(line).width); });
+      boxW += 20;
+      var boxH = 12 + lines.length * 14;
+      var bx = hx + 10;
+      if (bx + boxW > w - 4) bx = hx - boxW - 10;
+      if (bx < 4) bx = 4;
+      var by = padT + 2;
+      roundRect(ctx, bx, by, boxW, boxH, 8);
+      ctx.fillStyle = "rgba(7,11,22,.94)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(94,116,178,.4)";
+      ctx.stroke();
+      ctx.textAlign = "left";
+      lines.forEach(function (line, idx) {
+        ctx.fillStyle = idx === 0 ? "#e8edfb" : "#8b98bf";
+        ctx.fillText(line, bx + 10, by + 16 + idx * 14);
+      });
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
   }
 
   function fmtAxisTime(ts, span) {
@@ -423,21 +822,64 @@
     return v.toFixed(2);
   }
 
-  document.getElementById("ranges").addEventListener("click", function (e) {
-    var btn = e.target.closest("button[data-range]");
-    if (!btn) return;
-    range = btn.getAttribute("data-range");
-    Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
-      b.classList.toggle("active", b === btn);
+  function attachHover(canvas) {
+    if (!canvas || canvas._hoverBound) return;
+    canvas._hoverBound = true;
+    canvas.addEventListener("mousemove", function (e) {
+      var chart = canvas._chart;
+      if (!chart || !chart.labels.length) return;
+      var rect = canvas.getBoundingClientRect();
+      var mx = e.clientX - rect.left;
+      var w = canvas.clientWidth || 320;
+      var padL = 46, padR = 14;
+      var pw = w - padL - padR;
+      var t0 = chart.labels[0], t1 = chart.labels[chart.labels.length - 1];
+      if (t1 <= t0) t1 = t0 + 1;
+      var frac = Math.max(0, Math.min(1, (mx - padL) / pw));
+      var target = t0 + frac * (t1 - t0);
+      var best = 0, bestD = Infinity;
+      for (var i = 0; i < chart.labels.length; i++) {
+        var dd = Math.abs(chart.labels[i] - target);
+        if (dd < bestD) { bestD = dd; best = i; }
+      }
+      chart.hover = best;
+      renderChart(canvas);
     });
-    fetchHistory();
+    canvas.addEventListener("mouseleave", function () {
+      var chart = canvas._chart;
+      if (!chart) return;
+      chart.hover = null;
+      renderChart(canvas);
+    });
+  }
+
+  /* ---------------- wiring ---------------- */
+
+  var ranges = $("ranges");
+  if (ranges) {
+    ranges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-range]");
+      if (!btn) return;
+      range = btn.getAttribute("data-range");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      updateExports();
+      fetchHistory();
+    });
+  }
+
+  ["c-tps", "c-mspt", "c-cpu", "c-mem", "c-worlds"].forEach(function (id) {
+    attachHover($(id));
   });
 
-  window.addEventListener("resize", function () { drawAll(); });
+  window.addEventListener("resize", drawAll);
+  window.addEventListener("orientationchange", drawAll);
 
+  updateExports();
   fetchStatus();
   fetchHistory();
-  setInterval(fetchStatus, __REFRESH_MS__);
+  setInterval(fetchStatus, REFRESH_MS);
   setInterval(fetchHistory, 60000);
 })();
 </script>
