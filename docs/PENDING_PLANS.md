@@ -5,7 +5,7 @@
 > ไฟล์นี้เก็บไว้เป็นบันทึกว่าแต่ละแผนทำอะไรไปแล้ว
 >
 > งานชุดใหม่ (บ้านคิดเงิน / `/wo` main / find mob / หน้าเขตที่ดิน / หันหน้า Lobby)
-> อยู่ใน `docs/PLAN_HOME_WO_FIND_CLAIMS_LOBBY.md` — **ลงมือแก้โค้ดครบแล้ว (รอ deploy)**
+> อยู่ใน `docs/PLAN_HOME_WO_FIND_CLAIMS_LOBBY.md` — **แก้โค้ด + deploy แล้ว (build `e6e71cf`)**
 
 ---
 
@@ -193,7 +193,7 @@ for each blockPos:
 ## 4) งานชุดใหม่: บ้านคิดเงิน / `/wo` main / find mob / หน้าเขตที่ดิน / หันหน้า Lobby
 
 > แผนฉบับเต็ม: `docs/PLAN_HOME_WO_FIND_CLAIMS_LOBBY.md`
-> สถานะ: **แก้โค้ดครบทั้ง 5 ข้อแล้ว** (รอ CI build + deploy jar)
+> สถานะ: **แก้โค้ด + deploy แล้ว** (build `e6e71cf`, 2026-12-01)
 
 | # | งาน | สิ่งที่ทํา |
 | :-- | :-- | :-- |

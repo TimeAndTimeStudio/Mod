@@ -1,7 +1,7 @@
 # แผนงานรอบใหม่ (Plan) — บ้าน / `/wo` / find mob / หน้าเขตที่ดิน / หันหน้า Lobby
 
 > วันที่: 2026-12-01
-> สถานะ: **ลงมือแก้โค้ดครบทั้ง 5 ข้อแล้ว (รอ CI build + deploy)** — ผู้ใช้อนุมัติด้วยคําว่า "ทําเลย"
+> สถานะ: **แก้โค้ด + build + deploy แล้ว (2026-12-01, build `e6e71cf`)** — รอทดสอบกับผู้เล่นจริง
 > ขอบเขต: `TimeAndTimeStudio/Mod` (Fabric, MC 26.3) → push → GitHub Actions → deploy jar
 
 ---
