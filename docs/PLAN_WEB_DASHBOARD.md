@@ -1,11 +1,23 @@
 # Plan: Server Status Web Dashboard (players / activity / CPU-RAM)
 
-> Status: **planned only — not implemented** (2026-12-01)
+> Status: **implemented and deployed** (2026-12-01) — build `668859f`, jar sha256 `d45ceeb...`
 > Goal: one simple **read-only** web page to watch Time SMP live and look back at history.
 >
 > **Hard constraint: Java only.** The dashboard is served by the mod's own
 > `com.sun.net.httpserver.HttpServer` on `0.0.0.0:8010`. No nginx, no Caddy,
 > no Node.js, no TMSystem proxy, no sidecar process, no external packages.
+
+## Deployed (2026-12-01)
+
+- `http://<host>:8010/` — English, read-only, auto-refresh every 2s
+- `GET /api/status` — live snapshot (players/worlds/threads/processes/TPS/RAM/CPU)
+- `GET /api/history?range=1h|6h|24h|7d` — downsampled history from JSONL
+- `GET /healthz`
+- History files: `config/timesmp/status/history-YYYY-MM-DD.jsonl` (1 sample/minute, 7-day retention)
+- Config keys live in `config/timesmp/timesmp.properties` (`statusWeb*`, `statusHistory*`)
+- Firewall: TCP 8010 opened in firewalld on this host
+- Classes: `studio.timeandtime.claimmap.status.*`; page: `src/main/resources/web/status.html`
+- Player locations are area-level only (world + claim cell + biome, no x/y/z)
 
 ---
 
