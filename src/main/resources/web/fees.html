@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Time SMP - ค่าธรรมเนียม</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="fees">
+<div class="wrap">
+
+<header class="topbar" id="topbar"></header>
+  <section class="block anchor" id="fees">
+    <div class="block-head"><h2>ค่าธรรมเนียม</h2><span class="muted">ค่าธรรมเนียมที่เซิร์ฟเวอร์เก็บได้ แยกตามแหล่งที่มา — อ่านจาก ledger.jsonl</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="seg" id="fee-ranges">
+          <button type="button" data-frange="1h">1 ชม.</button>
+          <button type="button" data-frange="24h" class="active">24 ชม.</button>
+          <button type="button" data-frange="7d">7 วัน</button>
+          <button type="button" data-frange="30d">30 วัน</button>
+          <button type="button" data-frange="all">ทั้งหมด</button>
+        </div>
+        <div class="sales-filters">
+          <a class="btn" id="export-fees" download>Export CSV</a>
+        </div>
+      </div>
+
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>ค่าธรรมเนียมรวม (ช่วงที่เลือก)</span><b id="f-total">-</b><small>เงินเข้า SYSTEM จากค่าธรรมเนียม</small></div>
+        <div class="sales-kpi"><span>จํานวนครั้ง</span><b id="f-count">-</b><small>รายการที่เก็บค่าธรรมเนียม</small></div>
+        <div class="sales-kpi"><span>เฉลี่ย / ครั้ง</span><b id="f-avg">-</b><small>ต่อ 1 รายการ</small></div>
+        <div class="sales-kpi"><span>แหล่งที่มาใหญ่สุด</span><b id="f-top">-</b><small id="f-top-sub">&nbsp;</small></div>
+      </div>
+
+      <div class="sales-grid">
+        <div>
+          <h3>ค่าธรรมเนียมตามช่วงเวลา</h3>
+          <canvas id="c-fees" height="220"></canvas>
+        </div>
+        <div>
+          <h3>ได้มาจากไหน เท่าไหร่</h3>
+          <div class="tbl-wrap" style="max-height:360px">
+            <table class="tbl" id="fees-table">
+              <thead><tr><th>แหล่งที่มา</th><th class="num">อัตรา</th><th class="num">ยอดรวม</th><th class="num">ครั้ง</th><th class="num">สัดส่วน</th></tr></thead>
+              <tbody id="fees-body"><tr><td colspan="5" class="muted-cell">Waiting for data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px">
+        <h3>รายการค่าธรรมเนียมล่าสุด</h3>
+        <div class="tbl-wrap" style="max-height:320px">
+          <table class="tbl" id="fees-recent-table">
+            <thead><tr><th>เวลา</th><th>แหล่งที่มา</th><th class="num">จํานวน</th><th>อ้างอิง</th></tr></thead>
+            <tbody id="fees-recent-body"><tr><td colspan="4" class="muted-cell">ยังไม่มีข้อมูล</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="note">
+        <b>ค่าธรรมเนียมขายประมูล</b> = หักจากผู้ขายเมื่อประมูลของผู้เล่นปิดที่ราคาสูงสุด (อัตราตาม config)<br>
+        <b>ค่าธรรมเนียมลงประมูล</b> = เก็บตอนลงประมูล (ถ้าเปิดใช้)<br>
+        <b>ค่าธรรมเนียมตลาดผู้เล่น</b> = หักจากผู้ขายเมื่อมีคนซื้อของในตลาดผู้เล่น<br>
+        ของที่เซิร์ฟเวอร์เป็นเจ้าของ (ลงขาย/ประมูลฝั่งเซิร์ฟเวอร์) <b>ไม่มีค่าธรรมเนียม</b> — เงินเข้าระบบเต็มจํานวน
+        และไม่แสดงชื่อผู้จ่ายหรือพิกัดใด ๆ
+      </div>
+    </div>
+  </section>
+
+<div class="foot">Time SMP status dashboard &middot; public read-only &middot; admin writes need no token &middot; served by the mod's Java HttpServer</div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

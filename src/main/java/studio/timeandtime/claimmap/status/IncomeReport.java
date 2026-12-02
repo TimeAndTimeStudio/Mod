@@ -17,6 +17,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,7 +40,7 @@ public final class IncomeReport {
 	private static final DateTimeFormatter CSV_TIME =
 			DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
 
-	private record Entry(long t, String group, long amount, boolean inflow) {
+	private record Entry(long t, String group, String source, String ref, long amount, boolean inflow) {
 	}
 
 	private static final class Group {
@@ -80,7 +81,7 @@ public final class IncomeReport {
 		long bucketMs = stepSec * 1000L;
 
 		Map<String, Group> groups = new LinkedHashMap<>();
-		groups.put("fee", new Group("fee", "ค่าธรรมเนียมประมูล"));
+		groups.put("fee", new Group("fee", "ค่าธรรมเนียม (ทุกประเภท)"));
 		groups.put("shop", new Group("shop", "ยอดขายร้านเซิร์ฟเวอร์"));
 		groups.put("server", new Group("server", "ยอดขายของเซิร์ฟเวอร์"));
 		groups.put("expense", new Group("expense", "รายจ่าย (รับซื้อ/แจก)"));
@@ -184,7 +185,7 @@ public final class IncomeReport {
 		}
 
 		Map<String, String> labels = new LinkedHashMap<>();
-		labels.put("fee", "ค่าธรรมเนียมประมูล");
+		labels.put("fee", "ค่าธรรมเนียม (ทุกประเภท)");
 		labels.put("shop", "ยอดขายร้านเซิร์ฟเวอร์");
 		labels.put("server", "ยอดขายของเซิร์ฟเวอร์");
 		labels.put("expense", "รายจ่าย (รับซื้อ/แจก)");
@@ -205,6 +206,143 @@ public final class IncomeReport {
 			}
 		}
 		return out.toString();
+	}
+
+	// ---- fee breakdown (ค่าธรรมเนียม) --------------------------------------
+
+	/** Accumulated fee rows, grouped by their ledger reason (auction/market). */
+	private static final class FeeReport {
+		String range;
+		long from;
+		long to;
+		int stepSec;
+		final Map<String, Group> sources = new LinkedHashMap<>();
+		final TreeMap<Long, long[]> timeline = new TreeMap<>();
+		final List<Entry> entries = new ArrayList<>();
+		long totalInflow;
+		long totalNet;
+		long transactions;
+	}
+
+	private FeeReport feeReport(String rangeRaw) {
+		FeeReport r = new FeeReport();
+		r.range = safeRange(rangeRaw);
+		long nowMs = now.getAsLong();
+		List<Entry> all = read(rangeStart(r.range, nowMs), nowMs);
+		r.to = nowMs;
+		r.from = anchorFrom(r.range, rangeStart(r.range, nowMs), all);
+		r.stepSec = step(r.range, r.from, r.to);
+		long bucketMs = r.stepSec * 1000L;
+
+		for (String key : List.of("auction.fee", "auction.listfee", "market.fee")) {
+			r.sources.put(key, new Group(key, feeLabel(key)));
+		}
+		for (Entry e : all) {
+			if (!"fee".equals(e.group)) continue;
+			Group g = r.sources.computeIfAbsent(e.source, k -> new Group(k, feeLabel(k)));
+			if (e.inflow) g.inflow += e.amount;
+			else g.outflow += e.amount;
+			g.count++;
+			r.entries.add(e);
+			r.transactions++;
+			if (e.inflow) {
+				r.totalInflow += e.amount;
+				r.totalNet += e.amount;
+				long b = bucketOf(e.t, bucketMs);
+				r.timeline.computeIfAbsent(b, k -> new long[1])[0] += e.amount;
+			} else {
+				r.totalNet -= e.amount;
+			}
+		}
+		return r;
+	}
+
+	/** {@code /api/fees}: where the fee income came from and how much, per source. */
+	public String feesJson(String rangeRaw) {
+		FeeReport r = feeReport(rangeRaw);
+		JsonObject root = new JsonObject();
+		root.addProperty("range", r.range);
+		root.addProperty("from", r.from);
+		root.addProperty("to", r.to);
+		root.addProperty("stepSec", r.stepSec);
+		root.addProperty("currency", config.currencyName);
+		root.addProperty("total", round2(Money.toEria(r.totalNet)));
+		root.addProperty("transactions", r.transactions);
+
+		JsonArray sources = new JsonArray();
+		for (Group g : r.sources.values()) {
+			JsonObject o = new JsonObject();
+			o.addProperty("key", g.key);
+			o.addProperty("label", g.label);
+			o.addProperty("percent", feePercent(g.key));
+			o.addProperty("amount", round2(Money.toEria(g.net())));
+			o.addProperty("count", g.count);
+			o.addProperty("share", r.totalInflow <= 0 ? 0.0
+					: round2(Money.toEria(g.inflow) * 100.0 / Money.toEria(r.totalInflow)));
+			sources.add(o);
+		}
+		root.add("sources", sources);
+
+		JsonArray ts = new JsonArray();
+		JsonArray amounts = new JsonArray();
+		for (Map.Entry<Long, long[]> e : r.timeline.entrySet()) {
+			ts.add(e.getKey());
+			amounts.add(round2(Money.toEria(e.getValue()[0])));
+		}
+		root.add("t", ts);
+		root.add("amount", amounts);
+
+		JsonArray recent = new JsonArray();
+		r.entries.sort(Comparator.comparingLong(Entry::t).reversed());
+		for (Entry e : r.entries) {
+			if (recent.size() >= 100) break;
+			JsonObject o = new JsonObject();
+			o.addProperty("t", e.t);
+			o.addProperty("source", e.source);
+			o.addProperty("label", feeLabel(e.source));
+			o.addProperty("amount", round2(Money.toEria(e.amount)));
+			if (!e.ref.isBlank()) o.addProperty("ref", e.ref);
+			recent.add(o);
+		}
+		root.add("recent", recent);
+		return root.toString();
+	}
+
+	/** {@code /api/fees.csv}: the per-source fee totals for the selected range. */
+	public String feesCsv(String rangeRaw) {
+		FeeReport r = feeReport(rangeRaw);
+		StringBuilder out = new StringBuilder(256);
+		out.append("source,label,percent,amount,count,share\n");
+		for (Group g : r.sources.values()) {
+			double amount = Money.toEria(g.net());
+			double share = r.totalInflow <= 0 ? 0.0
+					: Money.toEria(g.inflow) * 100.0 / Money.toEria(r.totalInflow);
+			out.append(csvCell(g.key)).append(',')
+					.append(csvCell(g.label)).append(',')
+					.append(feePercent(g.key)).append(',')
+					.append(String.format(Locale.ROOT, "%.2f", amount)).append(',')
+					.append(g.count).append(',')
+					.append(String.format(Locale.ROOT, "%.2f", share)).append('\n');
+		}
+		return out.toString();
+	}
+
+	private static String feeLabel(String key) {
+		return switch (key) {
+			case "auction.fee" -> "ค่าธรรมเนียมขายประมูล";
+			case "auction.listfee" -> "ค่าธรรมเนียมลงประมูล";
+			case "market.fee" -> "ค่าธรรมเนียมตลาดผู้เล่น";
+			default -> key == null || key.isBlank() ? "อื่น ๆ" : key;
+		};
+	}
+
+	private int feePercent(String key) {
+		return switch (key) {
+			case "auction.fee" -> config.auctionFeePercent;
+			case "auction.listfee" -> config.auctionListFeePercent;
+			case "market.fee" -> config.marketFeePercent;
+			default -> 0;
+		};
 	}
 
 	// ---- ledger scan --------------------------------------------------------
@@ -247,14 +385,19 @@ public final class IncomeReport {
 			if (amount <= 0) return null;
 			long t = o.has("t") ? o.get("t").getAsLong() : 0L;
 			String reason = o.has("reason") ? o.get("reason").getAsString() : "";
-			return new Entry(t, classify(reason), amount, inflow);
+			String ref = o.has("ref") ? o.get("ref").getAsString() : "";
+			return new Entry(t, classify(reason), baseReason(reason), ref, amount, inflow);
 		} catch (RuntimeException e) {
 			return null;
 		}
 	}
 
+	private static String baseReason(String reason) {
+		return reason == null ? "" : reason.split(":", 2)[0];
+	}
+
 	private static String classify(String reason) {
-		String base = reason == null ? "" : reason.split(":", 2)[0];
+		String base = baseReason(reason);
 		return switch (base) {
 			case "auction.fee", "auction.listfee", "market.fee" -> "fee";
 			case "shop.buy" -> "shop";

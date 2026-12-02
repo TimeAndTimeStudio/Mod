@@ -92,7 +92,35 @@ class IncomeReportTest {
 		IncomeReport report = new IncomeReport(tmp, config(), () -> NOW, () -> 0L);
 		String csv = report.csv("24h");
 		assertTrue(csv.startsWith("time,group,label,inflow,outflow,net,transactions\n"), csv);
-		assertTrue(csv.contains(",fee,ค่าธรรมเนียมประมูล,5.00,0.00,5.00,1"), csv);
+		assertTrue(csv.contains(",fee,ค่าธรรมเนียม (ทุกประเภท),5.00,0.00,5.00,1"), csv);
+	}
+
+	@Test
+	void feesJsonBreaksDownBySource(@TempDir Path tmp) throws Exception {
+		Path ledger = tmp.resolve("ledger.jsonl");
+		line(ledger, NOW - 60_000L, "P:a", "SYSTEM", 500, "auction.fee:au_1");
+		line(ledger, NOW - 50_000L, "P:b", "SYSTEM", 250, "market.fee:pm_1");
+		line(ledger, NOW - 40_000L, "P:a", "SYSTEM", 100, "shop.buy:minecraft:dirt"); // not a fee
+
+		IncomeReport report = new IncomeReport(tmp, config(), () -> NOW, () -> 0L);
+		JsonObject root = JsonParser.parseString(report.feesJson("24h")).getAsJsonObject();
+		assertEquals(7.5, root.get("total").getAsDouble(), 1e-9);
+		assertEquals(2L, root.get("transactions").getAsLong());
+
+		JsonObject byKey = new JsonObject();
+		root.getAsJsonArray("sources").forEach(e -> {
+			JsonObject g = e.getAsJsonObject();
+			byKey.add(g.get("key").getAsString(), g);
+		});
+		assertEquals(5.0, byKey.getAsJsonObject("auction.fee").get("amount").getAsDouble(), 1e-9);
+		assertEquals(1L, byKey.getAsJsonObject("auction.fee").get("count").getAsLong());
+		assertEquals(2.5, byKey.getAsJsonObject("market.fee").get("amount").getAsDouble(), 1e-9);
+		assertEquals(0.0, byKey.getAsJsonObject("auction.listfee").get("amount").getAsDouble(), 1e-9);
+
+		String csv = report.feesCsv("24h");
+		assertTrue(csv.startsWith("source,label,percent,amount,count,share\n"), csv);
+		assertTrue(csv.contains("auction.fee,"), csv);
+		assertTrue(csv.contains("market.fee,"), csv);
 	}
 
 	@Test

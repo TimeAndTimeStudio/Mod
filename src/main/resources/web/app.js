@@ -8,6 +8,7 @@
   var salesRange = "24h";
   var chartRange = "24h";
   var incomeRange = "24h";
+  var feeRange = "24h";
   var salesChartData = null;
   var chartItemsSig = "";
   var historyData = null;
@@ -316,6 +317,11 @@
     if (inc) {
       inc.href = withToken("/api/income.csv?range=" + encodeURIComponent(incomeRange));
       inc.setAttribute("download", "timesmp-income-" + incomeRange + ".csv");
+    }
+    var fees = $("export-fees");
+    if (fees) {
+      fees.href = withToken("/api/fees.csv?range=" + encodeURIComponent(feeRange));
+      fees.setAttribute("download", "timesmp-fees-" + feeRange + ".csv");
     }
     var pur = $("export-purchases");
     if (pur) {
@@ -843,6 +849,71 @@
     ], {});
   }
 
+  /* ---------------- fees ---------------- */
+
+  function fetchFees() {
+    fetch(withToken("/api/fees?range=" + encodeURIComponent(feeRange)), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderFees)
+      .catch(function () {
+        setHTML("fees-body", '<tr><td colspan="5" class="muted-cell">โหลดค่าธรรมเนียมไม่ได้</td></tr>');
+        drawChart($("c-fees"), [], [], { empty: "โหลดค่าธรรมเนียมไม่ได้" });
+      });
+  }
+
+  function renderFees(d) {
+    var cur = d.currency || "";
+    var sources = d.sources || [];
+    var total = d.total || 0;
+    var count = d.transactions || 0;
+    setText("f-total", fmtMoney(total, cur));
+    setText("f-count", String(count));
+    setText("f-avg", count > 0 ? fmtMoney(total / count, cur) : fmtMoney(0, cur));
+    var top = null;
+    sources.forEach(function (s) { if (!top || (s.amount || 0) > (top.amount || 0)) top = s; });
+    if (top && (top.amount || 0) > 0) {
+      setText("f-top", top.label || top.key);
+      setText("f-top-sub", fmtMoney(top.amount, cur) + " • " + (top.share || 0) + "%");
+    } else {
+      setText("f-top", "-");
+      setText("f-top-sub", "ยังไม่มีค่าธรรมเนียมในช่วงนี้");
+    }
+    setHTML("fees-body", sources.length ? sources.map(function (s) {
+      var pct = s.percent > 0 ? (s.percent + "%") : "-";
+      return '<tr>' +
+        '<td>' + esc(s.label || s.key) + '</td>' +
+        '<td class="num">' + esc(pct) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(s.amount || 0, cur)) + '</td>' +
+        '<td class="num">' + esc(s.count || 0) + '</td>' +
+        '<td class="num">' + esc((s.share || 0) + "%") + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="5" class="muted-cell">ยังไม่มีข้อมูลในช่วงนี้</td></tr>');
+
+    var recent = d.recent || [];
+    setHTML("fees-recent-body", recent.length ? recent.map(function (r) {
+      return '<tr>' +
+        '<td class="muted-cell">' + esc(fmtDateTime(r.t)) + '</td>' +
+        '<td>' + esc(r.label || r.source || "-") + '</td>' +
+        '<td class="num">' + esc(fmtMoney(r.amount || 0, cur)) + '</td>' +
+        '<td class="muted-cell">' + esc(r.ref || "-") + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="4" class="muted-cell">ยังไม่มีข้อมูลในช่วงนี้</td></tr>');
+
+    drawFeesChart(d);
+  }
+
+  function drawFeesChart(d) {
+    var canvas = $("c-fees");
+    if (!canvas) return;
+    if (!d || !d.t || !d.t.length) {
+      drawChart(canvas, [], [], { empty: "ยังไม่มีค่าธรรมเนียมในช่วงนี้" });
+      return;
+    }
+    drawChart(canvas, d.t, [
+      { name: "ค่าธรรมเนียม", color: "#f4c44e", values: d.amount }
+    ], {});
+  }
+
   var PALETTE = ["#f4c44e", "#3ddc97", "#b98cff", "#5b8cff", "#ef6b6b", "#59d6d6", "#f29d4e"];
 
   function drawAll() {
@@ -1319,11 +1390,26 @@
     });
   }
 
+  var feeRanges = $("fee-ranges");
+  if (feeRanges) {
+    feeRanges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-frange]");
+      if (!btn) return;
+      feeRange = btn.getAttribute("data-frange");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      updateExports();
+      fetchFees();
+    });
+  }
+
   /* ---------------- pages & navigation ---------------- */
 
   var PAGES = [
     { id: "index", href: "index.html", label: "ภาพรวม" },
     { id: "economy", href: "economy.html", label: "เศรษฐกิจ" },
+    { id: "fees", href: "fees.html", label: "ค่าธรรมเนียม" },
     { id: "market", href: "market.html", label: "ร้านค้าเซิร์ฟเวอร์" },
     { id: "integrations", href: "integrations.html", label: "Discord & ม็อด" },
     { id: "about", href: "about.html", label: "เกี่ยวกับ" }
@@ -1369,6 +1455,9 @@
       setInterval(fetchSales, 60000);
       setInterval(fetchPurchases, 60000);
       setInterval(fetchIncome, 60000);
+    } else if (PAGE === "fees") {
+      fetchFees();
+      setInterval(fetchFees, 60000);
     } else if (PAGE === "market") {
       fetchWarehouse();
       fetchListings();

@@ -83,6 +83,7 @@ public final class StatusHttpServer {
 		this.js = loadAsset("app.js", config.statusRefreshMs);
 		pages.put("index", loadAsset("index.html", 0));
 		pages.put("economy", loadAsset("economy.html", 0));
+		pages.put("fees", loadAsset("fees.html", 0));
 		pages.put("market", loadAsset("market.html", 0));
 		pages.put("integrations", loadAsset("integrations.html", 0));
 		pages.put("about", loadAsset("about.html", 0));
@@ -178,6 +179,7 @@ public final class StatusHttpServer {
 				case "/", "/index.html", "/status.html" ->
 						send(exchange, 200, HTML, page("index"));
 				case "/economy", "/economy.html" -> send(exchange, 200, HTML, page("economy"));
+				case "/fees", "/fees.html" -> send(exchange, 200, HTML, page("fees"));
 				case "/market", "/market.html" -> send(exchange, 200, HTML, page("market"));
 				case "/integrations", "/integrations.html" -> send(exchange, 200, HTML, page("integrations"));
 				case "/about", "/about.html" -> send(exchange, 200, HTML, page("about"));
@@ -277,6 +279,22 @@ public final class StatusHttpServer {
 					Map<String, String> query = query(exchange);
 					sendCsv(exchange, "timesmp-income-" + safeSalesRange(query.get("range")) + ".csv",
 							income.csv(query.get("range")));
+				}
+				case "/api/fees" -> {
+					if (income == null) {
+						send(exchange, 503, TEXT, "fee api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, income.feesJson(query(exchange).get("range")));
+				}
+				case "/api/fees.csv" -> {
+					if (income == null) {
+						send(exchange, 503, TEXT, "fee api disabled");
+						break;
+					}
+					Map<String, String> query = query(exchange);
+					sendCsv(exchange, "timesmp-fees-" + safeSalesRange(query.get("range")) + ".csv",
+							income.feesCsv(query.get("range")));
 				}
 				case "/api/mods/updates" -> {
 					if (modrinth == null) {
@@ -413,6 +431,7 @@ public final class StatusHttpServer {
 	private static boolean isReadApi(String path) {
 		return path.startsWith("/api/sales")
 				|| path.startsWith("/api/income")
+				|| path.equals("/api/fees") || path.equals("/api/fees.csv")
 				|| path.startsWith("/api/purchases")
 				|| path.startsWith("/api/market/activity")
 				|| path.equals("/api/mods/updates")
