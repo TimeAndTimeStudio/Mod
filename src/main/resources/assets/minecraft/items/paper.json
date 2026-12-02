@@ -153,13 +153,6 @@
           "type": "minecraft:model",
           "model": "minecraft:item/button_server_shop"
         }
-      },
-      {
-        "threshold": 1022.0,
-        "model": {
-          "type": "minecraft:model",
-          "model": "minecraft:item/button_server_auction"
-        }
       }
     ]
   }
