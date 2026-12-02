@@ -163,7 +163,7 @@ public final class ClaimCommands {
 								MinecraftServer s = ctx.getSource().getServer();
 								if (s != null) {
 									String prefix = builder.getRemainingLowerCase();
-									for (String name : s.getPlayerList().getWhiteListNames()) {
+									for (String name : TWhiteCommand.whitelistNames(s)) {
 										if (prefix.isEmpty()
 												|| name.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)) {
 											builder.suggest(name);

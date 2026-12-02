@@ -96,14 +96,44 @@ public class TWhiteCommand {
 		MinecraftServer server = source.getServer();
 		if (server == null) return 0;
 
-		String[] names = server.getPlayerList().getWhiteListNames();
-		if (names.length == 0) {
+		List<String> names = whitelistNames(server);
+		if (names.isEmpty()) {
 			source.sendSuccess(() -> Component.literal("§7[TWhite] ไม่มีรายชื่อใน Whitelist"), false);
 			return 1;
 		}
 
-		source.sendSuccess(() -> Component.literal("§6[TWhite] รายชื่อใน Whitelist (" + names.length + " คน): §e" + String.join("§7, §e", names)), false);
+		source.sendSuccess(() -> Component.literal("§6[TWhite] รายชื่อใน Whitelist (" + names.size() + " คน): §e" + String.join("§7, §e", names)), false);
 		return 1;
+	}
+
+	/**
+	 * The effective TWhite whitelist: the server whitelist plus any names listed
+	 * in {@code config/timesmp/twhite.txt}, de-duplicated case-insensitively.
+	 * This mirrors what {@link studio.timeandtime.claimmap.mixin.PlayerListWhitelistMixin}
+	 * accepts at login, so any feature that offers player names (e.g. {@code /pay})
+	 * stays in sync with {@code /twhite} instead of keeping its own copy.
+	 */
+	public static List<String> whitelistNames(MinecraftServer server) {
+		Map<String, String> byLower = new LinkedHashMap<>();
+		if (server != null) {
+			for (String name : server.getPlayerList().getWhiteListNames()) {
+				if (name != null && !name.isBlank()) {
+					byLower.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+				}
+			}
+		}
+		File file = new File("config/timesmp/twhite.txt");
+		if (file.exists()) {
+			try (Scanner scanner = new Scanner(file)) {
+				while (scanner.hasNextLine()) {
+					String line = scanner.nextLine().trim();
+					if (!line.isEmpty()) {
+						byLower.putIfAbsent(line.toLowerCase(Locale.ROOT), line);
+					}
+				}
+			} catch (Exception ignored) {}
+		}
+		return new ArrayList<>(byLower.values());
 	}
 
 	private static int reloadWhitelist(CommandSourceStack source) {

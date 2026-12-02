@@ -452,7 +452,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		server.execute(() -> {
 			String needle = focused == null ? "" : focused.toLowerCase(Locale.ROOT);
 			JsonArray choices = new JsonArray();
-			for (String name : server.getPlayerList().getWhiteListNames()) {
+			for (String name : TWhiteCommand.whitelistNames(server)) {
 				if (choices.size() >= 25) break; // Discord caps autocomplete at 25
 				if (!needle.isEmpty() && !name.toLowerCase(Locale.ROOT).startsWith(needle)) continue;
 				JsonObject choice = new JsonObject();
