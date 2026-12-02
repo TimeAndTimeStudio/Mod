@@ -187,6 +187,11 @@ public final class ClaimMapConfig {
 	public boolean discordWebhookChat = true;
 	/** Prefix used to name the per-player webhooks in the channel. */
 	public String discordWebhookNamePrefix = "TimeSMP";
+	/** When true, a linked player's Discord message is deleted and reposted
+	 * through their per-player webhook so it appears under their MC name and
+	 * skin. Needs the bot's Manage Messages permission; unlinked users and
+	 * channels without the permission are left untouched. */
+	public boolean discordRepostAsPlayer = true;
 
 	/** Aggregate plain (no-NBT) warehouse items per itemId (option A). */
 	public boolean warehouseAggregatePlain = true;
@@ -419,6 +424,7 @@ public final class ClaimMapConfig {
 		discordSkinAllowedHosts = props.getProperty("discordSkinAllowedHosts", discordSkinAllowedHosts).trim();
 		discordWebhookChat = getBool("discordWebhookChat", discordWebhookChat);
 		discordWebhookNamePrefix = props.getProperty("discordWebhookNamePrefix", discordWebhookNamePrefix).trim();
+		discordRepostAsPlayer = getBool("discordRepostAsPlayer", discordRepostAsPlayer);
 		warehouseAggregatePlain = getBool("warehouseAggregatePlain", warehouseAggregatePlain);
 		warehouseShardMaxEntries = getInt("warehouseShardMaxEntries", warehouseShardMaxEntries, 1_000, 10_000_000);
 		chatNotifyMarket = getBool("chatNotifyMarket", chatNotifyMarket);
@@ -688,6 +694,7 @@ public final class ClaimMapConfig {
 		props.setProperty("discordSkinAllowedHosts", discordSkinAllowedHosts);
 		props.setProperty("discordWebhookChat", Boolean.toString(discordWebhookChat));
 		props.setProperty("discordWebhookNamePrefix", discordWebhookNamePrefix);
+		props.setProperty("discordRepostAsPlayer", Boolean.toString(discordRepostAsPlayer));
 		props.setProperty("warehouseAggregatePlain", Boolean.toString(warehouseAggregatePlain));
 		props.setProperty("warehouseShardMaxEntries", Integer.toString(warehouseShardMaxEntries));
 		props.setProperty("chatNotifyMarket", Boolean.toString(chatNotifyMarket));

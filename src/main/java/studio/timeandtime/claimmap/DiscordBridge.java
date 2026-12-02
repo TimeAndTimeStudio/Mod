@@ -333,6 +333,28 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		if (server == null) return;
 		server.execute(() -> server.getPlayerList().broadcastSystemMessage(
 				Component.literal("§9[Discord] §f" + name + "§7: §f" + cleaned), false));
+
+		// Hide the raw Discord message and repost it through the player's own
+		// webhook so the channel reads as if it were in-game chat (name+skin).
+		// Needs Manage Messages; if the delete is denied the message is left
+		// exactly as the user typed it, so nothing is ever lost.
+		if (linked != null && !linked.isBlank() && config.discordWebhookChat && config.discordRepostAsPlayer) {
+			final String mcName = linked;
+			String messageId = string(event, "id");
+			rest.deleteMessage(channel, messageId).thenCompose(deleted -> {
+				if (deleted == null) return CompletableFuture.completedFuture(null);
+				return ensureWebhook(mcName).thenCompose(webhook -> {
+					if (webhook == null) return CompletableFuture.completedFuture(null);
+					JsonObject payload = new JsonObject();
+					payload.addProperty("content", cleaned);
+					payload.addProperty("username", webhookUsername(mcName));
+					JsonObject mentions = new JsonObject();
+					mentions.add("parse", new JsonArray());
+					payload.add("allowed_mentions", mentions);
+					return rest.executeWebhook(webhook.id(), webhook.token(), payload);
+				});
+			});
+		}
 	}
 
 	@Override

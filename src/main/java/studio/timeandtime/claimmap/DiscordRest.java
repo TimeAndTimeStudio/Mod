@@ -54,6 +54,14 @@ public final class DiscordRest {
 		return request("POST", "/channels/" + channelId + "/messages", body);
 	}
 
+	/** Deletes a channel message; needs Manage Messages (returns {@code null} when denied). */
+	public CompletableFuture<JsonObject> deleteMessage(String channelId, String messageId) {
+		if (channelId == null || channelId.isBlank() || messageId == null || messageId.isBlank()) {
+			return CompletableFuture.completedFuture(null);
+		}
+		return request("DELETE", "/channels/" + channelId + "/messages/" + messageId, null);
+	}
+
 	/** Guild-scoped command registration is immediate (no 1-hour global cache). */
 	public CompletableFuture<JsonObject> registerGuildCommands(String guildId, JsonArray commands) {
 		return request("PUT", "/applications/{app}/guilds/" + guildId + "/commands", commands);
