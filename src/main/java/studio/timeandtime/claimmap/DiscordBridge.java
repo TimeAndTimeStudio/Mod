@@ -555,6 +555,8 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 
 	private String buildHelpListing() {
 		StringBuilder out = new StringBuilder();
+		out.append("**ระบบประมูลในเกม (`/ah`)** — แข่งราคา ไม่มีซื้อทันที\n");
+		out.append("ลงประมูลฟรี • ขายได้หักค่าธรรมเนียม 5% • เจ้าของกดปิดประมูลตอนไหนก็ได้ที่ราคาสูงสุด\n\n");
 		out.append("**คําสั่งใน Discord**\n");
 		out.append("• `/sb [page] [limit]` — กระดานคะแนน deaths/money/walked/sales\n");
 		out.append("• `/time [world]` — เวลาในเกมและเวลาจริงของแต่ละโลก\n");

@@ -103,9 +103,11 @@ public final class HelpGui {
 					"ตลาดซื้อขายระหว่างผู้เล่นแบบราคาคงที่ ใครซื้อก่อนได้ก่อน",
 					"ตามราคาที่ผู้เล่นตั้ง", "ไม่มี", "/buy", List.of("sell", "mail"));
 			case "ah" -> new CommandInfo("ah", "เศรษฐกิจ",
-					List.of("/ah", "/ah sell <ราคาเริ่ม> [ชม.]", "/ah cancel <รหัส>"),
-					"ตลาดประมูลไอเท็มและโฉนดที่ดินระหว่างผู้เล่น",
-					"ผู้ขายกำหนดราคาเริ่มต้น", "ไม่มี", "/ah", List.of("mail"));
+					List.of("/ah", "/ah list", "/ah sell <ราคาเริ่ม> [ชม.]", "/ah bid <รหัส> <ราคา>",
+							"/ah cell <cx,cz> <ราคาเริ่ม> [ชม.]", "/ah cancel <รหัส>"),
+					"ตลาดประมูลไอเท็มและโฉนดที่ดินระหว่างผู้เล่น — แข่งราคา ไม่มีซื้อทันที",
+					"ลงประมูลฟรี; ขายได้หักค่าธรรมเนียม 5%", "ไม่มี", "/ah sell 100 24",
+					List.of("mail", "claim"));
 			case "map" -> new CommandInfo("map", "ที่ดิน & บ้าน",
 					List.of("/map", "/claim"),
 					"เปิดแผนที่เรดาร์เพื่อดูและซื้อ/จัดการที่ดินรอบตัว",
@@ -222,8 +224,12 @@ public final class HelpGui {
 		container.setItem(26, zoneButton(GuiButtons.GAVEL, "§6§lประมูล §f(/ah)",
 				List.of(
 						Component.literal("§e/ah §7- เปิดตลาดประมูล"),
-						Component.literal("§e/ah sell <ราคาเริ่ม> [ชม.] §7- ลงประมูล"),
-						Component.literal("§e/ah cancel <รหัส> §7- ยกเลิก"),
+						Component.literal("§e/ah list §7- ดูรายการผ่านแชท"),
+						Component.literal("§e/ah sell <ราคาเริ่ม> [ชม.] §7- ลงประมูลของในมือ"),
+						Component.literal("§e/ah bid <รหัส> <ราคา> §7- เสนอราคา"),
+						Component.literal("§e/ah cell <cx,cz> <ราคาเริ่ม> §7- ประมูลที่ดิน"),
+						Component.literal("§e/ah cancel <รหัส> §7- ยกเลิก (ยังไม่มีผู้เสนอราคา)"),
+						Component.literal("§7ขายได้หักค่าธรรมเนียม §e5%"),
 						Component.literal("§8[คลิก] เปิดตลาดประมูล"))));
 
 		// ---- zone 3: land & home ------------------------------------------

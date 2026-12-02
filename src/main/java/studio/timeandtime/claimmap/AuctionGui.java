@@ -148,18 +148,20 @@ public final class AuctionGui {
 		// Slot 53: How to auction (Bottom right corner)
 		ItemStack howTo = GuiButtons.button(
 				GuiButtons.PARCEL,
-				Component.literal("§a[+] วิธีประมูล & นำขึ้นประมูล"),
+				Component.literal("§a[+] วิธีประมูล & นําขึ้นประมูล"),
 				List.of(
 						Component.literal("§e[ลงประมูลของให้ผู้เล่น]:"),
 						Component.literal("§7ถือของในมือแล้วพิมพ์: §a/ah sell <ราคาเริ่มต้น> [ชั่วโมง]"),
 						Component.literal("§7ตัวอย่าง: §b/ah sell 100 24"),
+						Component.literal("§e[เสนอราคา]:§7 คลิกรายการแล้วเลือกยอด หรือพิมพ์ §a/ah bid <รหัส> <ราคา>"),
 						Component.literal("§e[ลงประมูลที่ดิน/เขต]:"),
-						Component.literal("§7พิมพ์: §e/claim at <ราคาเริ่มต้น> [ชั่วโมง]"),
-						Component.literal("§e[ต้องการขายราคาคงที่ (ซื้อทันที)]:"),
-						Component.literal("§7ถือของในมือแล้วพิมพ์: §a/sell hand <ราคา>"),
-						Component.literal("§e[เจ้าของยกเลิกการประมูล]:"),
-						Component.literal("§7คลิกที่รายการของคุณแล้วกดปุ่ม §c[ยกเลิกการประมูล]"),
-						Component.literal("§7(หากมีผู้เสนอราคา ระบบจะคืนเงินให้ผู้เสนอราคาทันที)")
+						Component.literal("§7พิมพ์: §e/claim at <ราคาเริ่มต้น> [ชั่วโมง] §7หรือ §e/ah cell <cx,cz> <ราคา>"),
+						Component.literal("§e[เจ้าของปิดประมูลตอนนี้]:§7 เปิดรายการของคุณ กด §a[ปิดประมูลตอนนี้]"),
+						Component.literal("§7ขายให้ผู้เสนอราคาสูงสุดทันที ไม่ต้องรอเวลาหมด"),
+						Component.literal("§e[เจ้าของยกเลิก (ยังไม่มีผู้เสนอ)]:"),
+						Component.literal("§7เปิดรายการของคุณแล้วกดปุ่ม §c[ยกเลิกการประมูล]"),
+						Component.literal("§7มีผู้เสนอราคาแล้วยกเลิกไม่ได้ — ใช้ปุ่มปิดประมูลแทน"),
+						Component.literal("§7ขายได้หักค่าธรรมเนียม §e5%")
 				)
 		);
 		container.setItem(53, howTo);
