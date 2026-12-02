@@ -109,6 +109,7 @@ public final class DiscordCommands {
 		payPlayer.addProperty("name", "player");
 		payPlayer.addProperty("description", "ชื่อผู้เล่นปลายทางในเกม");
 		payPlayer.addProperty("required", true);
+		payPlayer.addProperty("autocomplete", true);
 		payOptions.add(payPlayer);
 		JsonObject payAmount = new JsonObject();
 		payAmount.addProperty("type", 3); // STRING

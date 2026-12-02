@@ -316,6 +316,10 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 				? event.getAsJsonObject("author") : null;
 		if (author == null) return;
 		if (author.has("bot") && author.get("bot").getAsBoolean()) return;
+		if (hasNonTextContent(event)) {
+			rejectNonTextMessage(event, channel, author);
+			return;
+		}
 		String content = string(event, "content");
 		if (content.isBlank() || content.startsWith("/")) return;
 		String cleaned = cleanGameText(content, config.discordMessageMaxLength);
@@ -357,11 +361,49 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		}
 	}
 
+	/** True when the message carries files/images/stickers instead of plain text. */
+	private static boolean hasNonTextContent(JsonObject event) {
+		if (event.has("attachments") && event.get("attachments").isJsonArray()
+				&& event.getAsJsonArray("attachments").size() > 0) {
+			return true;
+		}
+		return event.has("sticker_items") && event.get("sticker_items").isJsonArray()
+				&& event.getAsJsonArray("sticker_items").size() > 0;
+	}
+
+	/**
+	 * The chat channel only mirrors text. Delete any image/file message (needs
+	 * Manage Messages) and tell the sender that attachments are not supported.
+	 * The notice is removed again after a few seconds to keep the channel clean.
+	 */
+	private void rejectNonTextMessage(JsonObject event, String channel, JsonObject author) {
+		String messageId = string(event, "id");
+		String authorId = string(author, "id");
+		String who = authorId.isBlank() ? "**" + displayName(author) + "**" : "<@" + authorId + ">";
+		String notice = who + " ห้องนี้รองรับเฉพาะข้อความ ไม่รองรับรูปภาพหรือไฟล์";
+		rest.deleteMessage(channel, messageId).whenComplete((deleted, error) ->
+				rest.sendNotice(channel, notice, authorId).thenAccept(sent -> {
+					if (sent == null) return;
+					String noticeId = string(sent, "id");
+					if (noticeId.isBlank()) return;
+					try {
+						worker.schedule(() -> rest.deleteMessage(channel, noticeId),
+								10, TimeUnit.SECONDS);
+					} catch (RuntimeException ignored) {
+						// Worker may be shutting down; leaving the notice is fine.
+					}
+				}));
+	}
+
 	@Override
 	public void onInteractionCreate(JsonObject event) {
 		lastEventAt = System.currentTimeMillis();
 		if (!config.discordEnabled) return;
 		int type = event.has("type") ? event.get("type").getAsInt() : -1;
+		if (type == 4) {
+			handleAutocomplete(event);
+			return;
+		}
 		if (type != 2) return;
 		String guildId = string(event, "guild_id");
 		if (config.discordGuildId.isBlank() || !config.discordGuildId.equals(guildId)) {
@@ -388,6 +430,61 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			case "help" -> handleHelp(event, data);
 			default -> respondEphemeral(event, "ไม่รู้จักคำสั่งนี้");
 		}
+	}
+
+	/**
+	 * Answers a Discord autocomplete request (interaction type 4). Used by
+	 * {@code /pay} so the player option lists the whitelist names to pick from.
+	 */
+	private void handleAutocomplete(JsonObject event) {
+		JsonObject data = event.has("data") && event.get("data").isJsonObject()
+				? event.getAsJsonObject("data") : new JsonObject();
+		if (!"pay".equals(string(data, "name"))) {
+			respondAutocomplete(event, new JsonArray());
+			return;
+		}
+		String focused = focusedOptionValue(data, "player");
+		MinecraftServer server = ClaimMap.getServer();
+		if (server == null) {
+			respondAutocomplete(event, new JsonArray());
+			return;
+		}
+		server.execute(() -> {
+			String needle = focused == null ? "" : focused.toLowerCase(Locale.ROOT);
+			JsonArray choices = new JsonArray();
+			for (String name : server.getPlayerList().getWhiteListNames()) {
+				if (choices.size() >= 25) break; // Discord caps autocomplete at 25
+				if (!needle.isEmpty() && !name.toLowerCase(Locale.ROOT).startsWith(needle)) continue;
+				JsonObject choice = new JsonObject();
+				choice.addProperty("name", name);
+				choice.addProperty("value", name);
+				choices.add(choice);
+			}
+			respondAutocomplete(event, choices);
+		});
+	}
+
+	/** Value currently typed into the focused option, or "" when unknown. */
+	private static String focusedOptionValue(JsonObject data, String optionName) {
+		if (!data.has("options") || !data.get("options").isJsonArray()) return "";
+		for (JsonElement element : data.getAsJsonArray("options")) {
+			if (!element.isJsonObject()) continue;
+			JsonObject option = element.getAsJsonObject();
+			if (!optionName.equals(string(option, "name"))) continue;
+			if (option.has("focused") && option.get("focused").getAsBoolean()) {
+				return option.has("value") ? option.get("value").getAsString() : "";
+			}
+		}
+		return "";
+	}
+
+	private void respondAutocomplete(JsonObject event, JsonArray choices) {
+		JsonObject data = new JsonObject();
+		data.add("choices", choices);
+		JsonObject payload = new JsonObject();
+		payload.addProperty("type", 8); // APPLICATION_COMMAND_AUTOCOMPLETE_RESULT
+		payload.add("data", data);
+		rest.interactionCallback(string(event, "id"), string(event, "token"), payload);
 	}
 
 	private void handleScoreboard(JsonObject event, JsonObject data) {

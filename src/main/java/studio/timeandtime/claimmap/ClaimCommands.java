@@ -159,6 +159,19 @@ public final class ClaimCommands {
 
 			dispatcher.register(Commands.literal("pay").requires(src -> src.getPlayer() != null)
 					.then(Commands.argument("player", StringArgumentType.word())
+							.suggests((ctx, builder) -> {
+								MinecraftServer s = ctx.getSource().getServer();
+								if (s != null) {
+									String prefix = builder.getRemainingLowerCase();
+									for (String name : s.getPlayerList().getWhiteListNames()) {
+										if (prefix.isEmpty()
+												|| name.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)) {
+											builder.suggest(name);
+										}
+									}
+								}
+								return builder.buildFuture();
+							})
 							.then(Commands.argument("amount", StringArgumentType.word())
 									.executes(ctx -> runPay(ctx.getSource(),
 											StringArgumentType.getString(ctx, "player"),

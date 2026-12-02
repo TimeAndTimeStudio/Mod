@@ -54,6 +54,24 @@ public final class DiscordRest {
 		return request("POST", "/channels/" + channelId + "/messages", body);
 	}
 
+	/** Sends a short moderation notice that may ping one specific user. */
+	public CompletableFuture<JsonObject> sendNotice(String channelId, String content, String mentionUserId) {
+		if (channelId == null || channelId.isBlank() || content == null || content.isBlank()) {
+			return CompletableFuture.completedFuture(null);
+		}
+		JsonObject body = new JsonObject();
+		body.addProperty("content", content);
+		JsonObject mentions = new JsonObject();
+		mentions.add("parse", new JsonArray());
+		if (mentionUserId != null && !mentionUserId.isBlank()) {
+			JsonArray users = new JsonArray();
+			users.add(mentionUserId);
+			mentions.add("users", users);
+		}
+		body.add("allowed_mentions", mentions);
+		return request("POST", "/channels/" + channelId + "/messages", body);
+	}
+
 	/** Deletes a channel message; needs Manage Messages (returns {@code null} when denied). */
 	public CompletableFuture<JsonObject> deleteMessage(String channelId, String messageId) {
 		if (channelId == null || channelId.isBlank() || messageId == null || messageId.isBlank()) {
