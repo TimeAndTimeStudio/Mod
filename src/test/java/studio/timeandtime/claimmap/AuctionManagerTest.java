@@ -110,6 +110,42 @@ class AuctionManagerTest {
 	}
 
 	@Test
+	void closeNowSellsToTheHighestBidderBeforeTheTimerEnds() {
+		econ.deposit(bob, 500, "test.give", "");
+		long aliceBefore = econ.balance(alice);
+		long bobBefore = econ.balance(bob);
+		String id = list(alice, 100, null, 24);
+
+		assertEquals(AuctionManager.Result.OK, auctions.bid(bob, "Bob", id, 100).result());
+
+		// Owner ends it immediately: no clock advance, still well before endsAt.
+		assertEquals(AuctionManager.Result.OK, auctions.closeByOwner(alice, id));
+
+		AuctionManager.Auction a = auctions.find(id);
+		assertEquals(AuctionManager.SOLD, a.status);
+		assertEquals(bob.toString(), a.winner);
+		assertEquals(100L, a.finalPrice);
+		assertTrue(a.itemDelivered);
+		assertEquals(0L, econ.escrowBalance(id));
+		assertEquals(aliceBefore + 100 - 5, econ.balance(alice), "seller receives the bid minus the 5% fee");
+		assertEquals(bobBefore - 100, econ.balance(bob));
+		assertTrue(mailbox.exists(bob, "mb_au_" + id + "_winner"));
+		assertEquals(0L, invariant());
+	}
+
+	@Test
+	void closeNowWithoutBidsJustExpiresAndReturnsTheItem() {
+		String id = list(alice, 100, null, 24);
+
+		assertEquals(AuctionManager.Result.OK, auctions.closeNow(id));
+
+		AuctionManager.Auction a = auctions.find(id);
+		assertEquals(AuctionManager.EXPIRED, a.status);
+		assertTrue(a.itemDelivered, "unsold item returns to the seller");
+		assertEquals(0L, invariant());
+	}
+
+	@Test
 	void cellAuctionTransfersOwnershipWhenTheTimerEnds() {
 		econ.deposit(bob, 500, "test.give", "");
 		AuctionManager.CreateOutcome out = auctions.createCellAuction("4,4", 100, null, 1);

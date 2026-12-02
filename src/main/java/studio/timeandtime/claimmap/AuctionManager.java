@@ -572,12 +572,31 @@ public final class AuctionManager {
 			if (a == null) return Result.NOT_FOUND;
 			if (!a.isActive()) return Result.CLOSED;
 			if (!a.seller.equals(seller.toString())) return Result.FORBIDDEN;
-			long nowMs = now.getAsLong();
-			a.endsAt = nowMs;
-			settle(a, nowMs);
-			save();
-			return Result.OK;
+			return finishNow(a);
 		}
+	}
+
+	/**
+	 * Ends an auction immediately at the current highest bid: the highest bidder
+	 * wins the item and the seller is paid now, without waiting for {@code endsAt}.
+	 * Used by the owner control in the GUI and by admins for server auctions.
+	 */
+	public Result closeNow(String auctionId) {
+		synchronized (Market.LOCK) {
+			if (disabled) return Result.DISABLED;
+			Auction a = byId(auctionId);
+			if (a == null) return Result.NOT_FOUND;
+			if (!a.isActive()) return Result.CLOSED;
+			return finishNow(a);
+		}
+	}
+
+	private Result finishNow(Auction a) {
+		long nowMs = now.getAsLong();
+		a.endsAt = nowMs;
+		settle(a, nowMs);
+		save();
+		return Result.OK;
 	}
 
 	// ---- buyout -------------------------------------------------------------

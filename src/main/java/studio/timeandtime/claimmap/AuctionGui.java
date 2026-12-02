@@ -208,6 +208,8 @@ public final class AuctionGui {
 		SimpleContainer container = new SimpleContainer(27);
 		String myUuid = player.getUUID().toString();
 		boolean isOwner = a.seller.equals(myUuid);
+		boolean adminViewer = player.permissions().hasPermission(
+				net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN);
 		long balance = economy.balance(player.getUUID());
 		long currentPrice = a.highBid > 0 ? a.highBid : a.startPrice;
 		long minNextBid = auctions.minBid(a);
@@ -263,16 +265,20 @@ public final class AuctionGui {
 			cancelLore.add(Component.literal("§7คุณเป็นเจ้าของรายการประมูลนี้"));
 			cancelLore.add(Component.literal("§7------------------------"));
 			if (a.highBidder != null) {
-				cancelLore.add(Component.literal("§eมีผู้เสนอราคาสูงสุด: §f" + a.highBidderName + " (" + Money.format(a.highBid) + " " + currency + ")"));
-				cancelLore.add(Component.literal("§7มีผู้เสนอราคาแล้ว ไม่สามารถยกเลิกได้"));
-				cancelLore.add(Component.literal("§7รอเวลาสิ้นสุด ระบบจะส่งเงินให้คุณอัตโนมัติ"));
-				cancelLore.add(Component.literal("§7------------------------"));
-				ItemStack lockedBtn = GuiButtons.button(
-						GuiButtons.TAG,
-						Component.literal("§6[กำลังประมูลแข่งขัน]"),
-						cancelLore
+				List<Component> closeLore = new ArrayList<>();
+				closeLore.add(Component.literal("§7คุณเป็นเจ้าของรายการประมูลนี้"));
+				closeLore.add(Component.literal("§7------------------------"));
+				closeLore.add(Component.literal("§eผู้เสนอราคาสูงสุด: §f" + a.highBidderName
+						+ " §7(" + Money.format(a.highBid) + " " + currency + ")"));
+				closeLore.add(Component.literal("§a[คลิก] ปิดประมูลตอนนี้ — ขายให้ผู้เสนอราคาสูงสุดทันที"));
+				closeLore.add(Component.literal("§7ไม่ต้องรอเวลาหมด เงินสุทธิ (หักค่าธรรมเนียม) เข้าคุณทันที"));
+				closeLore.add(Component.literal("§7------------------------"));
+				ItemStack closeBtn = GuiButtons.button(
+						GuiButtons.GAVEL,
+						Component.literal("§a[ปิดประมูลตอนนี้]"),
+						closeLore
 				);
-				container.setItem(13, lockedBtn);
+				container.setItem(13, closeBtn);
 			} else {
 				cancelLore.add(Component.literal("§7ยังไม่มีผู้ใดเสนอราคา"));
 				cancelLore.add(Component.literal("§c[คลิก] เพื่อยกเลิกการประมูลและรับของคืนเข้า /mail"));
@@ -334,6 +340,18 @@ public final class AuctionGui {
 				container.setItem(16, b4);
 			}
 
+			if (adminViewer) {
+				ItemStack adminClose = GuiButtons.button(
+						GuiButtons.GAVEL,
+						Component.literal("§c[ปิดประมูลตอนนี้ — แอดมิน]"),
+						List.of(
+								Component.literal("§7ปิดรายการนี้ทันทีที่ราคาสูงสุดปัจจุบัน"),
+								Component.literal("§7ผู้เสนอราคาสูงสุดได้ของ เงินเข้าผู้ลงประมูล/เซิร์ฟเวอร์")
+						)
+				);
+				container.setItem(15, adminClose);
+			}
+
 			// Slot 22: Custom bid in chat
 			ItemStack custom = GuiButtons.button(
 					GuiButtons.CHAT,
@@ -357,15 +375,40 @@ public final class AuctionGui {
 					if (slotIndex == 0) {
 						open(sp, auctions, economy, currency, returnPage, returnMode);
 					} else if (isOwner && slotIndex == 13) {
-						boolean isAdmin = sp.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN);
-						AuctionManager.Result res = auctions.cancel(sp.getUUID(), isAdmin, a.id);
-						if (res == AuctionManager.Result.OK) {
-							sp.sendSystemMessage(Component.literal("§aยกเลิกการประมูลสำเร็จ! สินค้า/โฉนดถูกส่งคืนเข้ากล่อง /mail"));
-							open(sp, auctions, economy, currency, returnPage, returnMode);
-						} else if (res == AuctionManager.Result.HAS_BIDS) {
-							sp.sendSystemMessage(Component.literal("§cมีผู้เสนอราคาแล้ว ไม่สามารถยกเลิกการประมูลได้"));
+						if (a.highBidder != null) {
+							AuctionManager.Result res = auctions.closeByOwner(sp.getUUID(), a.id);
+							if (res == AuctionManager.Result.OK) {
+								AuctionManager.Auction closed = auctions.byId(a.id);
+								if (closed == null || closed.isActive()) {
+									sp.sendSystemMessage(Component.literal("§eปิดประมูลแล้ว กำลังส่งของและโอนเงิน..."));
+								} else {
+									sp.sendSystemMessage(Component.literal("§aปิดประมูลตอนนี้สำเร็จ! §f"
+											+ (closed.highBidderName == null ? "ผู้เสนอราคาสูงสุด" : closed.highBidderName)
+											+ " ได้รับของ และเงินถูกโอนให้คุณแล้ว"));
+								}
+								openMyAuctions(sp, auctions, economy, currency);
+							} else {
+								sp.sendSystemMessage(Component.literal("§cปิดประมูลไม่ได้: " + auctionError(res)));
+							}
 						} else {
-							sp.sendSystemMessage(Component.literal("§cไม่สามารถยกเลิกการประมูลได้: " + res));
+							boolean isAdmin = sp.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN);
+							AuctionManager.Result res = auctions.cancel(sp.getUUID(), isAdmin, a.id);
+							if (res == AuctionManager.Result.OK) {
+								sp.sendSystemMessage(Component.literal("§aยกเลิกการประมูลสำเร็จ! สินค้า/โฉนดถูกส่งคืนเข้ากล่อง /mail"));
+								open(sp, auctions, economy, currency, returnPage, returnMode);
+							} else if (res == AuctionManager.Result.HAS_BIDS) {
+								sp.sendSystemMessage(Component.literal("§cมีผู้เสนอราคาแล้ว ไม่สามารถยกเลิกได้ (ใช้ปุ่มปิดประมูลแทน)"));
+							} else {
+								sp.sendSystemMessage(Component.literal("§cไม่สามารถยกเลิกการประมูลได้: " + res));
+							}
+						}
+					} else if (!isOwner && slotIndex == 15 && adminViewer) {
+						AuctionManager.Result res = auctions.closeNow(a.id);
+						if (res == AuctionManager.Result.OK) {
+							sp.sendSystemMessage(Component.literal("§aปิดประมูลแล้ว ผู้เสนอราคาสูงสุดได้ของ และเงินถูกโอนให้ผู้ลงประมูล"));
+							open(sp, auctions, economy, currency, returnPage, returnMode);
+						} else {
+							sp.sendSystemMessage(Component.literal("§cปิดประมูลไม่ได้: " + auctionError(res)));
 						}
 					} else if (!isOwner && slotIndex == 22) {
 						sp.closeContainer();
