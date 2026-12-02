@@ -35,7 +35,7 @@ public final class AuctionManager {
 	private static final long HISTORY_KEEP_MS = 7L * 24 * 60 * 60_000L;
 
 	public enum Result {
-		OK, NOT_FOUND, CLOSED, OWN_AUCTION, ALREADY_HIGHEST, BID_TOO_LOW, USE_BUYOUT,
+		OK, NOT_FOUND, CLOSED, OWN_AUCTION, ALREADY_HIGHEST, BID_TOO_LOW,
 		LIMIT_REACHED, INSUFFICIENT, FROZEN, DISABLED, IO_ERROR, HAS_BIDS, FORBIDDEN, BAD_REQUEST,
 		ALREADY_LISTED, ALREADY_OWNER, CANNOT_AUCTION_FREE
 	}
@@ -53,7 +53,6 @@ public final class AuctionManager {
 		public int count;
 		public String label;
 		public long startPrice;
-		public Long buyout;
 		public long highBid;
 		public String highBidder;
 		public String highBidderName;
@@ -78,7 +77,7 @@ public final class AuctionManager {
 	}
 
 	public record CreatePlan(String seller, String sellerName, String itemJson, String itemId, int count,
-			String label, long startPrice, Long buyout, int hours) {
+			String label, long startPrice, int hours) {
 	}
 
 	public record CreateOutcome(Result result, String auctionId) {
@@ -140,7 +139,6 @@ public final class AuctionManager {
 						if (needsScale) {
 							a.startPrice = rescale(a.startPrice, storedScale);
 							a.highBid = rescale(a.highBid, storedScale);
-							if (a.buyout != null) a.buyout = rescale(a.buyout, storedScale);
 							if (a.finalPrice != null) a.finalPrice = rescale(a.finalPrice, storedScale);
 						}
 						auctions.add(a);
@@ -243,14 +241,11 @@ public final class AuctionManager {
 
 	/** Creates an auction owned by the server (the only kind players cannot open). */
 	public CreateOutcome createServerAuction(String itemJson, String itemId, int count, String label,
-			long startPrice, Long buyout, int hours) {
+			long startPrice, int hours) {
 		if (itemJson == null || itemJson.isBlank() || itemId == null || count < 1 || label == null) {
 			return new CreateOutcome(Result.BAD_REQUEST, null);
 		}
 		if (startPrice < 1 || startPrice > EconomyManager.MAX_MONEY) {
-			return new CreateOutcome(Result.BAD_REQUEST, null);
-		}
-		if (buyout != null && (buyout < startPrice || buyout > EconomyManager.MAX_MONEY)) {
 			return new CreateOutcome(Result.BAD_REQUEST, null);
 		}
 		int duration = hours <= 0 ? cfg.auctionDefaultHours : hours;
@@ -267,7 +262,6 @@ public final class AuctionManager {
 			a.count = count;
 			a.label = label;
 			a.startPrice = startPrice;
-			a.buyout = buyout;
 			a.highBid = 0;
 			a.createdAt = nowMs;
 			a.endsAt = nowMs + duration * 3_600_000L;
@@ -280,18 +274,15 @@ public final class AuctionManager {
 	}
 
 	/** Creates an admin-owned auction for a cell. The cell may be free or owned. */
-	public CreateOutcome createCellAuction(String cellId, long startPrice, Long buyout, int hours) {
-		return createCellAuction(cellId, null, null, startPrice, buyout, hours);
+	public CreateOutcome createCellAuction(String cellId, long startPrice, int hours) {
+		return createCellAuction(cellId, null, null, startPrice, hours);
 	}
 
 	/** Creates an auction for a cell, owned by the server (if sellerUuid is null) or a player. */
 	public CreateOutcome createCellAuction(String cellId, String sellerUuid, String sellerName,
-										   long startPrice, Long buyout, int hours) {
+										   long startPrice, int hours) {
 		int[] coords = parseCellId(cellId);
 		if (coords == null || startPrice < 0 || startPrice > EconomyManager.MAX_MONEY) {
-			return new CreateOutcome(Result.BAD_REQUEST, null);
-		}
-		if (buyout != null && (buyout < startPrice || buyout > EconomyManager.MAX_MONEY)) {
 			return new CreateOutcome(Result.BAD_REQUEST, null);
 		}
 		RegionManager rm = regions;
@@ -335,7 +326,6 @@ public final class AuctionManager {
 			a.count = 1;
 			a.label = "เขต " + canonical;
 			a.startPrice = startPrice;
-			a.buyout = buyout;
 			a.highBid = 0;
 			a.createdAt = nowMs;
 			a.endsAt = nowMs + duration * 3_600_000L;
@@ -434,9 +424,6 @@ public final class AuctionManager {
 		if (p.startPrice() < 1 || p.startPrice() > EconomyManager.MAX_MONEY) {
 			return new CreateOutcome(Result.BAD_REQUEST, null);
 		}
-		if (p.buyout() != null && (p.buyout() <= p.startPrice() || p.buyout() > EconomyManager.MAX_MONEY)) {
-			return new CreateOutcome(Result.BAD_REQUEST, null);
-		}
 		int hours = p.hours() <= 0 ? cfg.auctionDefaultHours : p.hours();
 		if (hours < 1 || hours > cfg.auctionMaxHours) {
 			return new CreateOutcome(Result.BAD_REQUEST, null);
@@ -484,7 +471,6 @@ public final class AuctionManager {
 			a.count = p.count();
 			a.label = p.label();
 			a.startPrice = p.startPrice();
-			a.buyout = p.buyout();
 			a.highBid = 0;
 			a.createdAt = nowMs;
 			a.endsAt = nowMs + hours * 3_600_000L;
@@ -527,9 +513,6 @@ public final class AuctionManager {
 			}
 			long min = minBid(a);
 			if (amount < min) return new BidOutcome(Result.BID_TOO_LOW, min, a.highBid, a.endsAt);
-			if (a.buyout != null && amount >= a.buyout) {
-				return new BidOutcome(Result.USE_BUYOUT, min, a.highBid, a.endsAt);
-			}
 			if (amount > EconomyManager.MAX_MONEY) return new BidOutcome(Result.BAD_REQUEST, min, a.highBid, a.endsAt);
 
 			List<Move> moves = new ArrayList<>();
@@ -597,67 +580,6 @@ public final class AuctionManager {
 		settle(a, nowMs);
 		save();
 		return Result.OK;
-	}
-
-	// ---- buyout -------------------------------------------------------------
-
-	public Result buyout(UUID buyer, String buyerName, String auctionId) {
-		synchronized (Market.LOCK) {
-			if (disabled) return Result.DISABLED;
-			Auction a = byId(auctionId);
-			if (a == null) return Result.NOT_FOUND;
-			long nowMs = now.getAsLong();
-			if (!a.isActive() || nowMs >= a.endsAt) return Result.CLOSED;
-			if (a.buyout == null) return Result.BAD_REQUEST;
-			if (a.seller.equals(buyer.toString())) return Result.OWN_AUCTION;
-			if (a.isCellAuction() && isCellOwner(a.cellId, buyer)) return Result.ALREADY_OWNER;
-			if (economy.isFrozen(buyer)) return Result.FROZEN;
-
-			long price = a.buyout;
-			long fee = feeOf(price);
-			List<Move> moves = new ArrayList<>();
-			if (a.highBidder != null) {
-				moves.add(new Move(Acct.escrow(a.id), Acct.player(UUID.fromString(a.highBidder)),
-						a.highBid, "auction.refund:" + a.id, a.id));
-			}
-			moves.add(new Move(Acct.player(buyer), Acct.escrow(a.id), price, "auction.buyout:" + a.id, a.id));
-			if (a.serverOwned) {
-				moves.add(new Move(Acct.escrow(a.id), Acct.SYSTEM, price, "auction.server_sale:" + a.id, a.id));
-			} else {
-				moves.add(new Move(Acct.escrow(a.id), Acct.player(UUID.fromString(a.seller)),
-						price - fee, "auction.sale:" + a.id, a.id));
-				moves.add(new Move(Acct.escrow(a.id), Acct.SYSTEM, fee, "auction.fee:" + a.id, a.id));
-			}
-			// Same zero-fee guard as settle: a low buyout can produce a 0-amount
-			// fee move, which the economy rejects as an invalid amount.
-			moves.removeIf(m -> m.amount() < 1);
-			TxResult r = economy.apply(moves, false);
-			if (r == TxResult.INSUFFICIENT) return Result.INSUFFICIENT;
-			if (r == TxResult.FROZEN) return Result.FROZEN;
-			if (r != TxResult.OK) return Result.IO_ERROR;
-
-			a.highBid = price;
-			a.highBidder = buyer.toString();
-			a.highBidderName = buyerName;
-			a.status = SOLD;
-			a.paidOut = true;
-			a.winner = buyer.toString();
-			a.finalPrice = price;
-			a.closedAt = nowMs;
-			deliverWinner(a);
-			save();
-			MarketNotifier n = notifier;
-			if (n != null) {
-				n.auctionSold(a.seller, a.serverOwned, a.itemId, a.label, a.count, price - fee, buyerName, a.id);
-				n.auctionWon(buyer.toString(), a.itemId, a.label, a.count, price, a.id);
-			}
-			PurchaseTracker p = purchases;
-			if (p != null) {
-				p.record(buyer, buyerName, a.serverOwned ? null : sellerUuidOf(a), a.sellerName,
-						a.itemId, a.label, a.count, price, "auction_buyout", a.id);
-			}
-			return Result.OK;
-		}
 	}
 
 	// ---- cancel -------------------------------------------------------------

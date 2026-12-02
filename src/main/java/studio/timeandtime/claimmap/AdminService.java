@@ -245,11 +245,10 @@ public final class AdminService {
 
 	/** Turns one player consignment into a server-owned auction. */
 	public ServerAuctionOutcome createServerAuction(String actor, String ip, String consignmentId,
-			long startPrice, Long buyout, int hours) {
+			long startPrice, int hours) {
 		Map<String, Object> details = new LinkedHashMap<>();
 		details.put("consignment", consignmentId);
 		details.put("startPrice", startPrice);
-		details.put("buyout", buyout);
 		details.put("hours", hours);
 		if (consignmentId == null || consignmentId.isBlank()) {
 			audit.write(actor, "auction.server_create", details, ip, false);
@@ -261,7 +260,7 @@ public final class AdminService {
 			return new ServerAuctionOutcome(Result.NOT_FOUND, null);
 		}
 		AuctionManager.CreateOutcome out = auctions.createServerAuction(
-				entry.itemJson, entry.itemId, entry.count, entry.label, startPrice, buyout, hours);
+				entry.itemJson, entry.itemId, entry.count, entry.label, startPrice, hours);
 		if (out.result() != AuctionManager.Result.OK) {
 			consignments.restore(entry);
 			Result r = out.result() == AuctionManager.Result.DISABLED ? Result.DISABLED : Result.BAD_REQUEST;
@@ -274,18 +273,17 @@ public final class AdminService {
 
 	/** Opens an admin-owned auction for a cell; the winner receives ownership. */
 	public ServerAuctionOutcome createCellAuction(String actor, String ip, String cellId,
-			long startPrice, Long buyout, int hours, String reason) {
+			long startPrice, int hours, String reason) {
 		Map<String, Object> details = new LinkedHashMap<>();
 		details.put("cell", cellId);
 		details.put("startPrice", startPrice);
-		details.put("buyout", buyout);
 		details.put("hours", hours);
 		details.put("reason", reason);
 		if (cellId == null || cellId.isBlank() || !validReason(reason)) {
 			audit.write(actor, "auction.cell_create", details, ip, false);
 			return new ServerAuctionOutcome(Result.BAD_REQUEST, null);
 		}
-		AuctionManager.CreateOutcome out = auctions.createCellAuction(cellId.trim(), startPrice, buyout, hours);
+		AuctionManager.CreateOutcome out = auctions.createCellAuction(cellId.trim(), startPrice, hours);
 		Result r = switch (out.result()) {
 			case OK -> Result.OK;
 			case DISABLED -> Result.DISABLED;
@@ -382,7 +380,6 @@ public final class AdminService {
 			o.addProperty("count", a.count);
 			o.addProperty("label", a.label);
 			o.addProperty("startPrice", a.startPrice);
-			o.addProperty("buyout", a.buyout);
 			o.addProperty("highBid", a.highBid);
 			o.addProperty("highBidder", a.highBidder);
 			o.addProperty("highBidderName", a.highBidderName);

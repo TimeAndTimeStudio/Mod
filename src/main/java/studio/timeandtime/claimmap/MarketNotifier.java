@@ -61,7 +61,7 @@ public final class MarketNotifier {
 		store.add(sellerUuid, "auction_sold", itemId, label, count, amount, buyerName, ref);
 	}
 
-	/** The winning bidder / buyout buyer is told what they won. */
+	/** The winning bidder is told what they won. */
 	public void auctionWon(String winnerUuid, String itemId, String label, int count,
 	                       long amount, String ref) {
 		if (!cfg.chatNotifyMarket || winnerUuid == null) return;

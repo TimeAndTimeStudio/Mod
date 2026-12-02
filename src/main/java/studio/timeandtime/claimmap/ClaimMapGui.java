@@ -374,7 +374,7 @@ public final class ClaimMapGui {
 							if (ClaimMap.instance().landPrices() != null) {
 								defaultStart = Math.max(Money.fromEria(10_000L), ClaimMap.instance().landPrices().currentPrice() / 2);
 							}
-							var outcome = am.createCellAuction(cell.id, sp.getUUID().toString(), sp.getGameProfile().name(), defaultStart, null, 24);
+							var outcome = am.createCellAuction(cell.id, sp.getUUID().toString(), sp.getGameProfile().name(), defaultStart, 24);
 							if (outcome.result() == AuctionManager.Result.OK) {
 								sp.sendSystemMessage(Component.literal("§aเปิดประมูลเขต " + cell.id + " สำเร็จ! (รหัส " + outcome.auctionId()
 										+ " ราคาเริ่ม " + Money.format(defaultStart) + " " + config.currencyName + " ระยะเวลา 24 ชม.)"));

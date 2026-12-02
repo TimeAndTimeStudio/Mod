@@ -62,7 +62,7 @@
           <div class="gloss-item"><dt>price-history</dt><dd>บันทึกราคาและตัวคูณรายวัน เก็บ 30 วัน กราฟแสดงได้สูงสุด 30 วัน</dd></div>
           <div class="gloss-item"><dt>คลังเซิร์ฟเวอร์</dt><dd>ของที่ผู้เล่นขายให้เซิร์ฟเวอร์ผ่าน <code>/sell</code> ถูกเก็บไว้ ไม่ทิ้งของ ไอเท็มธรรมดารวมยอดต่อชนิด</dd></div>
           <div class="gloss-item"><dt>ลงขาย (ราคาคงที่)</dt><dd>แอดมินตั้งราคาและจํานวนจากหน้าเว็บ ใครซื้อก่อนได้ (finite stock) เงินเข้าระบบเซิร์ฟเวอร์เต็มจํานวน ไม่หักค่าธรรมเนียม</dd></div>
-          <div class="gloss-item"><dt>ลงประมูล (เซิร์ฟเวอร์)</dt><dd>ตัดของจากคลังไปเปิดประมูลในเกม ผู้เล่นประมูลแข่งกันได้ หรือกดซื้อทันที (buyout)</dd></div>
+          <div class="gloss-item"><dt>ลงประมูล (เซิร์ฟเวอร์)</dt><dd>ตัดของจากคลังไปเปิดประมูลในเกม ผู้เล่นประมูลแข่งกันได้</dd></div>
           <div class="gloss-item"><dt>รายรับ / รายจ่าย (Income)</dt><dd>เงินเข้า/ออกของบัญชี SYSTEM จาก <code>ledger.jsonl</code>; การโอนระหว่างผู้เล่นไม่นับเป็นรายได้เซิร์ฟเวอร์</dd></div>
           <div class="gloss-item"><dt>systemNet</dt><dd>ยอดเงินสะสมทั้งหมดที่ระบบถืออยู่ (รายรับ − รายจ่าย สะสมทุกช่วง) ใช้ตรวจความถูกต้องของเศรษฐกิจ</dd></div>
         </dl>
@@ -115,12 +115,12 @@
       </ol>
       <div class="gloss-note">
         ข้อมูลสถานะเป็นแบบ <b>read-only</b> และไม่เปิดเผยพิกัดของผู้เล่น — แสดงเพียงโลก พื้นที่เขต และไบโอม
-        ส่วนการลงขาย/ประมูลของเซิร์ฟเวอร์ต้องยืนยันด้วย <b>admin token</b> (ปิดโดยค่าเริ่มต้น)
+        ส่วนการลงขาย/ประมูลของเซิร์ฟเวอร์ทําได้เลยจากหน้าเว็บ ไม่ต้องใช้ token
       </div>
     </div>
   </section>
 
-<div class="foot">Time SMP status dashboard &middot; public read-only &middot; admin writes require a token &middot; served by the mod's Java HttpServer</div>
+<div class="foot">Time SMP status dashboard &middot; public read-only &middot; admin writes need no token &middot; served by the mod's Java HttpServer</div>
 </div>
 <script src="app.js"></script>
 </body>

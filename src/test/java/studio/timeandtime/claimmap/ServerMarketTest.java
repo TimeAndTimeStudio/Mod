@@ -103,7 +103,7 @@ class ServerMarketTest {
 	@Test
 	void adminServiceAuctionAndCancelRoundTripStock() {
 		seed(4);
-		WarehouseAdminService.Outcome out = admin.auction(ITEM_ID, 2, 100, 300L, 24,
+		WarehouseAdminService.Outcome out = admin.auction(ITEM_ID, 2, 100, 24,
 				"web:127.0.0.1", "127.0.0.1");
 		assertTrue(out.ok(), out.message());
 		assertNotNull(out.id());

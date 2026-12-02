@@ -525,7 +525,12 @@
         { name: "\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13", color: "#b98cff", values: d.multiplier }
       ], { min: 0, max: 1 });
     } else {
-      drawChart(multCanvas, [], [], { empty: "\u0e44\u0e2d\u0e40\u0e17\u0e47\u0e21\u0e19\u0e35\u0e49\u0e23\u0e32\u0e04\u0e32\u0e04\u0e07\u0e17\u0e35\u0e48 \u0028\u0e44\u0e21\u0e48\u0e21\u0e35\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13\u0029" });
+      // Items without dynamic pricing have no multiplier reduction at all,
+      // so draw a flat line at 1.0 instead of leaving the chart blank.
+      var flat = (d.t || []).map(function () { return 1; });
+      drawChart(multCanvas, d.t, [
+        { name: "\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13 (\u0e44\u0e21\u0e48\u0e25\u0e14)", color: "#b98cff", values: flat }
+      ], { min: 0, max: 1 });
     }
   }
 
@@ -566,14 +571,10 @@
 
   /* ---------------- admin write (server market) ---------------- */
 
-  var ADMIN_TOKEN_KEY = "timesmp_admin_token";
-  var adminToken = sessionStorage.getItem(ADMIN_TOKEN_KEY) || "";
-
   function adminHeaders() {
     return {
       "Content-Type": "application/json",
-      "X-Requested-With": "timesmp",
-      "X-Admin-Token": adminToken
+      "X-Requested-With": "timesmp"
     };
   }
 
@@ -582,16 +583,6 @@
     if (!el) return;
     el.textContent = text || "";
     el.className = "admin-msg" + (kind ? " " + kind : "");
-  }
-
-  function setAdminStatus(text) { setText("admin-status", text); }
-
-  function saveAdminToken() {
-    var el = $("admin-token");
-    adminToken = el ? el.value.trim() : "";
-    if (adminToken) sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
-    else sessionStorage.removeItem(ADMIN_TOKEN_KEY);
-    setAdminStatus(adminToken ? "บันทึกแล้ว (เฉพาะ session นี้)" : "ยังไม่ได้ยืนยัน");
   }
 
   function adminPost(path, body) {
@@ -605,8 +596,6 @@
   }
 
   function adminError(d) {
-    if (d.status === 503) return "write ปิดอยู่ — ต้องตั้ง statusWebAdminToken แล้วรีสตาร์ทเซิร์ฟเวอร์";
-    if (d.status === 401) return "token ไม่ถูกต้อง";
     if (d.status === 403) return "ถูกปฏิเสธ (CSRF/origin)";
     if (d.status === 415) return "รูปแบบ request ไม่ถูกต้อง";
     if (d.status === 429) return "เรียกถี่เกินไป กรุณารอสักครู่";
@@ -632,11 +621,9 @@
     var key = $("adm-key").value.trim();
     var qty = parseInt($("adm-qty").value, 10);
     var startPrice = $("adm-start").value.trim();
-    var buyout = $("adm-buyout").value.trim();
     var hours = parseInt($("adm-hours").value, 10) || 24;
     if (!key || !(qty > 0) || !startPrice) { setAdminMsg("กรอก key, จำนวน และราคาเริ่มให้ครบ", "err"); return; }
     var body = { key: key, qty: qty, startPrice: startPrice, hours: hours };
-    if (buyout) body.buyout = buyout;
     setAdminMsg("กำลังลงประมูล...", "");
     adminPost("/api/warehouse/auction", body).then(function (d) {
       if (d.status === 200 && d.body && d.body.ok) {
@@ -647,7 +634,6 @@
   }
 
   function cancelListing(kind, id) {
-    if (!adminToken) { setAdminMsg("ยืนยัน admin token ก่อน", "err"); return; }
     if (!window.confirm("ยืนยันยกเลิก " + (kind === "auction" ? "ประมูล" : "รายการขาย") + " นี้?")) return;
     setAdminMsg("กำลังยกเลิก...", "");
     adminPost("/api/warehouse/cancel", { kind: kind, id: id }).then(function (d) {
@@ -1271,16 +1257,6 @@
   });
 
   /* admin write wiring */
-  var adminTokenInput = $("admin-token");
-  if (adminTokenInput && adminToken) {
-    adminTokenInput.value = adminToken;
-    setAdminStatus("มี token ใน session นี้");
-  }
-  var adminTokenSave = $("admin-token-save");
-  if (adminTokenSave) adminTokenSave.addEventListener("click", saveAdminToken);
-  if (adminTokenInput) adminTokenInput.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") saveAdminToken();
-  });
   var admSell = $("adm-sell");
   if (admSell) admSell.addEventListener("click", doSell);
   var admAuction = $("adm-auction");

@@ -12,7 +12,7 @@
 
 <header class="topbar" id="topbar"></header>
   <section class="block anchor" id="warehouse">
-    <div class="block-head"><h2>คลังเซิร์ฟเวอร์</h2><span class="muted">ของที่ผู้เล่นขายให้เซิร์ฟเวอร์ — อ่านได้ทุกคน, ลงขาย/ประมูลต้องมี admin token</span></div>
+    <div class="block-head"><h2>คลังเซิร์ฟเวอร์</h2><span class="muted">ของที่ผู้เล่นขายให้เซิร์ฟเวอร์ — อ่านได้ทุกคน, ลงขาย/ประมูลได้เลย</span></div>
     <div class="panel">
       <div class="sales-top">
         <div class="sales-filters">
@@ -50,18 +50,12 @@
         <div class="note">แสดงเฉพาะรายการของเซิร์ฟเวอร์ (ผู้เล่นซื้อหรือประมูล) ไม่เปิดเผยข้อมูลส่วนตัวอื่น</div>
       </div>
       <div class="panel" id="warehouse-admin" style="margin-top:16px">
-      <div class="block-head"><h2>จัดการร้านค้าเซิร์ฟเวอร์ (แอดมิน)</h2><span class="muted">write ปิดโดยค่าเริ่มต้น — ตั้ง <code>statusWebAdminToken</code> ในไฟล์ config แล้วรีสตาร์ท</span></div>
-      <div class="sales-filters" style="margin-bottom:10px">
-        <input id="admin-token" type="password" placeholder="Admin token" autocomplete="off" style="min-width:220px">
-        <button type="button" class="btn" id="admin-token-save">ยืนยัน token</button>
-        <span class="muted" id="admin-status">ยังไม่ได้ยืนยัน</span>
-      </div>
+      <div class="block-head"><h2>จัดการร้านค้าเซิร์ฟเวอร์ (แอดมิน)</h2><span class="muted">ลงขาย/ลงประมูลได้เลย ไม่ต้องใช้ token</span></div>
       <div class="admin-grid">
         <label>ไอเท็ม (key)<input id="adm-key" type="text" placeholder="เลือกจากตารางหรือพิมพ์ itemId"></label>
         <label>จํานวน<input id="adm-qty" type="number" min="1" step="1" value="1"></label>
         <label>ราคาขาย (eria)<input id="adm-price" type="text" inputmode="decimal" placeholder="เช่น 12.50"></label>
         <label>ราคาเริ่มประมูล (eria)<input id="adm-start" type="text" inputmode="decimal" placeholder="เช่น 5"></label>
-        <label>buyout (eria, ว่างได้)<input id="adm-buyout" type="text" inputmode="decimal" placeholder="ไม่บังคับ"></label>
         <label>ชั่วโมงประมูล<input id="adm-hours" type="number" min="1" step="1" value="24"></label>
       </div>
       <div class="admin-actions">
@@ -83,7 +77,7 @@
     </div>
 </section>
 
-<div class="foot">Time SMP status dashboard &middot; public read-only &middot; admin writes require a token &middot; served by the mod's Java HttpServer</div>
+<div class="foot">Time SMP status dashboard &middot; public read-only &middot; admin writes need no token &middot; served by the mod's Java HttpServer</div>
 </div>
 <script src="app.js"></script>
 </body>

@@ -7,8 +7,8 @@ import java.util.Map;
  * Server-side write actions for the status dashboard, kept in the game package
  * so money/item moves stay close to {@link EconomyManager}/{@link AuctionManager}.
  *
- * <p>Every call writes an audit row under {@code actor = "web:<ip>"} and never
- * includes the admin token. The HTTP layer (auth, CSRF, rate limit) runs first.
+ * <p>Every call writes an audit row under {@code actor = "web:<ip>"}. The HTTP
+ * layer (CSRF, rate limit) runs first.
  */
 public final class WarehouseAdminService {
 	/** HTTP-ish outcome so the caller can answer with the right status. */
@@ -79,25 +79,21 @@ public final class WarehouseAdminService {
 	}
 
 	/** Opens a server auction for {@code qty} units of one row. */
-	public Outcome auction(String key, int qty, long startPrice, Long buyout, int hours,
+	public Outcome auction(String key, int qty, long startPrice, int hours,
 	                       String actor, String ip) {
 		Map<String, Object> details = new LinkedHashMap<>();
 		details.put("id", key);
 		details.put("qty", qty);
 		details.put("startPrice", startPrice);
-		details.put("buyout", buyout);
 		details.put("hours", hours);
-		Outcome out = doAuction(key, qty, startPrice, buyout, hours);
+		Outcome out = doAuction(key, qty, startPrice, hours);
 		audit(actor, "web.warehouse.auction", details, ip, out.ok());
 		return out;
 	}
 
-	private Outcome doAuction(String key, int qty, long startPrice, Long buyout, int hours) {
+	private Outcome doAuction(String key, int qty, long startPrice, int hours) {
 		if (qty < 1 || startPrice < 1 || startPrice > EconomyManager.MAX_MONEY) {
 			return Outcome.bad("qty/startPrice ไม่ถูกต้อง");
-		}
-		if (buyout != null && (buyout < startPrice || buyout > EconomyManager.MAX_MONEY)) {
-			return Outcome.bad("buyout ต้องไม่น้อยกว่าราคาเริ่ม");
 		}
 		ServerWarehouse.Row row = resolve(key);
 		if (row == null) return Outcome.notFound("ไม่พบไอเท็มในคลัง");
@@ -109,7 +105,7 @@ public final class WarehouseAdminService {
 		}
 		String itemJson = ServerWarehouse.deliveryJson(row.itemId(), row.itemJson());
 		AuctionManager.CreateOutcome created = auctions.createServerAuction(
-				itemJson, row.itemId(), qty, row.label(), startPrice, buyout, hours);
+				itemJson, row.itemId(), qty, row.label(), startPrice, hours);
 		if (created.result() != AuctionManager.Result.OK) {
 			warehouse.release(ref);
 			return created.result() == AuctionManager.Result.DISABLED

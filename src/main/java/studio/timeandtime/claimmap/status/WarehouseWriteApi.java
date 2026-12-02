@@ -60,13 +60,11 @@ public final class WarehouseWriteApi {
 		String key = str(req, "key");
 		int qty = intVal(req, "qty", 0);
 		long startPrice = money(req.get("startPrice"));
-		Long buyout = req.has("buyout") && !req.get("buyout").isJsonNull() ? money(req.get("buyout")) : null;
 		int hours = intVal(req, "hours", 0);
 		if (key == null || key.isBlank() || qty < 1 || startPrice < 1) {
 			return bad("ต้องมี key, qty และ startPrice");
 		}
-		if (buyout != null && buyout < 1) buyout = null;
-		return reply(service.auction(key, qty, startPrice, buyout, hours, actor, ip));
+		return reply(service.auction(key, qty, startPrice, hours, actor, ip));
 	}
 
 	private Reply cancel(String body, String actor, String ip) {

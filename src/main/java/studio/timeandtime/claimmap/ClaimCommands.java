@@ -226,10 +226,6 @@ public final class ClaimCommands {
 											.executes(ctx -> runAhBid(ctx.getSource(),
 													StringArgumentType.getString(ctx, "id"),
 													StringArgumentType.getString(ctx, "amount"))))))
-					.then(Commands.literal("buyout")
-							.then(Commands.argument("id", StringArgumentType.word())
-									.executes(ctx -> runAhBuyout(ctx.getSource(),
-											StringArgumentType.getString(ctx, "id")))))
 					.then(Commands.literal("cancel")
 							.then(Commands.argument("id", StringArgumentType.word())
 									.executes(ctx -> runAhCancel(ctx.getSource(),
@@ -1074,10 +1070,9 @@ public final class ClaimCommands {
 		String itemJson = ItemCodecs.encode(hand, server.registryAccess());
 		int count = hand.getCount();
 		String label = ItemRegistryAdapter.label(itemId);
-		Long buyout = null;
 
 		AuctionManager.CreatePlan plan = new AuctionManager.CreatePlan(player.getUUID().toString(),
-				player.getGameProfile().name(), itemJson, itemId, count, label, start, buyout, hours);
+				player.getGameProfile().name(), itemJson, itemId, count, label, start, hours);
 		AuctionManager.CreateOutcome check = auctions.planCreate(plan);
 		if (check.result() != AuctionManager.Result.OK) {
 			player.sendSystemMessage(Component.literal("ลงประมูลไม่ได้: " + auctionErrorText(check.result())));
@@ -1137,13 +1132,12 @@ public final class ClaimCommands {
 			player.sendSystemMessage(Component.literal("ราคาเริ่มต้นต้องระหว่าง 0 ถึง " + Money.format(EconomyManager.MAX_MONEY)));
 			return 0;
 		}
-		Long buyout = null;
 		if (hours < 1 || hours > config.auctionMaxHours) {
 			player.sendSystemMessage(Component.literal("ระยะเวลาต้องระหว่าง 1 ถึง " + config.auctionMaxHours + " ชั่วโมง"));
 			return 0;
 		}
 		AuctionManager.CreateOutcome o = auctions.createCellAuction(
-				cellId, player.getUUID().toString(), player.getGameProfile().name(), start, buyout, hours);
+				cellId, player.getUUID().toString(), player.getGameProfile().name(), start, hours);
 		if (o.result() != AuctionManager.Result.OK) {
 			player.sendSystemMessage(Component.literal("เปิดประมูลเขตไม่ได้: " + auctionErrorText(o.result())));
 			return 0;
@@ -1176,18 +1170,6 @@ public final class ClaimCommands {
 		return 1;
 	}
 
-	private int runAhBuyout(CommandSourceStack src, String id) {
-		ServerPlayer player = src.getPlayer();
-		if (player == null) return 0;
-		AuctionManager.Result r = auctions.buyout(player.getUUID(), player.getGameProfile().name(), id);
-		if (r == AuctionManager.Result.OK) {
-			player.sendSystemMessage(Component.literal("ซื้อทันทีสําเร็จ! ของจะอยู่ในกล่องของ พิมพ์ /mail"));
-		} else {
-			player.sendSystemMessage(Component.literal("ซื้อทันทีไม่ได้: " + auctionErrorText(r)));
-		}
-		return 1;
-	}
-
 	private int runAhCancel(CommandSourceStack src, String id) {
 		ServerPlayer player = src.getPlayer();
 		if (player == null) return 0;
@@ -1207,7 +1189,6 @@ public final class ClaimCommands {
 			case OWN_AUCTION -> "ประมูลรายการของตัวเองไม่ได้";
 			case ALREADY_HIGHEST -> "คุณเป็นผู้ประมูลสูงสุดอยู่แล้ว";
 			case BID_TOO_LOW -> "ราคาต่ำเกินไป";
-			case USE_BUYOUT -> "ราคานี้ถึงขั้นซื้อทันที กรุณาใช้ปุ่มซื้อทันที";
 			case LIMIT_REACHED -> "ลงประมูลครบจำนวนสูงสุดแล้ว หรือกล่องของเต็ม";
 			case INSUFFICIENT -> "ยอดเงินไม่พอ";
 			case FROZEN -> "บัญชีถูกระงับการค้า";

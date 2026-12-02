@@ -135,7 +135,7 @@ class AdminServiceTest {
 		assertTrue(econ.isFrozen(bob));
 
 		String id = auctions.create(new AuctionManager.CreatePlan(alice.toString(), "Alice",
-				ITEM, "minecraft:diamond", 1, "Diamond", 50, null, 24)).auctionId();
+				ITEM, "minecraft:diamond", 1, "Diamond", 50, 24)).auctionId();
 		assertEquals(AuctionManager.Result.FROZEN, auctions.bid(bob, "Bob", id, 50).result());
 
 		assertEquals(AdminService.Result.OK, admin.freeze("Alice", null, "Bob", false, "คืนสิทธิ์"));
@@ -149,7 +149,7 @@ class AdminServiceTest {
 		econ.deposit(bob, 500, "test.give", "");
 		long bobBefore = econ.balance(bob);
 		String id = auctions.create(new AuctionManager.CreatePlan(alice.toString(), "Alice",
-				ITEM, "minecraft:diamond", 1, "Diamond", 100, null, 24)).auctionId();
+				ITEM, "minecraft:diamond", 1, "Diamond", 100, 24)).auctionId();
 		auctions.bid(bob, "Bob", id, 100);
 		assertEquals(100, econ.escrowBalance(id));
 

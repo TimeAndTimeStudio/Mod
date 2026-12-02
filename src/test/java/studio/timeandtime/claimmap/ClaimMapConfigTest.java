@@ -97,20 +97,17 @@ class ClaimMapConfigTest {
 	}
 
 	@Test
-	void adminWriteSettingsDefaultToOffAndRoundTrip(@TempDir Path tmp) throws Exception {
+	void writeRateSettingDefaultsAndRoundTrips(@TempDir Path tmp) throws Exception {
 		Path file = tmp.resolve("timesmp.properties");
 		ClaimMapConfig c = new ClaimMapConfig(file);
 		c.load();
-		assertEquals("", c.statusWebAdminToken, "writes must be off until an admin token is set");
 		assertEquals(3, c.statusWebWriteRatePerSec);
 
-		c.statusWebAdminToken = "s3cret-admin";
 		c.statusWebWriteRatePerSec = 5;
 		c.save();
 
 		ClaimMapConfig reloaded = new ClaimMapConfig(file);
 		reloaded.load();
-		assertEquals("s3cret-admin", reloaded.statusWebAdminToken);
 		assertEquals(5, reloaded.statusWebWriteRatePerSec);
 	}
 }

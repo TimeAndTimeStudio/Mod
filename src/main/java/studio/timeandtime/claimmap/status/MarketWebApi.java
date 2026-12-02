@@ -27,7 +27,7 @@ import java.util.TreeMap;
  *
  * <p>Runs on the HTTP threads and only reads persisted JSONL files; it never
  * touches live Minecraft state. Write endpoints (warehouse listing/auction)
- * will be added behind the admin token in a later phase.
+ * live in {@link WarehouseWriteApi}; this class stays read-only.
  */
 public final class MarketWebApi {
 	private static final DateTimeFormatter CSV_TIME =
@@ -337,7 +337,6 @@ public final class MarketWebApi {
 				o.addProperty("label", a.label);
 				o.addProperty("count", a.count);
 				o.addProperty("startPrice", round2(Money.toEria(a.startPrice)));
-				if (a.buyout != null) o.addProperty("buyout", round2(Money.toEria(a.buyout)));
 				o.addProperty("highBid", round2(Money.toEria(a.highBid)));
 				if (a.highBidderName != null && !a.highBidderName.isBlank()) {
 					o.addProperty("highBidderName", a.highBidderName);

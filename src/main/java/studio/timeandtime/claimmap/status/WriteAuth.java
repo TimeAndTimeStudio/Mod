@@ -6,7 +6,6 @@ import studio.timeandtime.claimmap.ClaimMapConfig;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,10 +14,9 @@ import java.util.function.LongSupplier;
 /**
  * Gates every write (POST) request to the status dashboard.
  *
- * <p>Rules (PLAN section 6):
+ * <p>Rules:
  * <ul>
- *   <li>Writes are off unless {@code statusWebAdminToken} is set → 503.</li>
- *   <li>Token travels only in {@code X-Admin-Token} (never in the query) → 401.</li>
+ *   <li>Writes need no token; the server owner lists/sells/auctions directly.</li>
  *   <li>CSRF: require {@code X-Requested-With: timesmp} → 403; a present
  *       {@code Origin} must be same-origin as {@code Host} → 403.</li>
  *   <li>Only {@code POST} with {@code application/json} → 405 / 415.</li>
@@ -27,7 +25,6 @@ import java.util.function.LongSupplier;
  * The read token ({@code statusWebToken}) is intentionally independent.
  */
 public final class WriteAuth {
-	public static final String HEADER_TOKEN = "X-Admin-Token";
 	public static final String HEADER_CSRF = "X-Requested-With";
 	public static final String CSRF_VALUE = "timesmp";
 	public static final int MAX_BODY_BYTES = 64 * 1024;
@@ -52,22 +49,13 @@ public final class WriteAuth {
 		this.now = now;
 	}
 
-	public String adminToken() {
-		return config.statusWebAdminToken == null ? "" : config.statusWebAdminToken.trim();
-	}
-
-	public boolean enabled() {
-		return !adminToken().isEmpty();
-	}
-
 	public int rateLimitPerSecond() {
 		return Math.max(1, config.statusWebWriteRatePerSec);
 	}
 
 	/** Full check without reading the request body. */
 	public Decision check(HttpExchange exchange) {
-		Decision headers = checkHeaders(adminToken(), exchange.getRequestMethod(),
-				exchange.getRequestHeaders().getFirst(HEADER_TOKEN),
+		Decision headers = checkHeaders(exchange.getRequestMethod(),
 				exchange.getRequestHeaders().getFirst(HEADER_CSRF),
 				exchange.getRequestHeaders().getFirst("Content-Type"),
 				exchange.getRequestHeaders().getFirst("Origin"),
@@ -80,24 +68,17 @@ public final class WriteAuth {
 	}
 
 	/**
-	 * Pure header/token/CSRF validation, separated so unit tests can exercise
-	 * it without a socket.
+	 * Pure header/CSRF validation, separated so unit tests can exercise it
+	 * without a socket.
 	 */
-	public static Decision checkHeaders(String configuredToken, String method, String adminTokenHeader,
-	                                    String requestedWith, String contentType, String origin,
-	                                    String host) {
-		if (configuredToken == null || configuredToken.isBlank()) {
-			return Decision.deny(503, "write disabled");
-		}
+	public static Decision checkHeaders(String method, String requestedWith, String contentType,
+	                                    String origin, String host) {
 		if (!"POST".equalsIgnoreCase(method)) {
 			return Decision.deny(405, "method not allowed");
 		}
 		String ct = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
 		if (!ct.startsWith("application/json")) {
 			return Decision.deny(415, "content-type must be application/json");
-		}
-		if (adminTokenHeader == null || !constantEquals(configuredToken, adminTokenHeader)) {
-			return Decision.deny(401, "unauthorized");
 		}
 		if (requestedWith == null || !CSRF_VALUE.equals(requestedWith)) {
 			return Decision.deny(403, "missing X-Requested-With: timesmp");
@@ -195,11 +176,5 @@ public final class WriteAuth {
 			}
 		}
 		return originHost.equalsIgnoreCase(hostName) && originPort == hostPort;
-	}
-
-	private static boolean constantEquals(String expected, String actual) {
-		byte[] a = expected.getBytes(StandardCharsets.UTF_8);
-		byte[] b = actual.getBytes(StandardCharsets.UTF_8);
-		return MessageDigest.isEqual(a, b);
 	}
 }

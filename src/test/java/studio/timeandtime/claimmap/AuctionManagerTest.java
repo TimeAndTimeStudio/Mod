@@ -62,9 +62,9 @@ class AuctionManagerTest {
 		assertTrue(auctions.validateEscrow());
 	}
 
-	private String list(UUID seller, long start, Long buyout, int hours) {
+	private String list(UUID seller, long start, int hours) {
 		AuctionManager.CreatePlan p = new AuctionManager.CreatePlan(seller.toString(), "seller",
-				ITEM, "minecraft:diamond", 3, "Diamond", start, buyout, hours);
+				ITEM, "minecraft:diamond", 3, "Diamond", start, hours);
 		AuctionManager.CreateOutcome o = auctions.create(p);
 		assertEquals(AuctionManager.Result.OK, o.result());
 		assertNotNull(o.auctionId());
@@ -82,7 +82,7 @@ class AuctionManagerTest {
 		long aliceBefore = econ.balance(alice);
 		long bobBefore = econ.balance(bob);
 		long carolBefore = econ.balance(carol);
-		String id = list(alice, 100, null, 24);
+		String id = list(alice, 100, 24);
 
 		AuctionManager.BidOutcome b1 = auctions.bid(bob, "Bob", id, 100);
 		assertEquals(AuctionManager.Result.OK, b1.result());
@@ -114,7 +114,7 @@ class AuctionManagerTest {
 		econ.deposit(bob, 500, "test.give", "");
 		long aliceBefore = econ.balance(alice);
 		long bobBefore = econ.balance(bob);
-		String id = list(alice, 100, null, 24);
+		String id = list(alice, 100, 24);
 
 		assertEquals(AuctionManager.Result.OK, auctions.bid(bob, "Bob", id, 100).result());
 
@@ -135,7 +135,7 @@ class AuctionManagerTest {
 
 	@Test
 	void closeNowWithoutBidsJustExpiresAndReturnsTheItem() {
-		String id = list(alice, 100, null, 24);
+		String id = list(alice, 100, 24);
 
 		assertEquals(AuctionManager.Result.OK, auctions.closeNow(id));
 
@@ -148,9 +148,9 @@ class AuctionManagerTest {
 	@Test
 	void cellAuctionTransfersOwnershipWhenTheTimerEnds() {
 		econ.deposit(bob, 500, "test.give", "");
-		AuctionManager.CreateOutcome out = auctions.createCellAuction("4,4", 100, null, 1);
+		AuctionManager.CreateOutcome out = auctions.createCellAuction("4,4", 100, 1);
 		assertEquals(AuctionManager.Result.OK, out.result());
-		assertEquals(AuctionManager.Result.ALREADY_LISTED, auctions.createCellAuction("4,4", 100, null, 1).result());
+		assertEquals(AuctionManager.Result.ALREADY_LISTED, auctions.createCellAuction("4,4", 100, 1).result());
 
 		assertEquals(AuctionManager.Result.OK, auctions.bid(bob, "Bob", out.auctionId(), 100).result());
 		assertTrue(regions.get("4,4") == null, "bidding must not transfer the cell before the timer ends");
@@ -167,39 +167,16 @@ class AuctionManagerTest {
 	}
 
 	@Test
-	void cellAuctionBuyoutTransfersImmediately() {
-		econ.deposit(bob, 500, "test.give", "");
-		econ.deposit(carol, 500, "test.give", "");
-		AuctionManager.CreateOutcome out = auctions.createCellAuction("5,5", 100, 200L, 2);
-		assertEquals(AuctionManager.Result.OK, out.result());
-
-		assertEquals(AuctionManager.Result.OK, auctions.buyout(bob, "Bob", out.auctionId()));
-		assertEquals("Bob", regions.get("5,5").ownerName);
-		assertEquals(AuctionManager.Result.CLOSED, auctions.buyout(carol, "Carol", out.auctionId()));
-		assertEquals(0L, invariant());
-	}
-
-	@Test
 	void cellAuctionRejectsBidsFromTheCurrentOwner() {
 		assertTrue(regions.assign("6,6", bob.toString(), "Bob"));
-		AuctionManager.CreateOutcome out = auctions.createCellAuction("6,6", 100, null, 2);
+		AuctionManager.CreateOutcome out = auctions.createCellAuction("6,6", 100, 2);
 		assertEquals(AuctionManager.Result.OK, out.result());
 		assertEquals(AuctionManager.Result.ALREADY_OWNER, auctions.bid(bob, "Bob", out.auctionId(), 100).result());
 	}
 
 	@Test
-	void cellAuctionAllowsStartPriceEqualToBuyout() {
-		AuctionManager.CreateOutcome out = auctions.createCellAuction("9,9", 100_000L, 100_000L, 24);
-		assertEquals(AuctionManager.Result.OK, out.result());
-		AuctionManager.Auction a = auctions.find(out.auctionId());
-		assertNotNull(a);
-		assertEquals(100_000L, a.startPrice);
-		assertEquals(100_000L, a.buyout);
-	}
-
-	@Test
 	void expireWithoutBidsReturnsTheItemToTheSeller() {
-		String id = list(alice, 50, null, 1);
+		String id = list(alice, 50, 1);
 		clock += 2L * 3_600_000L;
 		auctions.closeExpired(clock);
 
@@ -214,7 +191,7 @@ class AuctionManagerTest {
 	@Test
 	void rejectsInvalidBidsWithoutTakingMoney() {
 		econ.deposit(bob, 500, "test.give", "");
-		String id = list(alice, 100, 300L, 24);
+		String id = list(alice, 100, 24);
 
 		assertEquals(AuctionManager.Result.BID_TOO_LOW, auctions.bid(bob, "Bob", id, 99).result());
 		assertEquals(0, econ.escrowBalance(id));
@@ -224,40 +201,19 @@ class AuctionManagerTest {
 		assertEquals(AuctionManager.Result.OK, auctions.bid(bob, "Bob", id, 100).result());
 		assertEquals(AuctionManager.Result.ALREADY_HIGHEST, auctions.bid(bob, "Bob", id, 120).result());
 		assertEquals(AuctionManager.Result.BID_TOO_LOW, auctions.bid(carol, "Carol", id, 104).result());
-		assertEquals(AuctionManager.Result.USE_BUYOUT, auctions.bid(carol, "Carol", id, 300).result());
-		assertEquals(0L, invariant());
-	}
-
-	@Test
-	void buyoutRefundsThePreviousLeaderAndPaysTheSeller() {
-		econ.deposit(bob, 500, "test.give", "");
-		econ.deposit(carol, 500, "test.give", "");
-		long aliceBefore = econ.balance(alice);
-		long bobBefore = econ.balance(bob);
-		long carolBefore = econ.balance(carol);
-		String id = list(alice, 100, 300L, 24);
-
-		assertEquals(AuctionManager.Result.OK, auctions.bid(bob, "Bob", id, 100).result());
-		assertEquals(AuctionManager.Result.OK, auctions.buyout(carol, "Carol", id));
-		assertEquals(bobBefore, econ.balance(bob), "previous leader is refunded in full");
-		assertEquals(carolBefore - 300, econ.balance(carol));
-		assertEquals(aliceBefore + 300 - 15, econ.balance(alice));
-		assertEquals(0L, econ.escrowBalance(id));
-		AuctionManager.Auction a = auctions.find(id);
-		assertEquals(AuctionManager.SOLD, a.status);
-		assertTrue(mailbox.exists(carol, "mb_au_" + id + "_winner"));
+		assertEquals(AuctionManager.Result.OK, auctions.bid(carol, "Carol", id, 300).result());
 		assertEquals(0L, invariant());
 	}
 
 	@Test
 	void cancelRulesAndRefund() {
-		String id = list(alice, 100, null, 24);
+		String id = list(alice, 100, 24);
 		assertEquals(AuctionManager.Result.FORBIDDEN, auctions.cancel(bob, false, id));
 		auctions.bid(bob, "Bob", id, 100);
 		assertEquals(AuctionManager.Result.HAS_BIDS, auctions.cancel(alice, false, id));
 		assertEquals(0L, invariant());
 
-		String id2 = list(alice, 20, null, 24);
+		String id2 = list(alice, 20, 24);
 		assertEquals(AuctionManager.Result.OK, auctions.cancel(alice, false, id2));
 		assertTrue(mailbox.exists(alice, "mb_au_" + id2 + "_return"));
 		assertEquals(0L, econ.escrowBalance(id2));
@@ -266,7 +222,7 @@ class AuctionManagerTest {
 	@Test
 	void aLateBidExtendsTheEndTimeAgainstSniping() {
 		econ.deposit(bob, 500, "test.give", "");
-		String id = list(alice, 100, null, 1);
+		String id = list(alice, 100, 1);
 		long endsAt = auctions.find(id).endsAt;
 		clock = endsAt - 30_000L;
 
@@ -279,7 +235,7 @@ class AuctionManagerTest {
 	void settlingTwiceChangesNothing() {
 		econ.deposit(bob, 500, "test.give", "");
 		long aliceBefore = econ.balance(alice);
-		String id = list(alice, 100, null, 24);
+		String id = list(alice, 100, 24);
 		auctions.bid(bob, "Bob", id, 100);
 
 		clock += 25L * 3_600_000L;
@@ -301,7 +257,7 @@ class AuctionManagerTest {
 	@Test
 	void retriesDeliveryAfterACrashBetweenPayoutAndDelivery() {
 		econ.deposit(bob, 500, "test.give", "");
-		String id = list(alice, 100, null, 24);
+		String id = list(alice, 100, 24);
 		auctions.bid(bob, "Bob", id, 100);
 
 		AuctionManager.Auction a = auctions.find(id);
@@ -332,14 +288,14 @@ class AuctionManagerTest {
 		cfg.auctionListFeePercent = 2;
 		econ.deposit(alice, 200, "test.give", "");
 		long before = econ.balance(alice);
-		String id = list(alice, 100, null, 24);
+		String id = list(alice, 100, 24);
 		assertEquals(before - 2, econ.balance(alice), "ceil(2% of 100)");
 		assertEquals(0L, invariant());
 
-		list(alice, 10, null, 24);
-		list(alice, 10, null, 24);
+		list(alice, 10, 24);
+		list(alice, 10, 24);
 		AuctionManager.CreatePlan p = new AuctionManager.CreatePlan(alice.toString(), "Alice",
-				ITEM, "minecraft:diamond", 3, "Diamond", 10, null, 24);
+				ITEM, "minecraft:diamond", 3, "Diamond", 10, 24);
 		assertEquals(AuctionManager.Result.LIMIT_REACHED, auctions.create(p).result());
 		assertEquals(3, auctions.all().size());
 		assertNotNull(auctions.find(id));
@@ -353,7 +309,7 @@ class AuctionManagerTest {
 
 		assertTrue(broken.isDisabled());
 		assertEquals(AuctionManager.Result.DISABLED, broken.create(new AuctionManager.CreatePlan(
-				alice.toString(), "Alice", ITEM, "minecraft:diamond", 3, "Diamond", 10, null, 24)).result());
+				alice.toString(), "Alice", ITEM, "minecraft:diamond", 3, "Diamond", 10, 24)).result());
 		try (var stream = Files.newDirectoryStream(tmp, "auctions.json.corrupt-*")) {
 			assertTrue(stream.iterator().hasNext());
 		}
@@ -365,7 +321,7 @@ class AuctionManagerTest {
 
 	@Test
 	void escrowMismatchAtStartupDisablesTheMarket() throws Exception {
-		String id = list(alice, 100, null, 24);
+		String id = list(alice, 100, 24);
 		econ.apply(List.of(new Move(Acct.player(alice), Acct.escrow(id), 5, "test", id)), true);
 
 		AuctionManager reloaded = new AuctionManager(tmp, cfg, econ, mailbox, () -> clock);
@@ -378,15 +334,11 @@ class AuctionManagerTest {
 		long before = econ.balance(alice);
 		for (long start : new long[]{0, -1, EconomyManager.MAX_MONEY + 1}) {
 			AuctionManager.CreatePlan p = new AuctionManager.CreatePlan(alice.toString(), "Alice",
-					ITEM, "minecraft:diamond", 3, "Diamond", start, null, 24);
+					ITEM, "minecraft:diamond", 3, "Diamond", start, 24);
 			assertEquals(AuctionManager.Result.BAD_REQUEST, auctions.create(p).result(), "start=" + start);
 		}
-		AuctionManager.CreatePlan cheapBuyout = new AuctionManager.CreatePlan(alice.toString(), "Alice",
-				ITEM, "minecraft:diamond", 3, "Diamond", 100, 100L, 24);
-		assertEquals(AuctionManager.Result.BAD_REQUEST, auctions.create(cheapBuyout).result(),
-				"buyout must be strictly above the start price");
 		AuctionManager.CreatePlan tooLong = new AuctionManager.CreatePlan(alice.toString(), "Alice",
-				ITEM, "minecraft:diamond", 3, "Diamond", 100, null, cfg.auctionMaxHours + 1);
+				ITEM, "minecraft:diamond", 3, "Diamond", 100, cfg.auctionMaxHours + 1);
 		assertEquals(AuctionManager.Result.BAD_REQUEST, auctions.create(tooLong).result());
 		assertEquals(0, auctions.all().size());
 		assertEquals(before, econ.balance(alice));
@@ -396,7 +348,7 @@ class AuctionManagerTest {
 	void concurrentBidsKeepOneLeaderAndExactEscrow() throws Exception {
 		econ.deposit(bob, 100_000, "test.give", "");
 		econ.deposit(carol, 100_000, "test.give", "");
-		String id = list(alice, 100, null, 72);
+		String id = list(alice, 100, 72);
 
 		int threads = 24;
 		ExecutorService pool = Executors.newFixedThreadPool(8);
@@ -432,7 +384,7 @@ class AuctionManagerTest {
 	@Test
 	void oneEriaAuctionPaysAFivePercentFeeInMinorUnits() {
 		long aliceBefore = econ.balance(alice);
-		String id = list(alice, 100, null, 24);           // 1.00 eria
+		String id = list(alice, 100, 24);           // 1.00 eria
 		assertEquals(AuctionManager.Result.OK, auctions.bid(bob, "Bob", id, 100).result());
 
 		clock += 25L * 3_600_000L;

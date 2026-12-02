@@ -115,14 +115,16 @@ class PlayerMarketTest {
 		ConsignmentManager.Entry taken = consignments.take(entry.id);
 		assertNotNull(taken);
 		AuctionManager.CreateOutcome created = auctions.createServerAuction(
-				taken.itemJson, taken.itemId, taken.count, taken.label, 100, 300L, 24);
+				taken.itemJson, taken.itemId, taken.count, taken.label, 100, 24);
 		assertEquals(AuctionManager.Result.OK, created.result());
 		assertTrue(auctions.find(created.auctionId()).serverOwned);
 		assertEquals(0, consignments.pending().size());
 
 		long aliceBefore = econ.balance(alice);
 		long bobBefore = econ.balance(bob);
-		assertEquals(AuctionManager.Result.OK, auctions.buyout(bob, "Bob", created.auctionId()));
+		assertEquals(AuctionManager.Result.OK, auctions.bid(bob, "Bob", created.auctionId(), 300).result());
+		clock += 25L * 3_600_000L;
+		auctions.closeExpired(clock);
 		assertEquals(bobBefore - 300, econ.balance(bob));
 		assertEquals(aliceBefore, econ.balance(alice), "server auctions do not pay a player seller");
 		assertEquals(1, mailbox.count(bob));
@@ -131,7 +133,7 @@ class PlayerMarketTest {
 		ConsignmentManager.Entry second = consignments.add(new ConsignmentManager.Plan(
 				alice.toString(), "Alice", ITEM, "minecraft:diamond", 4, "Diamond"));
 		AuctionManager.CreateOutcome again = auctions.createServerAuction(
-				second.itemJson, second.itemId, second.count, second.label, 100, null, 24);
+				second.itemJson, second.itemId, second.count, second.label, 100, 24);
 		assertEquals(AuctionManager.Result.OK, again.result());
 		assertEquals(AuctionManager.Result.OK, auctions.adminCancel(again.auctionId()));
 		assertFalse(consignments.pending().isEmpty());
