@@ -302,33 +302,71 @@ cat > run.sh <<'EOF'
 # The heap is split so the JVM leaves headroom for the OS. Override any time:
 #   XMS=4G XMX=5G ./run.sh
 # GC flags: Aikar's flags (https://mcflags.emc.gs).
+#
+# This is a supervisor loop: when the server exits it starts again, so the
+# in-game auto-restart (every autoRestartHours) and crash recovery both work.
+# To stop for good run ./stop.sh (or `touch .timesmp-no-restart` then stop).
 XMS="${XMS:-__XMS__}"
 XMX="${XMX:-__XMX__}"
 cd "$(dirname "$0")"
-exec java -Xms"$XMS" -Xmx"$XMX" \
-  -XX:+UseG1GC \
-  -XX:+ParallelRefProcEnabled \
-  -XX:MaxGCPauseMillis=200 \
-  -XX:+UnlockExperimentalVMOptions \
-  -XX:+DisableExplicitGC \
-  -XX:+AlwaysPreTouch \
-  -XX:G1NewSizePercent=30 \
-  -XX:G1MaxNewSizePercent=40 \
-  -XX:G1HeapRegionSize=8M \
-  -XX:G1ReservePercent=20 \
-  -XX:G1HeapWastePercent=5 \
-  -XX:G1MixedGCCountTarget=4 \
-  -XX:InitiatingHeapOccupancyPercent=15 \
-  -XX:G1MixedGCLiveThresholdPercent=90 \
-  -XX:G1RSetUpdatingPauseTimePercent=5 \
-  -XX:+PerfDisableSharedMem \
-  -XX:MaxTenuringThreshold=1 \
-  -Dusing.aikars.flags=https://mcflags.emc.gs \
-  -Daikars.new.flags=true \
-  -jar server.jar nogui
+FLAG=".timesmp-no-restart"
+fails=0
+while true; do
+  started=$(date +%s)
+  java -Xms"$XMS" -Xmx"$XMX" \
+    -XX:+UseG1GC \
+    -XX:+ParallelRefProcEnabled \
+    -XX:MaxGCPauseMillis=200 \
+    -XX:+UnlockExperimentalVMOptions \
+    -XX:+DisableExplicitGC \
+    -XX:+AlwaysPreTouch \
+    -XX:G1NewSizePercent=30 \
+    -XX:G1MaxNewSizePercent=40 \
+    -XX:G1HeapRegionSize=8M \
+    -XX:G1ReservePercent=20 \
+    -XX:G1HeapWastePercent=5 \
+    -XX:G1MixedGCCountTarget=4 \
+    -XX:InitiatingHeapOccupancyPercent=15 \
+    -XX:G1MixedGCLiveThresholdPercent=90 \
+    -XX:G1RSetUpdatingPauseTimePercent=5 \
+    -XX:+PerfDisableSharedMem \
+    -XX:MaxTenuringThreshold=1 \
+    -Dusing.aikars.flags=https://mcflags.emc.gs \
+    -Daikars.new.flags=true \
+    -jar server.jar nogui
+  code=$?
+  if [ -f "$FLAG" ]; then
+    rm -f "$FLAG"
+    echo "[run] stop requested - not restarting"
+    exit "$code"
+  fi
+  elapsed=$(( $(date +%s) - started ))
+  if [ "$elapsed" -lt 60 ]; then fails=$((fails+1)); else fails=0; fi
+  if [ "$fails" -ge 10 ]; then
+    echo "[run] server exited quickly ${fails}x - giving up to avoid a crash loop"
+    exit 1
+  fi
+  echo "[run] server exited (code $code) after ${elapsed}s - restarting in 5s..."
+  sleep 5
+done
 EOF
 sed -i -e "s/__XMS__/$XMS/" -e "s/__XMX__/$XMX/" run.sh
 chmod +x run.sh
+
+cat > stop.sh <<'EOF'
+#!/usr/bin/env bash
+# Stop the server for good (no auto-restart). Start it again later with ./run.sh.
+cd "$(dirname "$0")"
+touch .timesmp-no-restart
+SESSION="${TMUX_SESSION:-mc}"
+if command -v tmux >/dev/null 2>&1 && tmux has-session -t "$SESSION" 2>/dev/null; then
+  tmux send-keys -t "$SESSION" stop C-m
+  echo "[stop] sent 'stop' to tmux session '$SESSION' - it will NOT auto-restart"
+else
+  echo "[stop] no tmux session '$SESSION'; set the flag and stop the server yourself"
+fi
+EOF
+chmod +x stop.sh
 
 # ---------------------------------------------------------------------------
 # Done
@@ -345,6 +383,9 @@ echo "  cd \"$SERVER_DIR\" && ./run.sh"
 echo
 echo "Heap is set in run.sh (Xms=$XMS Xmx=$XMX). Override at start:"
 echo "  XMS=4G XMX=5G ./run.sh"
+echo
+echo "Auto-restart: every 6h by default (autoRestartHours in config/timesmp/timesmp.properties)."
+echo "  ./run.sh  starts it and keeps it running; ./stop.sh stops it for good (no restart)."
 echo
 echo "The server is OPEN (no whitelist) with no common/spawn area:"
 echo "  players can claim land at every point (spawn-protection=0, spawnProtectedCells=0)."

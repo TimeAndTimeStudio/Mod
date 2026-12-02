@@ -41,6 +41,8 @@ fi
 command -v java >/dev/null 2>&1 || die "java not found (set JAVA_HOME)"
 
 start_server() {
+  # Clear any "do not restart" flag so the supervisor loop stays up.
+  rm -f "$SERVER_DIR/.timesmp-no-restart"
   if tmux has-session -t "$SESSION" 2>/dev/null; then
     log "tmux session '$SESSION' already exists - not starting another"
     return 0
@@ -54,6 +56,8 @@ stop_server() {
     log "server is not running in tmux session '$SESSION'"
     return 0
   fi
+  # run.sh is a supervisor loop; this flag tells it not to relaunch the JVM.
+  touch "$SERVER_DIR/.timesmp-no-restart"
   log "stopping server (saving the world; this can take ~30s)"
   tmux send-keys -t "$SESSION" "stop" C-m || true
   for i in $(seq 1 180); do

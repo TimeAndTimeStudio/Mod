@@ -154,6 +154,7 @@ public class ClaimMap implements ModInitializer {
 	private StatusHttpServer statusHttpServer;
 	private ModrinthUpdater modrinthUpdater;
 	private ModUpdateService modUpdateService;
+	private AutoRestartScheduler autoRestart;
 	private AuthGate authGate;
 	private ScheduledExecutorService backupExecutor;
 	private ScheduledExecutorService priceExecutor;
@@ -296,6 +297,7 @@ public class ClaimMap implements ModInitializer {
 				config.statusModrinthGameVersion, config.statusModrinthLoader);
 		modUpdateService = new ModUpdateService(config,
 				net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("mods"));
+		autoRestart = new AutoRestartScheduler(config, () -> this.server);
 		statusHttpServer = new StatusHttpServer(config, statusCollector, statusHistory,
 				new MarketWebApi(config, salesTracker, priceHistory, warehouse, serverMarket, auctions, noticeStore, purchasesTracker), audit,
 				new WarehouseWriteApi(warehouseAdmin, config),
@@ -315,11 +317,13 @@ public class ClaimMap implements ModInitializer {
 			auctions.closeExpired(System.currentTimeMillis());
 			if (statusCollector != null) statusCollector.attach(server);
 			if (statusHttpServer != null) statusHttpServer.start();
+			if (autoRestart != null) autoRestart.start();
 			if (discordBridge != null) discordBridge.start();
 			LOGGER.info("[timesmp] Started (in-game GUI only; see config/timesmp/timesmp.properties)");
 		});
 
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			if (autoRestart != null) autoRestart.shutdown();
 			if (discordBridge != null) discordBridge.stop();
 			if (statusHttpServer != null) statusHttpServer.stop();
 			if (modrinthUpdater != null) modrinthUpdater.shutdown();

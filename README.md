@@ -47,7 +47,7 @@
 - โหลดม็อดสร้างโลกสำหรับโลกหลัก (lithostitched + tectonic) สำหรับ 26.3
 - โหลดม็อดเสริม (sit + otterlib) สำหรับ 26.3
 - โหลดโลก `lobby` จาก `world-lobby-2026-11-17.zip` ไปวางที่ `worlds/lobby` และล้างข้อมูลผู้เล่นทั้งหมด (player data / advancements / stats)
-- สร้าง `run.sh` พร้อม Aikar G1 flags และแยก heap (`Xms` ~2/3 ของ `Xmx`) ให้เหลือแรมให้ OS
+- สร้าง `run.sh` (supervisor loop: เซิร์ฟเวอร์รีสตาร์ทตัวเองทุก 6 ชั่วโมง และกู้คืนเมื่อแครช) พร้อม Aikar G1 flags และแยก heap (`Xms` ~2/3 ของ `Xmx`) ให้เหลือแรมให้ OS — หยุดถาวรด้วย `./stop.sh`
 - เขียน `server.properties` ด้วย `sync-chunk-writes=false` (ลด I/O stall) และค่าอื่นของ Time SMP
 - ใช้ Java 25+ (ตรงกับ `build.gradle` release = 25) และติดตั้งให้อัตโนมัติผ่าน dnf เมื่อยังไม่มี
 
@@ -65,9 +65,10 @@
 
 ### ค่า performance ที่สําคัญ
 
-- `run.sh`: `-Xms4G -Xmx5G` + Aikar G1 flags (ปรับได้ด้วย `XMS=`/`XMX=`)
+- `run.sh`: `-Xms4G -Xmx5G` + Aikar G1 flags (ปรับได้ด้วย `XMS=`/`XMX=`) และเป็น supervisor loop ที่รีสตาร์ท JVM ให้อัตโนมัติ
 - `server.properties`: `sync-chunk-writes=false`
 - `config/timesmp/timesmp.properties`: `worldIdleUnloadSeconds=300` (โลกที่ไม่ใช่ lobby จะถูก unload เมื่อว่าง 5 นาที), `worldScanSeconds=30`
+- `config/timesmp/timesmp.properties`: `autoRestartHours=6` (รีสตาร์ทตัวเองทุก 6 ชม.), `autoRestartWarnSeconds=60` (นับถอยหลังในแชทก่อนรี); ตั้ง `autoRestartHours=0` เพื่อปิด
 
 ### PvP ในเขตที่ดิน
 

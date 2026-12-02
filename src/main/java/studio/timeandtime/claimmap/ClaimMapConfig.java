@@ -174,6 +174,16 @@ public final class ClaimMapConfig {
 	/** Download timeout for the update source. */
 	public int statusModUpdateTimeoutSeconds = 60;
 
+	/**
+	 * Periodic automatic restart. The server broadcasts a countdown and then runs
+	 * {@code stop}; the generated {@code run.sh} supervisor loop starts it again,
+	 * so this becomes a restart. Set {@link #autoRestartHours} to 0 to disable.
+	 */
+	public boolean autoRestartEnabled = true;
+	public int autoRestartHours = 6;
+	/** Start the chat countdown this many seconds before restart; 0 = silent. */
+	public int autoRestartWarnSeconds = 60;
+
 	/** Discord bridge (off by default: token + guild + channel must be set). */
 	public boolean discordEnabled = false;
 	public String discordBotToken = "";
@@ -421,6 +431,9 @@ public final class ClaimMapConfig {
 		statusModUpdateEnabled = getBool("statusModUpdateEnabled", statusModUpdateEnabled);
 		statusModUpdateUrl = props.getProperty("statusModUpdateUrl", statusModUpdateUrl).trim();
 		statusModUpdateTimeoutSeconds = getInt("statusModUpdateTimeoutSeconds", statusModUpdateTimeoutSeconds, 10, 600);
+		autoRestartEnabled = getBool("autoRestartEnabled", autoRestartEnabled);
+		autoRestartHours = getInt("autoRestartHours", autoRestartHours, 0, 168);
+		autoRestartWarnSeconds = getInt("autoRestartWarnSeconds", autoRestartWarnSeconds, 0, 600);
 		discordEnabled = getBool("discordEnabled", discordEnabled);
 		discordBotToken = props.getProperty("discordBotToken", discordBotToken).trim();
 		discordGuildId = props.getProperty("discordGuildId", discordGuildId).trim();
@@ -497,6 +510,7 @@ public final class ClaimMapConfig {
 				"statusModrinthGameVersion", "statusModrinthLoader", "statusModrinthTimeoutSeconds",
 				"statusModUpdateEnabled", "statusModUpdateUrl",
 				"statusModUpdateTimeoutSeconds",
+				"autoRestartEnabled", "autoRestartHours", "autoRestartWarnSeconds",
 				"warehouseAggregatePlain", "warehouseShardMaxEntries",
 				"chatNotifyMarket", "chatNotifyOutbid", "webNotifyServerSales",
 				"chatNotifyThrottleSeconds", "marketNoticeKeepDays",
@@ -584,6 +598,9 @@ public final class ClaimMapConfig {
 					case "statusModUpdateEnabled" -> Boolean.toString(statusModUpdateEnabled);
 					case "statusModUpdateUrl" -> statusModUpdateUrl;
 					case "statusModUpdateTimeoutSeconds" -> Integer.toString(statusModUpdateTimeoutSeconds);
+					case "autoRestartEnabled" -> Boolean.toString(autoRestartEnabled);
+					case "autoRestartHours" -> Integer.toString(autoRestartHours);
+					case "autoRestartWarnSeconds" -> Integer.toString(autoRestartWarnSeconds);
 					case "warehouseAggregatePlain" -> Boolean.toString(warehouseAggregatePlain);
 					case "warehouseShardMaxEntries" -> Integer.toString(warehouseShardMaxEntries);
 					case "chatNotifyMarket" -> Boolean.toString(chatNotifyMarket);
@@ -697,6 +714,9 @@ public final class ClaimMapConfig {
 		props.setProperty("statusModUpdateEnabled", Boolean.toString(statusModUpdateEnabled));
 		props.setProperty("statusModUpdateUrl", statusModUpdateUrl);
 		props.setProperty("statusModUpdateTimeoutSeconds", Integer.toString(statusModUpdateTimeoutSeconds));
+		props.setProperty("autoRestartEnabled", Boolean.toString(autoRestartEnabled));
+		props.setProperty("autoRestartHours", Integer.toString(autoRestartHours));
+		props.setProperty("autoRestartWarnSeconds", Integer.toString(autoRestartWarnSeconds));
 		props.setProperty("discordEnabled", Boolean.toString(discordEnabled));
 		props.setProperty("discordBotToken", discordBotToken);
 		props.setProperty("discordGuildId", discordGuildId);
