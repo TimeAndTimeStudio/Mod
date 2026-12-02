@@ -59,6 +59,7 @@ public final class ClaimCommands {
 	private final HomeManager homeManager;
 	private final studio.timeandtime.claimmap.world.WorldManager worldManager;
 	private final PlayerMarket playerMarket;
+	private final SalesTracker salesTracker;
 	private final Map<UUID, SellAllPlan> sellAllPlans = new HashMap<>();
 
 	private record SellAllPlan(Map<String, Integer> items, long expiresAt) {
@@ -91,6 +92,15 @@ public final class ClaimCommands {
 			AuctionManager auctions, PriceService prices, AdminService admin, TeleportManager teleports,
 			HomeManager homeManager, studio.timeandtime.claimmap.world.WorldManager worldManager,
 			PlayerMarket playerMarket) {
+		this(regions, links, accounts, config, economy, authGate, shop, mailbox, auctions, prices, admin,
+				teleports, homeManager, worldManager, playerMarket, null);
+	}
+
+	public ClaimCommands(RegionManager regions, LinkManager links, AccountManager accounts, ClaimMapConfig config,
+			EconomyManager economy, AuthGate authGate, ShopManager shop, MailboxManager mailbox,
+			AuctionManager auctions, PriceService prices, AdminService admin, TeleportManager teleports,
+			HomeManager homeManager, studio.timeandtime.claimmap.world.WorldManager worldManager,
+			PlayerMarket playerMarket, SalesTracker salesTracker) {
 		this.regions = regions;
 		this.links = links;
 		this.accounts = accounts;
@@ -106,6 +116,7 @@ public final class ClaimCommands {
 		this.homeManager = homeManager;
 		this.worldManager = worldManager;
 		this.playerMarket = playerMarket;
+		this.salesTracker = salesTracker;
 	}
 
 	public void register() {			CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> {
@@ -128,7 +139,17 @@ public final class ClaimCommands {
 					.then(Commands.literal("money")
 							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_MONEY)))
 					.then(Commands.literal("bal")
-							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_MONEY))));
+							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_MONEY)))
+					.then(Commands.literal("walked")
+							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_WALKED)))
+					.then(Commands.literal("walk")
+							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_WALKED)))
+					.then(Commands.literal("distance")
+							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_WALKED)))
+					.then(Commands.literal("sales")
+							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_SALES)))
+					.then(Commands.literal("sell")
+							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_SALES))));
 
 			dispatcher.register(Commands.literal("pay").requires(src -> src.getPlayer() != null)
 					.then(Commands.argument("player", StringArgumentType.word())
@@ -338,8 +359,15 @@ public final class ClaimCommands {
 			dispatcher.register(Commands.literal("map").requires(src -> src.getPlayer() != null)
 					.executes(ctx -> runClaimMapGui(ctx.getSource())));
 
-			dispatcher.register(Commands.literal("help").requires(src -> src.getPlayer() != null)
-					.executes(ctx -> runHelpGui(ctx.getSource())));
+			dispatcher.register(Commands.literal("help")
+					.executes(ctx -> runHelp(ctx.getSource(), null))
+					.then(Commands.argument("command", StringArgumentType.word())
+							.suggests((ctx, builder) -> {
+								for (String name : HelpGui.names()) builder.suggest(name);
+								return builder.buildFuture();
+							})
+							.executes(ctx -> runHelp(ctx.getSource(),
+									StringArgumentType.getString(ctx, "command")))));
 
 			dispatcher.register(Commands.literal("tpa").requires(src -> src.getPlayer() != null)
 					.executes(ctx -> runTpaGui(ctx.getSource()))
@@ -561,12 +589,12 @@ public final class ClaimCommands {
 	private int runScoreboard(CommandSourceStack src, int page) {
 		ServerPlayer player = src.getPlayer();
 		if (player != null) {
-			ScoreboardGui.open(player, accounts, economy, config, page, 0);
+			ScoreboardGui.open(player, accounts, economy, config, salesTracker, page, 0);
 			return 1;
 		}
 		// Console / command blocks cannot open a chest GUI, so print the same
 		// ranking as chat lines instead.
-		for (Component line : ScoreboardGui.textRanking(accounts, economy, config, page)) {
+		for (Component line : ScoreboardGui.textRanking(accounts, economy, config, salesTracker, page)) {
 			src.sendSuccess(() -> line, false);
 		}
 		return 1;
@@ -919,14 +947,30 @@ public final class ClaimCommands {
 		return 1;
 	}
 
-	private int runHelpGui(CommandSourceStack src) {
+	private int runHelp(CommandSourceStack src, String command) {
 		ServerPlayer player = src.getPlayer();
-		if (player == null) return 0;
-		if (authGate != null && !authGate.isAuthed(player.getUUID())) {
+		if (player != null && authGate != null && !authGate.isAuthed(player.getUUID())) {
 			src.sendFailure(Component.literal("§cกรุณายืนยันตัวตนก่อน (ใส่รหัสผ่านในหน้าต่างที่ขึ้นมาเมื่อเข้าเกม)"));
 			return 0;
 		}
-		HelpGui.open(player, regions, config, economy, prices, shop, auctions, mailbox);
+		if (command == null) {
+			if (player != null) {
+				HelpGui.open(player, regions, config, economy, prices, shop, auctions, mailbox);
+				return 1;
+			}
+			src.sendSuccess(() -> Component.literal("§6=== Time SMP Help ==="), false);
+			src.sendSuccess(() -> Component.literal("§7คำสั่ง: §b/"
+					+ String.join("§7, §b/", HelpGui.names())), false);
+			src.sendSuccess(() -> Component.literal("§eใช้ §b/help <คำสั่ง> §eเพื่อดูรายละเอียด"), false);
+			return 1;
+		}
+		if (player != null) {
+			HelpGui.openDetail(player, command, config);
+		} else {
+			for (Component line : HelpGui.textHelp(command, config)) {
+				src.sendSuccess(() -> line, false);
+			}
+		}
 		return 1;
 	}
 

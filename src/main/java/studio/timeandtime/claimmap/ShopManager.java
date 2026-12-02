@@ -82,7 +82,9 @@ public final class ShopManager {
 
 	private volatile AuctionManager auctions;
 	private volatile SalesTracker salesTracker;
+	private volatile PurchaseTracker purchases;
 	private volatile AccountManager accounts;
+	private volatile ServerWarehouse warehouse;
 
 	/** Market-wide kill switch: a corrupt auctions.json also stops the shop (R6). */
 	public void attachAuctions(AuctionManager auctions) {
@@ -91,6 +93,15 @@ public final class ShopManager {
 
 	public void attachSalesTracker(SalesTracker salesTracker) {
 		this.salesTracker = salesTracker;
+	}
+
+	public void attachPurchases(PurchaseTracker purchases) {
+		this.purchases = purchases;
+	}
+
+	/** Everything players sell to the server is kept in the server warehouse. */
+	public void attachWarehouse(ServerWarehouse warehouse) {
+		this.warehouse = warehouse;
 	}
 
 	public void attachAccounts(AccountManager accounts) {
@@ -205,6 +216,10 @@ public final class ShopManager {
 
 	/** Charges the buyer then fills the mailbox, rolling back on a surprise failure. */
 	public BuyOutcome commitBuy(UUID buyer, BuyPlan plan) {
+		return commitBuy(buyer, null, plan);
+	}
+
+	public BuyOutcome commitBuy(UUID buyer, String buyerName, BuyPlan plan) {
 		if (plan == null || plan.result() != Result.OK) {
 			Result r = plan == null ? Result.IO_ERROR : plan.result();
 			return new BuyOutcome(r, 0, 0, economy.balance(buyer), mailbox.count(buyer));
@@ -249,6 +264,11 @@ public final class ShopManager {
 			}
 			recordUsage(buyer, plan.itemId(), plan.qty());
 			prices.recordBuy(plan.itemId(), plan.qty());
+			PurchaseTracker p = purchases;
+			if (p != null) {
+				p.record(buyer, buyerName, null, ConsignmentManager.SERVER,
+						plan.itemId(), plan.itemId(), plan.qty(), plan.total(), "shop", plan.ref());
+			}
 			return new BuyOutcome(Result.OK, plan.qty(), plan.total(), economy.balance(buyer),
 					mailbox.count(buyer));
 		}
@@ -380,6 +400,9 @@ public final class ShopManager {
 				long avg = Math.max(1L, total / qty);
 				st.record(uuid, playerName(uuid), itemId, itemId, qty, total, avg, "inventory");
 			}
+			for (ItemStack stack : removed) {
+				depositToWarehouse(stack, "inventory", playerName(uuid), inventory);
+			}
 			return new SellOutcome(Result.OK, qty, total, economy.balance(uuid));
 		}
 	}
@@ -425,6 +448,7 @@ public final class ShopManager {
 			if (st != null) {
 				st.record(uuid, playerName(uuid), itemId, itemId, qty, total, Math.max(1L, total / qty), "inventory");
 			}
+			depositToWarehouse(part, "inventory", playerName(uuid), null);
 			return new SellOutcome(Result.OK, qty, total, economy.balance(uuid));
 		}
 	}
@@ -495,6 +519,7 @@ public final class ShopManager {
 				if (st != null) {
 					st.record(uuid, playerName(uuid), itemId, itemId, qty, stackTotal, Math.max(1L, stackTotal / qty), "chest_gui");
 				}
+				depositToWarehouse(stack, "chest_gui", playerName(uuid), container);
 
 				soldItems += qty;
 				totalEarned += stackTotal;
@@ -584,6 +609,30 @@ public final class ShopManager {
 			inventoryFull = true;
 		}
 		return new ClaimOutcome(claimed, remaining, skipped, inventoryFull);
+	}
+
+	/**
+	 * Keeps a sold stack in the server warehouse so nothing is destroyed. Plain
+	 * stacks are aggregated per {@code itemId}; stacks with components (NBT,
+	 * enchantments, damage) are stored with their encoded JSON so their real
+	 * condition survives.
+	 */
+	private void depositToWarehouse(ItemStack stack, String source, String fromName, Container context) {
+		ServerWarehouse w = warehouse;
+		if (w == null || stack == null || stack.isEmpty()) return;
+		String id = ItemCodecs.idOf(stack);
+		if (id.isEmpty() || "minecraft:air".equals(id)) return;
+		ItemCodecs.ItemView view = ItemCodecs.view(stack);
+		String json = null;
+		if (!ItemCodecs.isPlain(stack)) {
+			try {
+				json = ItemCodecs.encode(stack, registryAccess(context));
+			} catch (RuntimeException e) {
+				// The sale is already paid; never lose the item over a codec hiccup.
+				ClaimMap.LOGGER.warn("[timesmp] Could not encode warehouse item {}: {}", id, e.getMessage());
+			}
+		}
+		w.depositStack(json, id, stack.getCount(), view.label(), source, fromName);
 	}
 
 	private static boolean addTo(Container inventory, ItemStack stack) {

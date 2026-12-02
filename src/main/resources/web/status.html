@@ -270,6 +270,65 @@
   .mini-bar { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 4px; }
   .mini-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
 
+  /* sales */
+  .sales-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .sales-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sales-filters input {
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 12px; min-width: 150px;
+  }
+  .sales-filters input:focus { outline: none; border-color: var(--accent); }
+  .sales-filters select {
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 12px; min-width: 170px; max-width: 260px;
+  }
+  .sales-filters select:focus { outline: none; border-color: var(--accent); }
+  .sales-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 18px 0 8px; }
+  .sales-chart-head h3 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); font-weight: 600; }
+  #sales-items-body tr[data-item] { cursor: pointer; }
+  .sales-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 13px 0; }
+  .sales-kpi { background: rgba(255,255,255,.02); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .sales-kpi span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted-2); }
+  .sales-kpi b { display: block; font-size: 20px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .sales-kpi small { color: var(--accent); font-size: 11px; }
+  .sales-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; }
+  .sales-grid h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); font-weight: 600; }
+  .tbl-wrap {
+    background: rgba(255,255,255,.02); border: 1px solid var(--line); border-radius: 12px;
+    overflow: auto; max-height: 430px; position: relative;
+  }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .tbl th {
+    position: sticky; top: 0; z-index: 1; background: #0d1526; text-align: left;
+    font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted-2);
+    padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  .tbl td { padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .tbl tr:last-child td { border-bottom: 0; }
+  .tbl td.num, .tbl th.num { text-align: right; }
+  .tbl tbody tr:hover { background: rgba(91,140,255,.06); }
+  .tbl .item { color: var(--text); }
+  .tbl .muted-cell { color: var(--muted-2); }
+  @media (max-width: 900px) {
+    .sales-grid { grid-template-columns: 1fr; }
+    .sales-kpis { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* admin write panel */
+  .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+  .admin-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted-2); }
+  .admin-grid input { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 12px; }
+  .admin-grid input:focus { outline: none; border-color: var(--accent); }
+  .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .admin-msg { margin: 10px 0; font-size: 12px; min-height: 18px; color: var(--muted); }
+  .admin-msg.ok { color: var(--good, #3ddc97); }
+  .admin-msg.err { color: var(--bad, #ef6b6b); }
+  .mod-ok { color: var(--good, #3ddc97); }
+  .mod-update { color: var(--warn, #f4c44e); font-weight: 600; }
+  .btn-mini { padding: 3px 9px; font-size: 11px; border-radius: 8px; cursor: pointer; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); }
+  .btn-mini:hover { border-color: var(--accent); }
+  .btn-mini.danger { color: #ef6b6b; }
+
   /* glossary */
   .glossary { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
   .gloss-card {
@@ -331,6 +390,30 @@
     <div class="top-right">
       <span class="live-pill" id="live-pill"><span class="dot" id="dot"></span><span id="conn">Connecting...</span></span>
       <span class="updated" id="updated">-</span>
+      <a class="btn" href="#sales">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+        การขาย &amp; ราคา
+      </a>
+      <a class="btn" href="#purchases">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+        การซื้อ
+      </a>
+      <a class="btn" href="#warehouse">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-6 9 6"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></svg>
+        คลังเซิร์ฟเวอร์
+      </a>
+      <a class="btn" href="#income">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+        รายได้เซิร์ฟเวอร์
+      </a>
+      <a class="btn" href="#mods">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+        อัปเดตม็อด
+      </a>
+      <a class="btn" href="#discord">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6.5A9 9 0 0 1 12 6a9 9 0 0 1 4 .5"/><path d="M7 17c-1.2-1.5-2-3.7-2-6 0-3.3 2-5.5 5-6"/><path d="M17 17c1.2-1.5 2-3.7 2-6 0-3.3-2-5.5-5-6"/><circle cx="9.5" cy="12" r="1"/><circle cx="14.5" cy="12" r="1"/><path d="M8 17c2.5 1.5 5.5 1.5 8 0"/></svg>
+        Discord
+      </a>
       <a class="btn" href="#glossary">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.9.4-1.4 1-1.4 1.9V14"/><path d="M11.5 17.5h.01"/></svg>
         ค่าต่างๆ หมายถึงอะไร?
@@ -480,7 +563,294 @@
     </div>
   </section>
 
-  <section class="block anchor" id="glossary">
+  <section class="block anchor" id="discord">
+    <div class="block-head"><h2>Discord Bot</h2><span class="muted">สถานะแบบอ่านอย่างเดียว — ไม่มี token ถูกส่งออกมาที่หน้าเว็บ</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="muted" id="discord-meta">ยังไม่มีข้อมูล</div>
+        <span class="live-pill" id="discord-pill"><span class="dot"></span><span id="discord-state">-</span></span>
+      </div>
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>บอท</span><b id="discord-bot">-</b><small>ชื่อบัญชีบอท</small></div>
+        <div class="sales-kpi"><span>การเชื่อมต่อ</span><b id="discord-conn">-</b><small>Gateway</small></div>
+        <div class="sales-kpi"><span>ผูกบัญชีแล้ว</span><b id="discord-linked">-</b><small>คนใน discordPlayerLinks</small></div>
+        <div class="sales-kpi"><span>ทิศทางแชท</span><b id="discord-directions">-</b><small>เกม ↔ Discord</small></div>
+      </div>
+      <div class="note" id="discord-note">
+        บอททำงานเฉพาะตอนเซิร์ฟเวอร์เปิด และปิดเป็นค่าเริ่มต้นจนกว่าจะตั้ง
+        <code>discordEnabled=true</code>, <code>discordBotToken</code>, <code>discordGuildId</code>
+        และ <code>discordChatChannelId</code> ใน config
+      </div>
+    </div>
+  </section>
+
+  <section class="block anchor" id="sales">
+    <div class="block-head"><h2>การขาย &amp; ราคา</h2><span class="muted">ประวัติการขายจริง (sales.jsonl) — อ่านอย่างเดียว</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="seg" id="sales-ranges">
+          <button type="button" data-srange="24h" class="active">24 ชม.</button>
+          <button type="button" data-srange="7d">7 วัน</button>
+          <button type="button" data-srange="30d">30 วัน</button>
+          <button type="button" data-srange="all">ทั้งหมด</button>
+        </div>
+        <div class="sales-filters">
+          <input id="sales-player" type="search" placeholder="ผู้เล่น (เว้นว่าง = ทั้งหมด)" autocomplete="off">
+          <input id="sales-item" type="search" placeholder="ไอเท็ม" autocomplete="off">
+          <button type="button" class="btn" id="sales-apply">กรอง</button>
+          <a class="btn" id="export-sales" download>Export CSV</a>
+        </div>
+      </div>
+
+      <div class="sales-kpis" id="sales-kpis">
+        <div class="sales-kpi"><span>รายการขาย</span><b id="s-tx">-</b><small id="s-tx-sub">&nbsp;</small></div>
+        <div class="sales-kpi"><span>ชิ้นที่ขาย</span><b id="s-items">-</b><small id="s-items-sub">&nbsp;</small></div>
+        <div class="sales-kpi"><span>เงินที่จ่ายให้ผู้เล่น</span><b id="s-coins">-</b><small id="s-coins-sub">&nbsp;</small></div>
+        <div class="sales-kpi"><span>ราคาเฉลี่ย / ชิ้น</span><b id="s-avg">-</b><small id="s-avg-sub">&nbsp;</small></div>
+      </div>
+
+      <div class="sales-grid">
+        <div>
+          <h3>ขายล่าสุด</h3>
+          <div class="tbl-wrap">
+            <table class="tbl" id="sales-table">
+              <thead><tr><th>เวลา</th><th>ผู้เล่น</th><th>ไอเท็ม</th><th class="num">จํานวน</th><th class="num">/ชิ้น</th><th class="num">รวม</th><th>ที่มา</th></tr></thead>
+              <tbody id="sales-body"><tr><td colspan="7" class="muted-cell">Waiting for data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>ไอเท็มที่สร้างรายได้สูงสุด</h3>
+          <div class="tbl-wrap">
+            <table class="tbl" id="sales-items-table">
+              <thead><tr><th>ไอเท็ม</th><th class="num">ชิ้น</th><th class="num">ครั้ง</th><th class="num">เงินรวม</th></tr></thead>
+              <tbody id="sales-items-body"><tr><td colspan="4" class="muted-cell">Waiting for data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="sales-chart-head" id="sales-chart">
+        <h3>กราฟราคา &amp; ปริมาณ (เลือกไอเท็ม)</h3>
+        <div class="sales-filters">
+          <select id="sales-chart-item" aria-label="เลือกไอเท็ม"></select>
+          <div class="seg" id="chart-ranges">
+            <button type="button" data-crange="1h">1 ชม.</button>
+            <button type="button" data-crange="24h" class="active">24 ชม.</button>
+            <button type="button" data-crange="7d">7 วัน</button>
+          </div>
+        </div>
+      </div>
+      <div class="charts">
+        <div class="chart wide"><h3>ราคาขายต่อชิ้น (หลังตัวคูณ vs ราคาที่ขายได้จริง)</h3><canvas id="c-price" class="chart-canvas"></canvas></div>
+        <div class="chart"><h3>ปริมาณที่ขายได้ (ชิ้น)</h3><canvas id="c-volume" class="chart-canvas"></canvas></div>
+        <div class="chart"><h3>ตัวคูณราคา (ต่ำ = ราคาถูกลง)</h3><canvas id="c-mult" class="chart-canvas"></canvas></div>
+      </div>
+      <div class="note">
+        ตัวเลขทั้งหมดอ่านจาก <code>sales.jsonl</code> ที่บันทึกทุกครั้งที่ผู้เล่นขายของให้เซิร์ฟเวอร์ (กระเป๋า / กล่อง / GUI)
+        เงินแสดงเป็นทศนิยม 2 ตําแหน่งตามสกุลเงินของเซิร์ฟเวอร์ — ไม่แสดงพิกัดหรือข้อมูลตําแหน่งของผู้เล่น
+      </div>
+    </div>
+  </section>
+
+  <section class="block anchor" id="purchases">
+    <div class="block-head"><h2>การซื้อ</h2><span class="muted">ประวัติการซื้อจริง (purchases.jsonl) — ฝั่งผู้ซื้อ, อ่านอย่างเดียว</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="seg" id="purchase-ranges">
+          <button type="button" data-prange="24h" class="active">24 ชม.</button>
+          <button type="button" data-prange="7d">7 วัน</button>
+          <button type="button" data-prange="30d">30 วัน</button>
+          <button type="button" data-prange="all">ทั้งหมด</button>
+        </div>
+        <div class="sales-filters">
+          <input id="purchase-player" type="search" placeholder="ผู้ซื้อ (เว้นว่าง = ทั้งหมด)" autocomplete="off">
+          <input id="purchase-item" type="search" placeholder="ไอเท็ม" autocomplete="off">
+          <button type="button" class="btn" id="purchase-apply">กรอง</button>
+          <a class="btn" id="export-purchases" download>Export CSV</a>
+        </div>
+      </div>
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>รายการซื้อ</span><b id="p-tx">-</b><small id="p-tx-sub">&nbsp;</small></div>
+        <div class="sales-kpi"><span>ชิ้นที่ซื้อ</span><b id="p-items">-</b><small>ชิ้น</small></div>
+        <div class="sales-kpi"><span>เงินที่จ่าย</span><b id="p-spent">-</b><small>รวมทุกครั้ง</small></div>
+        <div class="sales-kpi"><span>ราคาเฉลี่ย / ชิ้น</span><b id="p-avg">-</b><small>ต่อ 1 ชิ้น</small></div>
+      </div>
+      <div class="sales-grid">
+        <div>
+          <h3>ซื้อล่าสุด</h3>
+          <div class="tbl-wrap">
+            <table class="tbl" id="purchase-table">
+              <thead><tr><th>เวลา</th><th>ผู้ซื้อ</th><th>ผู้ขาย</th><th>ไอเท็ม</th><th class="num">จํานวน</th><th class="num">/ชิ้น</th><th class="num">รวม</th><th>ที่มา</th></tr></thead>
+              <tbody id="purchase-body"><tr><td colspan="8" class="muted-cell">Waiting for data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>ไอเท็มที่ถูกซื้อมากสุด</h3>
+          <div class="tbl-wrap">
+            <table class="tbl" id="purchase-items-table">
+              <thead><tr><th>ไอเท็ม</th><th class="num">ชิ้น</th><th class="num">ครั้ง</th><th class="num">เงินรวม</th></tr></thead>
+              <tbody id="purchase-items-body"><tr><td colspan="4" class="muted-cell">Waiting for data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <h3>ผู้ซื้อมากสุด</h3>
+        <div class="tbl-wrap" style="max-height:300px">
+          <table class="tbl" id="purchase-buyers-table">
+            <thead><tr><th>ผู้ซื้อ</th><th class="num">ชิ้น</th><th class="num">เงินที่จ่าย</th></tr></thead>
+            <tbody id="purchase-buyers-body"><tr><td colspan="3" class="muted-cell">Waiting for data...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="note">อ่านจาก <code>purchases.jsonl</code> — บันทึกหลังจ่ายเงินสําเร็จทุกครั้ง (ตลาดผู้เล่น / ร้านเซิร์ฟเวอร์ / ประมูล) ไม่นับการโอนเงินระหว่างผู้เล่น</div>
+    </div>
+  </section>
+
+  <section class="block anchor" id="warehouse">
+    <div class="block-head"><h2>คลังเซิร์ฟเวอร์</h2><span class="muted">ของที่ผู้เล่นขายให้เซิร์ฟเวอร์ — อ่านได้ทุกคน, ลงขาย/ประมูลต้องมี admin token</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="sales-filters">
+          <input id="warehouse-item" type="search" placeholder="กรองไอเท็ม" autocomplete="off">
+          <button type="button" class="btn" id="warehouse-apply">กรอง</button>
+          <a class="btn" id="export-warehouse" download>Export CSV</a>
+        </div>
+      </div>
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>ชิ้นทั้งหมดในคลัง</span><b id="w-total">-</b><small id="w-total-sub">&nbsp;</small></div>
+        <div class="sales-kpi"><span>ชนิดไอเท็ม</span><b id="w-distinct">-</b><small>distinct</small></div>
+        <div class="sales-kpi"><span>แถวที่แสดง</span><b id="w-rows">-</b><small id="w-rows-sub">&nbsp;</small></div>
+        <div class="sales-kpi"><span>จำนวนไฟล์ (shard)</span><b id="w-shards">-</b><small>ไม่มีเพดานรวม</small></div>
+      </div>
+      <div class="tbl-wrap" style="max-height:520px">
+        <table class="tbl" id="warehouse-table">
+          <thead><tr><th>ไอเท็ม</th><th class="num">จำนวน</th><th>สภาพ</th><th>ที่มา</th><th>จาก</th><th>ล่าสุด</th><th></th></tr></thead>
+          <tbody id="warehouse-body"><tr><td colspan="7" class="muted-cell">Waiting for data...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="note">
+        ของทุกชิ้นที่ผู้เล่นขายให้เซิร์ฟเวอร์ผ่าน <code>/sell</code> ถูกเก็บไว้ที่นี่โดยไม่ทิ้งของ
+        ไอเท็มธรรมดารวมยอดต่อชนิด ส่วนไอเท็มที่มี NBT/เสน่ห์/ความเสียหายแยกตามสภาพจริง
+        ไฟล์เต็มจะแตกไฟล์ใหม่ (shard) อัตโนมัติ — ไม่มี "คลังเต็ม" และไม่แสดงพิกัดผู้เล่น
+      </div>
+    </div>
+      <div class="panel" id="market-activity" style="margin-top:16px">
+        <div class="block-head"><h2>กิจกรรมร้านค้าเซิร์ฟเวอร์</h2><span class="muted">ใครซื้อ/ประมูลรายการของเซิร์ฟเวอร์ล่าสุด — เก็บไว้ให้ดูย้อนหลัง</span></div>
+        <div class="tbl-wrap" style="max-height:320px">
+          <table class="tbl" id="activity-table">
+            <thead><tr><th>เวลา</th><th>เหตุการณ์</th><th>ไอเท็ม</th><th class="num">จํานวน</th><th class="num">ราคา</th><th>ผู้เล่น</th></tr></thead>
+            <tbody id="activity-body"><tr><td colspan="6" class="muted-cell">ยังไม่มีกิจกรรม</td></tr></tbody>
+          </table>
+        </div>
+        <div class="note">แสดงเฉพาะรายการของเซิร์ฟเวอร์ (ผู้เล่นซื้อหรือประมูล) ไม่เปิดเผยข้อมูลส่วนตัวอื่น</div>
+      </div>
+      <div class="panel" id="warehouse-admin" style="margin-top:16px">
+      <div class="block-head"><h2>จัดการร้านค้าเซิร์ฟเวอร์ (แอดมิน)</h2><span class="muted">write ปิดโดยค่าเริ่มต้น — ตั้ง <code>statusWebAdminToken</code> ในไฟล์ config แล้วรีสตาร์ท</span></div>
+      <div class="sales-filters" style="margin-bottom:10px">
+        <input id="admin-token" type="password" placeholder="Admin token" autocomplete="off" style="min-width:220px">
+        <button type="button" class="btn" id="admin-token-save">ยืนยัน token</button>
+        <span class="muted" id="admin-status">ยังไม่ได้ยืนยัน</span>
+      </div>
+      <div class="admin-grid">
+        <label>ไอเท็ม (key)<input id="adm-key" type="text" placeholder="เลือกจากตารางหรือพิมพ์ itemId"></label>
+        <label>จํานวน<input id="adm-qty" type="number" min="1" step="1" value="1"></label>
+        <label>ราคาขาย (eria)<input id="adm-price" type="text" inputmode="decimal" placeholder="เช่น 12.50"></label>
+        <label>ราคาเริ่มประมูล (eria)<input id="adm-start" type="text" inputmode="decimal" placeholder="เช่น 5"></label>
+        <label>buyout (eria, ว่างได้)<input id="adm-buyout" type="text" inputmode="decimal" placeholder="ไม่บังคับ"></label>
+        <label>ชั่วโมงประมูล<input id="adm-hours" type="number" min="1" step="1" value="24"></label>
+      </div>
+      <div class="admin-actions">
+        <button type="button" class="btn" id="adm-sell">ลงขาย (ราคาคงที่)</button>
+        <button type="button" class="btn" id="adm-auction">ลงประมูล</button>
+        <button type="button" class="btn" id="adm-refresh">รีเฟรชรายการ</button>
+      </div>
+      <div class="admin-msg" id="admin-msg"></div>
+      <div class="tbl-wrap" style="max-height:360px">
+        <table class="tbl" id="listings-table">
+          <thead><tr><th>ชนิด</th><th>ไอเท็ม</th><th class="num">จํานวน</th><th class="num">ราคา</th><th>สถานะ</th><th>ข้อมูล</th><th></th></tr></thead>
+          <tbody id="listings-body"><tr><td colspan="7" class="muted-cell">ยังไม่มีรายการ</td></tr></tbody>
+        </table>
+      </div>
+      <div class="note">
+        ลงขาย = ราคาคงที่ ใครซื้อก่อนได้ เงินเข้าระบบเซิร์ฟเวอร์เต็มจํานวน (ไม่หักค่าธรรมเนียม)
+        ยกเลิกแล้วของกลับเข้าคลังทันที สินค้าที่ถูกซื้อจะส่งเข้า mailbox ของผู้ซื้อ
+      </div>
+    </div>
+</section>
+
+  <section class="block anchor" id="income">
+    <div class="block-head"><h2>รายได้เซิร์ฟเวอร์</h2><span class="muted">อ่านจาก ledger.jsonl — เงินเข้า/ออกของบัญชี SYSTEM (ไม่นับการโอนระหว่างผู้เล่น)</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="seg" id="income-ranges">
+          <button type="button" data-irange="1h">1 ชม.</button>
+          <button type="button" data-irange="24h" class="active">24 ชม.</button>
+          <button type="button" data-irange="7d">7 วัน</button>
+          <button type="button" data-irange="30d">30 วัน</button>
+          <button type="button" data-irange="all">ทั้งหมด</button>
+        </div>
+        <div class="sales-filters">
+          <a class="btn" id="export-income" download>Export CSV</a>
+        </div>
+      </div>
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>รายรับ (ช่วงที่เลือก)</span><b id="inc-inflow">-</b><small>เงินเข้า SYSTEM</small></div>
+        <div class="sales-kpi"><span>รายจ่าย (ช่วงที่เลือก)</span><b id="inc-outflow">-</b><small>เงินออกจาก SYSTEM</small></div>
+        <div class="sales-kpi"><span>สุทธิช่วงที่เลือก</span><b id="inc-net">-</b><small>รายรับ − รายจ่าย</small></div>
+        <div class="sales-kpi"><span>systemNet สะสม</span><b id="inc-systemnet">-</b><small>คงเหลือของระบบทั้งหมด</small></div>
+      </div>
+      <div class="sales-grid">
+        <div>
+          <h3>รายรับ / รายจ่าย ตามช่วงเวลา</h3>
+          <canvas id="c-income" height="220"></canvas>
+        </div>
+        <div>
+          <h3>แยกตามหมวด</h3>
+          <div class="tbl-wrap" style="max-height:360px">
+            <table class="tbl" id="income-table">
+              <thead><tr><th>หมวด</th><th class="num">รายรับ</th><th class="num">รายจ่าย</th><th class="num">สุทธิ</th><th class="num">รายการ</th></tr></thead>
+              <tbody id="income-groups"><tr><td colspan="5" class="muted-cell">Waiting for data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="note">
+        <b>รายรับ</b> = เงินที่ไหลเข้าบัญชี SYSTEM เช่น ค่าธรรมเนียมประมูล ยอดขายร้าน และยอดขายของเซิร์ฟเวอร์
+        <b>รายจ่าย</b> = เงินที่ SYSTEM จ่ายออก เช่น รับซื้อของจากผู้เล่นหรือแจกเงินผ่านแอดมิน
+        <b>สุทธิ</b> = รายรับ − รายจ่าย; <b>systemNet</b> คือยอดสะสมทั้งหมดของระบบตั้งแต่เริ่มเซิร์ฟเวอร์
+        การโอนระหว่างผู้เล่นด้วยกัน (เช่น ตลาดผู้เล่น) ไม่นับเป็นรายได้เซิร์ฟเวอร์
+      </div>
+    </div>
+  </section>
+
+  <section class="block anchor" id="mods">
+    <div class="block-head"><h2>อัปเดตม็อด (Modrinth)</h2><span class="muted">เซิร์ฟเวอร์เป็นคนถาม Modrinth เอง — เบราว์เซอร์ไม่ต่อออกนอก</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="muted" id="mods-meta">ยังไม่ได้ตรวจสอบ</div>
+        <div class="sales-filters">
+          <button type="button" class="btn" id="mods-check">ตรวจสอบเดี๋ยวนี้</button>
+        </div>
+      </div>
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>ม็อดที่ติดตั้ง</span><b id="mods-total">-</b><small>ไฟล์ .jar ใน mods/</small></div>
+        <div class="sales-kpi"><span>รู้จักบน Modrinth</span><b id="mods-found">-</b><small>จับคู่ SHA-1 ได้</small></div>
+        <div class="sales-kpi"><span>มีอัปเดต</span><b id="mods-updates">-</b><small>ใหม่กว่าที่ติดตั้ง</small></div>
+        <div class="sales-kpi"><span>ตรวจล่าสุด</span><b id="mods-checked">-</b><small id="mods-interval">&nbsp;</small></div>
+      </div>
+      <div class="tbl-wrap" style="max-height:460px">
+        <table class="tbl" id="mods-table">
+          <thead><tr><th>ม็อด</th><th>ไฟล์</th><th>ที่ติดตั้ง</th><th>ล่าสุด</th><th>สถานะ</th></tr></thead>
+          <tbody id="mods-body"><tr><td colspan="5" class="muted-cell">กด "ตรวจสอบเดี๋ยวนี้" เพื่อเริ่ม</td></tr></tbody>
+        </table>
+      </div>
+      <div class="note">เทียบ SHA-1 ของไฟล์ใน <code>mods/</code> กับ Modrinth แล้วถามรุ่นล่าสุดที่ตรงกับ <span id="mods-filter">-</span> — ไม่ดาวน์โหลดหรือแทนที่ไฟล์อัตโนมัติ</div>
+    </div>
+  </section>
+
+<section class="block anchor" id="glossary">
     <div class="block-head"><h2>ค่าต่างๆ หมายถึงอะไร</h2><span class="muted">อธิบายแบบภาษาไทย</span></div>
     <div class="glossary">
       <div class="gloss-card">
@@ -524,6 +894,33 @@
       </div>
 
       <div class="gloss-card">
+        <h3>ตลาด / ราคา / รายได้</h3>
+        <dl>
+          <div class="gloss-item"><dt>ราคาต่อชิ้น (unit price)</dt><dd>เงินที่ได้หารจํานวนชิ้นของรายการขายนั้น</dd></div>
+          <div class="gloss-item"><dt>ตัวคูณราคา (multiplier)</dt><dd>ค่า 0–1 ที่ลดราคารับซื้อเมื่อขายไอเท็มเดิมซ้ํา ๆ มาก ๆ ยิ่งต่ํา = ขายได้เงินต่อชิ้นน้อยลง</dd></div>
+          <div class="gloss-item"><dt>price-history</dt><dd>บันทึกราคาและตัวคูณรายวัน เก็บ 30 วัน กราฟแสดงได้สูงสุด 7 วัน</dd></div>
+          <div class="gloss-item"><dt>คลังเซิร์ฟเวอร์</dt><dd>ของที่ผู้เล่นขายให้เซิร์ฟเวอร์ผ่าน <code>/sell</code> ถูกเก็บไว้ ไม่ทิ้งของ ไอเท็มธรรมดารวมยอดต่อชนิด</dd></div>
+          <div class="gloss-item"><dt>ลงขาย (ราคาคงที่)</dt><dd>แอดมินตั้งราคาและจํานวนจากหน้าเว็บ ใครซื้อก่อนได้ (finite stock) เงินเข้าระบบเซิร์ฟเวอร์เต็มจํานวน ไม่หักค่าธรรมเนียม</dd></div>
+          <div class="gloss-item"><dt>ลงประมูล (เซิร์ฟเวอร์)</dt><dd>ตัดของจากคลังไปเปิดประมูลในเกม ผู้เล่นประมูลแข่งกันได้ หรือกดซื้อทันที (buyout)</dd></div>
+          <div class="gloss-item"><dt>รายรับ / รายจ่าย (Income)</dt><dd>เงินเข้า/ออกของบัญชี SYSTEM จาก <code>ledger.jsonl</code>; การโอนระหว่างผู้เล่นไม่นับเป็นรายได้เซิร์ฟเวอร์</dd></div>
+          <div class="gloss-item"><dt>systemNet</dt><dd>ยอดเงินสะสมทั้งหมดที่ระบบถืออยู่ (รายรับ − รายจ่าย สะสมทุกช่วง) ใช้ตรวจความถูกต้องของเศรษฐกิจ</dd></div>
+        </dl>
+      </div>
+
+      <div class="gloss-card">
+        <h3>Discord Bot</h3>
+        <dl>
+          <div class="gloss-item"><dt>สถานะบอท</dt><dd>แสดงเฉพาะตอนเซิร์ฟเวอร์เปิด — <b>connected</b> = Gateway ต่ออยู่, <b>disabled</b> = ปิดใน config, <b>fatal</b> = token ผิดหรือ intent ไม่พอ</dd></div>
+          <div class="gloss-item"><dt>เกม → Discord</dt><dd>ข้อความแชทสาธารณะในเกมถูกส่งเข้าห้อง Discord ที่ตั้งไว้ (ไม่ส่งคำสั่ง/ข้อความส่วนตัว)</dd></div>
+          <div class="gloss-item"><dt>Discord → เกม</dt><dd>ข้อความในห้องที่ตั้งไว้ถูกส่งเข้าแชทเกม ต้องเปิด privileged intent <code>MESSAGE_CONTENT</code> ใน Discord Developer Portal</dd></div>
+          <div class="gloss-item"><dt>ผูกบัญชี (discordPlayerLinks)</dt><dd>รูปแบบ <code>discordId=ชื่อในเกม</code> คั่นด้วย comma ใช้กำหนดว่าใครใช้ <code>/skin</code> ได้และเปลี่ยนสกินของชื่อไหน</dd></div>
+          <div class="gloss-item"><dt>/sb</dt><dd>กระดานคะแนน 4 หน้าใน Discord: deaths, money, walked, sales (นับจำนวนชิ้น ไม่นับเงิน)</dd></div>
+          <div class="gloss-item"><dt>/time</dt><dd>เวลาในเกมและเวลาจริงของแต่ละโลก ไม่แสดงพิกัดหรือจุดเกิด</dd></div>
+          <div class="gloss-item"><dt>/skin url</dt><dd>เปลี่ยนสกินจากลิงก์ PNG (https, 64×64 หรือ 64×32) เฉพาะบัญชีที่ผูกไว้ มีคูลดาวน์และ audit log</dd></div>
+        </dl>
+      </div>
+
+      <div class="gloss-card">
         <h3>ผู้เล่น</h3>
         <dl>
           <div class="gloss-item"><dt>World / Area / Biome</dt><dd>อยู่โลกไหน พื้นที่เขตอะไร (ถ้ามี) และไบโอมอะไร — <b>ไม่แสดงพิกัด</b></dd></div>
@@ -555,12 +952,13 @@
         <li><b>หน้าเว็บอัปเดตเอง</b> — เบราว์เซอร์ดึง <code>/api/status</code> ทุก 2 วินาที, ดึงกราฟ/ประวัติทุก 60 วินาที ไม่ต้องรีเฟรชหน้า</li>
       </ol>
       <div class="gloss-note">
-        ข้อมูลทั้งหมดเป็นแบบ <b>read-only</b> และไม่เปิดเผยพิกัดของผู้เล่น — แสดงเพียงโลก พื้นที่เขต และไบโอม
+        ข้อมูลสถานะเป็นแบบ <b>read-only</b> และไม่เปิดเผยพิกัดของผู้เล่น — แสดงเพียงโลก พื้นที่เขต และไบโอม
+        ส่วนการลงขาย/ประมูลของเซิร์ฟเวอร์ต้องยืนยันด้วย <b>admin token</b> (ปิดโดยค่าเริ่มต้น)
       </div>
     </div>
   </section>
 
-  <div class="foot">Time SMP status dashboard &middot; read-only &middot; served by the mod's Java HttpServer</div>
+  <div class="foot">Time SMP status dashboard &middot; public read-only &middot; admin writes require a token &middot; served by the mod's Java HttpServer</div>
 </div>
 
 <script>
@@ -570,6 +968,11 @@
   var TOKEN = new URLSearchParams(location.search).get("token") || "";
   var REFRESH_MS = __REFRESH_MS__;
   var range = "24h";
+  var salesRange = "24h";
+  var chartRange = "24h";
+  var incomeRange = "24h";
+  var salesChartData = null;
+  var chartItemsSig = "";
   var historyData = null;
   var lastStatus = null;
 
@@ -769,6 +1172,45 @@
     setHTML("processes", procs || '<div class="empty">Process list disabled or unavailable.</div>');
   }
 
+  function fetchDiscord() {
+    fetch(withToken("/api/discord"), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderDiscord)
+      .catch(function () {
+        setText("discord-state", "อ่านสถานะไม่ได้");
+        setText("discord-conn", "-");
+      });
+  }
+
+  function renderDiscord(d) {
+    d = d || {};
+    var connected = !!d.connected;
+    var enabled = !!d.enabled;
+    setText("discord-bot", d.botName || "—");
+    setText("discord-conn", connected ? "ออนไลน์" : (enabled ? "ออฟไลน์" : "ปิดอยู่"));
+    setText("discord-linked", d.linkedPlayers || 0);
+    var dirs = [];
+    if (d.gameToDiscord) dirs.push("เกม→Discord");
+    if (d.discordToGame) dirs.push("Discord→เกม");
+    setText("discord-directions", dirs.length ? dirs.join(" / ") : "ปิด");
+    setText("discord-state", d.state || (enabled ? "unknown" : "disabled"));
+    var pill = $("discord-pill");
+    if (pill) pill.className = "live-pill" + (connected ? " on" : "");
+    var meta = d.guildId ? "Guild " + d.guildId : "ยังไม่ได้ตั้ง discordGuildId";
+    if (!d.configured) meta += " • ยังไม่ได้ตั้ง token";
+    setText("discord-meta", meta);
+    var note = $("discord-note");
+    if (note) {
+      if (!enabled) {
+        note.innerHTML = "บอทปิดอยู่ — เปิดด้วย <code>discordEnabled=true</code> พร้อม token, guild และ channel ใน config";
+      } else if (d.lastError) {
+        note.innerHTML = "สถานะล่าสุด: <b>" + esc(d.state || "-") + "</b> — " + esc(d.lastError);
+      } else {
+        note.innerHTML = "บอทเชื่อมต่อปกติ คำสั่งที่ใช้ได้: <code>/sb</code> <code>/time</code> <code>/skin</code> — ข้อความในเกมและ Discord ส่งถึงกันตามช่องที่ตั้งไว้";
+      }
+    }
+  }
+
   function fetchStatus() {
     fetch(withToken("/api/status"), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
@@ -818,6 +1260,529 @@
       p.href = withToken("/api/players.csv");
       p.setAttribute("download", "timesmp-players.csv");
     }
+    var s = $("export-sales");
+    if (s) {
+      s.href = withToken("/api/sales.csv?" + salesQuery());
+      s.setAttribute("download", "timesmp-sales-" + salesRange + ".csv");
+    }
+    var w = $("export-warehouse");
+    if (w) {
+      w.href = withToken("/api/warehouse.csv?" + warehouseQuery());
+      w.setAttribute("download", "timesmp-warehouse.csv");
+    }
+    var inc = $("export-income");
+    if (inc) {
+      inc.href = withToken("/api/income.csv?range=" + encodeURIComponent(incomeRange));
+      inc.setAttribute("download", "timesmp-income-" + incomeRange + ".csv");
+    }
+    var pur = $("export-purchases");
+    if (pur) {
+      pur.href = withToken("/api/purchases.csv?" + purchaseQuery());
+      pur.setAttribute("download", "timesmp-purchases-" + purchaseRange + ".csv");
+    }
+  }
+
+  /* ---------------- sales ---------------- */
+
+  function salesQuery() {
+    var q = "range=" + encodeURIComponent(salesRange);
+    var player = $("sales-player") ? $("sales-player").value.trim() : "";
+    var item = $("sales-item") ? $("sales-item").value.trim() : "";
+    if (player) q += "&player=" + encodeURIComponent(player);
+    if (item) q += "&item=" + encodeURIComponent(item);
+    return q;
+  }
+
+  function fmtDateTime(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return "-";
+    return d.toLocaleDateString([], { day: "2-digit", month: "2-digit" }) + " " + fmtTime(ts);
+  }
+
+  function fetchSales() {
+    fetch(withToken("/api/sales?" + salesQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderSales)
+      .catch(function () {
+        setHTML("sales-body", '<tr><td colspan="7" class="muted-cell">โหลดประวัติการขายไม่ได้</td></tr>');
+      });
+    fetch(withToken("/api/sales/items?" + salesQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (d) { renderSalesItems(d); populateChartItems(d.items || []); fetchSalesChart(); })
+      .catch(function () {
+        setHTML("sales-items-body", '<tr><td colspan="4" class="muted-cell">โหลดประวัติการขายไม่ได้</td></tr>');
+      });
+  }
+
+  function renderSales(d) {
+    var cur = d.currency || "";
+    var sum = d.summary || {};
+    setText("s-tx", sum.transactions == null ? "-" : sum.transactions);
+    setText("s-tx-sub", d.matched != null && d.matched > (d.returned || 0)
+      ? "แสดง " + d.returned + " จาก " + d.matched : ("ช่วง " + (d.range || salesRange)));
+    setText("s-items", sum.items == null ? "-" : sum.items);
+    setText("s-items-sub", "ชิ้น");
+    setText("s-coins", fmtMoney(sum.coinsPaid, cur));
+    setText("s-coins-sub", "จ่ายให้ผู้เล่น");
+    setText("s-avg", fmtMoney(sum.avgUnitPrice, cur));
+    setText("s-avg-sub", "ต่อ 1 ชิ้น");
+
+    var rows = d.sales || [];
+    setHTML("sales-body", rows.length ? rows.map(function (r) {
+      return '<tr>' +
+        '<td class="muted-cell">' + esc(fmtDateTime(r.t)) + '</td>' +
+        '<td>' + esc(r.player) + '</td>' +
+        '<td class="item" title="' + esc(r.itemId) + '">' + esc(shortName(r.label || r.itemId)) + '</td>' +
+        '<td class="num">' + esc(r.count) + '</td>' +
+        '<td class="num">' + esc(fmtNum(r.unitPrice, 2)) + '</td>' +
+        '<td class="num">' + esc(fmtNum(r.earned, 2)) + '</td>' +
+        '<td class="muted-cell">' + esc(r.source) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="7" class="muted-cell">ไม่มีรายการขายในช่วงนี้</td></tr>');
+  }
+
+  function renderSalesItems(d) {
+    var rows = d.items || [];
+    setHTML("sales-items-body", rows.length ? rows.slice(0, 60).map(function (it) {
+      return '<tr data-item="' + esc(it.itemId) + '">' +
+        '<td class="item" title="' + esc(it.itemId) + '">' + esc(shortName(it.label || it.itemId)) + '</td>' +
+        '<td class="num">' + esc(it.count == null ? "-" : it.count) + '</td>' +
+        '<td class="num">' + esc(it.transactions == null ? "-" : it.transactions) + '</td>' +
+        '<td class="num">' + esc(fmtNum(it.earned, 2)) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="4" class="muted-cell">ยังไม่มีข้อมูล</td></tr>');
+  }
+
+  /* ---------------- purchases ---------------- */
+
+  var purchaseRange = "24h";
+
+  function purchaseQuery() {
+    var q = "range=" + encodeURIComponent(purchaseRange);
+    var player = $("purchase-player") ? $("purchase-player").value.trim() : "";
+    var item = $("purchase-item") ? $("purchase-item").value.trim() : "";
+    if (player) q += "&player=" + encodeURIComponent(player);
+    if (item) q += "&item=" + encodeURIComponent(item);
+    return q;
+  }
+
+  function fetchPurchases() {
+    fetch(withToken("/api/purchases?" + purchaseQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderPurchases)
+      .catch(function () {
+        setHTML("purchase-body", '<tr><td colspan="8" class="muted-cell">โหลดประวัติการซื้อไม่ได้</td></tr>');
+      });
+    fetch(withToken("/api/purchases/items?" + purchaseQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderPurchaseItems)
+      .catch(function () {
+        setHTML("purchase-items-body", '<tr><td colspan="4" class="muted-cell">โหลดประวัติการซื้อไม่ได้</td></tr>');
+      });
+  }
+
+  function renderPurchases(d) {
+    var cur = d.currency || "";
+    var sum = d.summary || {};
+    setText("p-tx", sum.transactions == null ? "-" : sum.transactions);
+    setText("p-tx-sub", d.matched != null && d.matched > (d.returned || 0)
+      ? "แสดง " + d.returned + " จาก " + d.matched : ("ช่วง " + (d.range || purchaseRange)));
+    setText("p-items", sum.items == null ? "-" : sum.items);
+    setText("p-spent", fmtMoney(sum.coinsSpent, cur));
+    setText("p-avg", fmtMoney(sum.avgUnitPrice, cur));
+
+    var rows = d.purchases || [];
+    setHTML("purchase-body", rows.length ? rows.map(function (r) {
+      return '<tr>' +
+        '<td class="muted-cell">' + esc(fmtDateTime(r.t)) + '</td>' +
+        '<td>' + esc(r.buyer) + '</td>' +
+        '<td class="muted-cell">' + esc(r.seller || "server") + '</td>' +
+        '<td class="item" title="' + esc(r.itemId) + '">' + esc(shortName(r.label || r.itemId)) + '</td>' +
+        '<td class="num">' + esc(r.count) + '</td>' +
+        '<td class="num">' + esc(fmtNum(r.unitPrice, 2)) + '</td>' +
+        '<td class="num">' + esc(fmtNum(r.spent, 2)) + '</td>' +
+        '<td class="muted-cell">' + esc(r.source) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="8" class="muted-cell">ไม่มีรายการซื้อในช่วงนี้</td></tr>');
+
+    var buyers = d.topBuyers || [];
+    setHTML("purchase-buyers-body", buyers.length ? buyers.map(function (b) {
+      return '<tr><td>' + esc(b.player) + '</td>' +
+        '<td class="num">' + esc(b.count == null ? "-" : b.count) + '</td>' +
+        '<td class="num">' + esc(fmtNum(b.spent, 2)) + '</td></tr>';
+    }).join("") : '<tr><td colspan="3" class="muted-cell">ยังไม่มีข้อมูล</td></tr>');
+  }
+
+  function renderPurchaseItems(d) {
+    var rows = d.items || [];
+    setHTML("purchase-items-body", rows.length ? rows.slice(0, 60).map(function (it) {
+      return '<tr data-item="' + esc(it.itemId) + '">' +
+        '<td class="item" title="' + esc(it.itemId) + '">' + esc(shortName(it.label || it.itemId)) + '</td>' +
+        '<td class="num">' + esc(it.count == null ? "-" : it.count) + '</td>' +
+        '<td class="num">' + esc(it.transactions == null ? "-" : it.transactions) + '</td>' +
+        '<td class="num">' + esc(fmtNum(it.spent, 2)) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="4" class="muted-cell">ยังไม่มีข้อมูล</td></tr>');
+  }
+
+  /* ---------------- price / volume / multiplier charts ---------------- */
+
+  function populateChartItems(items) {
+    var sel = $("sales-chart-item");
+    if (!sel) return;
+    var sig = items.map(function (it) { return it.itemId; }).join("|");
+    if (sig === chartItemsSig) return;
+    chartItemsSig = sig;
+    var prev = sel.value;
+    sel.innerHTML = items.map(function (it) {
+      return '<option value="' + esc(it.itemId) + '">' + esc(shortName(it.label || it.itemId)) + '</option>';
+    }).join("");
+    if (prev && items.some(function (it) { return it.itemId === prev; })) sel.value = prev;
+  }
+
+  function fetchSalesChart() {
+    var sel = $("sales-chart-item");
+    var item = sel ? sel.value : "";
+    if (!item) { salesChartData = null; drawSalesCharts(); return; }
+    var q = "item=" + encodeURIComponent(item) + "&range=" + encodeURIComponent(chartRange);
+    fetch(withToken("/api/sales/history?" + q), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (d) { salesChartData = d; drawSalesCharts(); })
+      .catch(function () { salesChartData = null; drawSalesCharts(); });
+  }
+
+  function drawSalesCharts() {
+    var d = salesChartData;
+    var priceCanvas = $("c-price"), volumeCanvas = $("c-volume"), multCanvas = $("c-mult");
+    if (!priceCanvas || !volumeCanvas || !multCanvas) return;
+    if (!d || !d.t || !d.t.length) {
+      drawChart(priceCanvas, [], [], { empty: "ยังไม่มีข้อมูลราคาสำหรับไอเท็มนี้" });
+      drawChart(volumeCanvas, [], [], { empty: "ยังไม่มีข้อมูลการขาย" });
+      drawChart(multCanvas, [], [], { empty: "ยังไม่มีตัวคูณราคา" });
+      return;
+    }
+    drawChart(priceCanvas, d.t, [
+      { name: "ราคาขาย (หลังตัวคูณ)", color: "#f4c44e", values: d.price },
+      { name: "ราคาจริงที่ขายได้", color: "#3ddc97", values: d.unitPrice }
+    ], { min: 0 });
+    drawChart(volumeCanvas, d.t, [
+      { name: "ชิ้นที่ขาย", color: "#5b8cff", values: d.count }
+    ], { min: 0 });
+    drawChart(multCanvas, d.t, [
+      { name: "ตัวคูณ", color: "#b98cff", values: d.multiplier }
+    ], { min: 0, max: 1 });
+  }
+
+  /* ---------------- warehouse ---------------- */
+
+  function warehouseQuery() {
+    var item = $("warehouse-item") ? $("warehouse-item").value.trim() : "";
+    return item ? "item=" + encodeURIComponent(item) : "";
+  }
+
+  function fetchWarehouse() {
+    fetch(withToken("/api/warehouse?" + warehouseQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderWarehouse)
+      .catch(function () {
+        setHTML("warehouse-body", '<tr><td colspan="7" class="muted-cell">โหลดคลังไม่ได้</td></tr>');
+      });
+  }
+
+  function renderWarehouse(d) {
+    setText("w-total", d.totalItems == null ? "-" : d.totalItems);
+    setText("w-total-sub", "ชิ้น");
+    setText("w-distinct", d.distinctItems == null ? "-" : d.distinctItems);
+    setText("w-rows", d.rows == null ? "-" : d.rows);
+    setText("w-rows-sub", "แถว");
+    setText("w-shards", d.shards == null ? "-" : d.shards);
+    var rows = d.items || [];
+    setHTML("warehouse-body", rows.length ? rows.map(function (r) {
+      return '<tr>' +
+        '<td class="item" title="' + esc(r.itemId) + '">' + esc(shortName(r.label || r.itemId)) + '</td>' +
+        '<td class="num">' + esc(r.count) + '</td>' +
+        '<td class="muted-cell">' + (r.variant ? "NBT" : "ปกติ") + '</td>' +
+        '<td class="muted-cell">' + esc(r.source || "-") + '</td>' +
+        '<td class="muted-cell">' + esc(r.fromName || "-") + '</td>' +
+        '<td class="muted-cell">' + esc(r.lastT ? fmtDateTime(r.lastT) : "-") + '</td>' +
+        '<td><button type="button" class="btn-mini" data-key="' + esc(r.key) + '" data-item="' + esc(r.itemId) + '">ใช้</button></td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="7" class="muted-cell">ยังไม่มีของในคลัง</td></tr>');
+  }
+
+  /* ---------------- admin write (server market) ---------------- */
+
+  var ADMIN_TOKEN_KEY = "timesmp_admin_token";
+  var adminToken = sessionStorage.getItem(ADMIN_TOKEN_KEY) || "";
+
+  function adminHeaders() {
+    return {
+      "Content-Type": "application/json",
+      "X-Requested-With": "timesmp",
+      "X-Admin-Token": adminToken
+    };
+  }
+
+  function setAdminMsg(text, kind) {
+    var el = $("admin-msg");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "admin-msg" + (kind ? " " + kind : "");
+  }
+
+  function setAdminStatus(text) { setText("admin-status", text); }
+
+  function saveAdminToken() {
+    var el = $("admin-token");
+    adminToken = el ? el.value.trim() : "";
+    if (adminToken) sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+    else sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+    setAdminStatus(adminToken ? "บันทึกแล้ว (เฉพาะ session นี้)" : "ยังไม่ได้ยืนยัน");
+  }
+
+  function adminPost(path, body) {
+    return fetch(path, {
+      method: "POST", cache: "no-store", headers: adminHeaders(), body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        return { status: r.status, body: d };
+      });
+    });
+  }
+
+  function adminError(d) {
+    if (d.status === 503) return "write ปิดอยู่ — ต้องตั้ง statusWebAdminToken แล้วรีสตาร์ทเซิร์ฟเวอร์";
+    if (d.status === 401) return "token ไม่ถูกต้อง";
+    if (d.status === 403) return "ถูกปฏิเสธ (CSRF/origin)";
+    if (d.status === 415) return "รูปแบบ request ไม่ถูกต้อง";
+    if (d.status === 429) return "เรียกถี่เกินไป กรุณารอสักครู่";
+    if (d.status === 413) return "ข้อมูลใหญ่เกินไป";
+    return (d.body && d.body.message) || ("ผิดพลาด HTTP " + d.status);
+  }
+
+  function doSell() {
+    var key = $("adm-key").value.trim();
+    var qty = parseInt($("adm-qty").value, 10);
+    var price = $("adm-price").value.trim();
+    if (!key || !(qty > 0) || !price) { setAdminMsg("กรอก key, จำนวน และราคาให้ครบ", "err"); return; }
+    setAdminMsg("กำลังลงขาย...", "");
+    adminPost("/api/warehouse/sell", { key: key, qty: qty, price: price }).then(function (d) {
+      if (d.status === 200 && d.body && d.body.ok) {
+        setAdminMsg(d.body.message || "ลงขายแล้ว", "ok");
+        fetchWarehouse(); fetchListings(); fetchActivity();
+      } else { setAdminMsg(adminError(d), "err"); }
+    }).catch(function () { setAdminMsg("เชื่อมต่อไม่สำเร็จ", "err"); });
+  }
+
+  function doAuction() {
+    var key = $("adm-key").value.trim();
+    var qty = parseInt($("adm-qty").value, 10);
+    var startPrice = $("adm-start").value.trim();
+    var buyout = $("adm-buyout").value.trim();
+    var hours = parseInt($("adm-hours").value, 10) || 24;
+    if (!key || !(qty > 0) || !startPrice) { setAdminMsg("กรอก key, จำนวน และราคาเริ่มให้ครบ", "err"); return; }
+    var body = { key: key, qty: qty, startPrice: startPrice, hours: hours };
+    if (buyout) body.buyout = buyout;
+    setAdminMsg("กำลังลงประมูล...", "");
+    adminPost("/api/warehouse/auction", body).then(function (d) {
+      if (d.status === 200 && d.body && d.body.ok) {
+        setAdminMsg(d.body.message || "ลงประมูลแล้ว", "ok");
+        fetchWarehouse(); fetchListings(); fetchActivity();
+      } else { setAdminMsg(adminError(d), "err"); }
+    }).catch(function () { setAdminMsg("เชื่อมต่อไม่สำเร็จ", "err"); });
+  }
+
+  function cancelListing(kind, id) {
+    if (!adminToken) { setAdminMsg("ยืนยัน admin token ก่อน", "err"); return; }
+    if (!window.confirm("ยืนยันยกเลิก " + (kind === "auction" ? "ประมูล" : "รายการขาย") + " นี้?")) return;
+    setAdminMsg("กำลังยกเลิก...", "");
+    adminPost("/api/warehouse/cancel", { kind: kind, id: id }).then(function (d) {
+      if (d.status === 200 && d.body && d.body.ok) {
+        setAdminMsg(d.body.message || "ยกเลิกแล้ว", "ok");
+        fetchWarehouse(); fetchListings(); fetchActivity();
+      } else { setAdminMsg(adminError(d), "err"); }
+    }).catch(function () { setAdminMsg("เชื่อมต่อไม่สำเร็จ", "err"); });
+  }
+
+  function fetchListings() {
+    fetch(withToken("/api/warehouse/listings"), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderListings)
+      .catch(function () {
+        setHTML("listings-body", '<tr><td colspan="7" class="muted-cell">โหลดรายการไม่ได้</td></tr>');
+      });
+  }
+
+  function renderListings(d) {
+    var items = [];
+    (d.listings || []).forEach(function (l) { items.push(l); });
+    (d.auctions || []).forEach(function (a) { items.push(a); });
+    items.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    if (!items.length) {
+      setHTML("listings-body", '<tr><td colspan="7" class="muted-cell">ยังไม่มีรายการ</td></tr>');
+      return;
+    }
+    setHTML("listings-body", items.slice(0, 80).map(function (it) {
+      var isAuction = it.kind === "auction";
+      var price = isAuction ? it.startPrice : it.price;
+      var info;
+      if (isAuction) {
+        info = "ผู้ประมูลสูงสุด: " + (it.highBidderName || "-") + " (" + fmtMoney(it.highBid || 0, d.currency) + ")";
+        if (it.status === "ACTIVE") info += " • จบ " + (it.endsAt ? fmtDateTime(it.endsAt) : "-");
+      } else {
+        info = "ผู้ซื้อ: " + (it.buyerName || "-");
+      }
+      var cancel = it.status === "ACTIVE"
+        ? '<button type="button" class="btn-mini danger" data-cancel="' + (isAuction ? "auction" : "listing") + '" data-id="' + esc(it.id) + '">ยกเลิก</button>'
+        : '<span class="muted-cell">-</span>';
+      return '<tr>' +
+        '<td>' + (isAuction ? "ประมูล" : "ลงขาย") + '</td>' +
+        '<td class="item" title="' + esc(it.itemId) + '">' + esc(shortName(it.label || it.itemId)) + '</td>' +
+        '<td class="num">' + esc(it.count) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(price, d.currency)) + '</td>' +
+        '<td class="muted-cell">' + esc(it.status || "-") + '</td>' +
+        '<td class="muted-cell">' + esc(info) + '</td>' +
+        '<td>' + cancel + '</td>' +
+        '</tr>';
+    }).join(""));
+  }
+
+  /* ---------------- server market activity ---------------- */
+
+  function fetchActivity() {
+    fetch(withToken("/api/market/activity?limit=50"), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderActivity)
+      .catch(function () {
+        setHTML("activity-body", '<tr><td colspan="6" class="muted-cell">โหลดกิจกรรมไม่ได้</td></tr>');
+      });
+  }
+
+  function renderActivity(d) {
+    var rows = d.activity || [];
+    if (!rows.length) {
+      setHTML("activity-body", '<tr><td colspan="6" class="muted-cell">ยังไม่มีกิจกรรม</td></tr>');
+      return;
+    }
+    var labels = {
+      server_sale: "ถูกซื้อ",
+      server_bid: "มีผู้ประมูล"
+    };
+    setHTML("activity-body", rows.map(function (a) {
+      return '<tr>' +
+        '<td class="muted-cell">' + esc(fmtDateTime(a.t)) + '</td>' +
+        '<td>' + esc(labels[a.type] || a.type || "-") + '</td>' +
+        '<td class="item" title="' + esc(a.itemId) + '">' + esc(shortName(a.label || a.itemId)) + '</td>' +
+        '<td class="num">' + esc(a.count) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(a.amount, d.currency)) + '</td>' +
+        '<td class="muted-cell">' + esc(a.fromName || "-") + '</td>' +
+        '</tr>';
+    }).join(""));
+  }
+
+  /* ---------------- modrinth mod updates ---------------- */
+
+  var modsPoll = null;
+
+  function fetchMods(force) {
+    var url = withToken("/api/mods/updates" + (force ? "?refresh=1" : ""));
+    fetch(url, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderMods)
+      .catch(function () {
+        setHTML("mods-body", '<tr><td colspan="5" class="muted-cell">โหลดข้อมูลอัปเดตไม่ได้</td></tr>');
+      });
+  }
+
+  function renderMods(d) {
+    setText("mods-total", d.total == null ? "-" : d.total);
+    setText("mods-found", d.found == null ? "-" : d.found);
+    setText("mods-updates", d.updates == null ? "-" : d.updates);
+    setText("mods-checked", d.checkedAt ? fmtDateTime(d.checkedAt) : "ยังไม่เคย");
+    setText("mods-interval", "ทุก " + (d.intervalHours || 6) + " ชม." + (d.autoCheck === false ? " (ปิดอัตโนมัติ)" : ""));
+    setText("mods-filter", (d.loader || "fabric") + " / " + (d.gameVersion || ""));
+    var meta = "ตรวจล่าสุด: " + (d.checkedAt ? fmtDateTime(d.checkedAt) : "ยังไม่เคย");
+    if (d.refreshing) meta = "กำลังตรวจสอบกับ Modrinth...";
+    else if (d.error) meta = d.error;
+    setText("mods-meta", meta);
+    if (d.enabled === false) {
+      setHTML("mods-body", '<tr><td colspan="5" class="muted-cell">ปิดอยู่ (statusModrinthEnabled=false)</td></tr>');
+      return;
+    }
+    var rows = d.mods || [];
+    if (!rows.length) {
+      setHTML("mods-body", '<tr><td colspan="5" class="muted-cell">' + (d.refreshing ? "กำลังตรวจสอบ..." : "ยังไม่มีข้อมูล") + '</td></tr>');
+    } else {
+      setHTML("mods-body", rows.map(function (m) {
+        var state, cls;
+        if (!m.found) { state = "ไม่พบบน Modrinth"; cls = "muted-cell"; }
+        else if (m.updateAvailable) { state = "มีอัปเดต"; cls = "mod-update"; }
+        else { state = "ล่าสุดแล้ว"; cls = "mod-ok"; }
+        var name = m.pageUrl
+          ? '<a href="' + esc(m.pageUrl) + '" target="_blank" rel="noreferrer noopener">' + esc(m.title || m.file) + '</a>'
+          : esc(m.title || m.file);
+        var latest = m.found ? esc(m.latestVersion || "-") : "-";
+        if (m.updateAvailable && m.latestVersion) latest = '<b>' + esc(m.latestVersion) + '</b>';
+        return '<tr>' +
+          '<td class="item">' + name + '</td>' +
+          '<td class="muted-cell" title="' + esc(m.file) + '">' + esc(m.file) + '</td>' +
+          '<td class="muted-cell">' + esc(m.found ? (m.currentVersion || "-") : "-") + '</td>' +
+          '<td class="muted-cell">' + latest + '</td>' +
+          '<td class="' + cls + '">' + esc(state) + '</td>' +
+          '</tr>';
+      }).join(""));
+    }
+    if (d.refreshing) {
+      if (!modsPoll) modsPoll = setInterval(function () { fetchMods(false); }, 3000);
+    } else if (modsPoll) {
+      clearInterval(modsPoll); modsPoll = null;
+    }
+  }
+
+  /* ---------------- income ---------------- */
+
+  function fetchIncome() {
+    fetch(withToken("/api/income?range=" + encodeURIComponent(incomeRange)), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderIncome)
+      .catch(function () {
+        setHTML("income-groups", '<tr><td colspan="5" class="muted-cell">โหลดรายได้ไม่ได้</td></tr>');
+        drawChart($("c-income"), [], [], { empty: "โหลดรายได้ไม่ได้" });
+      });
+  }
+
+  function renderIncome(d) {
+    var cur = d.currency || "";
+    var s = d.summary || {};
+    setText("inc-inflow", fmtMoney(s.inflow, cur));
+    setText("inc-outflow", fmtMoney(s.outflow, cur));
+    setText("inc-net", fmtMoney(s.net, cur));
+    setText("inc-systemnet", fmtMoney(d.systemNet, cur));
+    var groups = d.groups || [];
+    setHTML("income-groups", groups.length ? groups.map(function (g) {
+      return '<tr>' +
+        '<td>' + esc(g.label) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(g.inflow, cur)) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(g.outflow, cur)) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(g.net, cur)) + '</td>' +
+        '<td class="num">' + esc(g.count) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="5" class="muted-cell">ยังไม่มีข้อมูลในช่วงนี้</td></tr>');
+    drawIncomeChart(d);
+  }
+
+  function drawIncomeChart(d) {
+    var canvas = $("c-income");
+    if (!canvas) return;
+    if (!d || !d.t || !d.t.length) {
+      drawChart(canvas, [], [], { empty: "ยังไม่มีข้อมูลรายได้" });
+      return;
+    }
+    drawChart(canvas, d.t, [
+      { name: "รายรับ", color: "#3ddc97", values: d.inflow },
+      { name: "รายจ่าย", color: "#ef6b6b", values: d.outflow },
+      { name: "สุทธิ", color: "#5b8cff", values: d.net }
+    ], {});
   }
 
   var PALETTE = ["#f4c44e", "#3ddc97", "#b98cff", "#5b8cff", "#ef6b6b", "#59d6d6", "#f29d4e"];
@@ -825,6 +1790,7 @@
   function drawAll() {
     drawCharts();
     drawSparks();
+    drawSalesCharts();
   }
 
   function drawCharts() {
@@ -1147,17 +2113,175 @@
   ["c-tps", "c-mspt", "c-cpu", "c-syscpu", "c-mem", "c-power", "c-worlds"].forEach(function (id) {
     attachHover($(id));
   });
+  ["c-price", "c-volume", "c-mult"].forEach(function (id) {
+    attachHover($(id));
+  });
+
+  var salesRanges = $("sales-ranges");
+  if (salesRanges) {
+    salesRanges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-srange]");
+      if (!btn) return;
+      salesRange = btn.getAttribute("data-srange");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      updateExports();
+      fetchSales();
+    });
+  }
+  var salesApply = $("sales-apply");
+  if (salesApply) salesApply.addEventListener("click", function () { updateExports(); fetchSales(); });
+  ["sales-player", "sales-item"].forEach(function (id) {
+    var el = $(id);
+    if (el) el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { updateExports(); fetchSales(); }
+    });
+  });
+
+  var purchaseRanges = $("purchase-ranges");
+  if (purchaseRanges) {
+    purchaseRanges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-prange]");
+      if (!btn) return;
+      purchaseRange = btn.getAttribute("data-prange");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      updateExports();
+      fetchPurchases();
+    });
+  }
+  var purchaseApply = $("purchase-apply");
+  if (purchaseApply) purchaseApply.addEventListener("click", function () { updateExports(); fetchPurchases(); });
+  ["purchase-player", "purchase-item"].forEach(function (id) {
+    var el = $(id);
+    if (el) el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { updateExports(); fetchPurchases(); }
+    });
+  });
+  var purchaseItemsBody = $("purchase-items-body");
+  if (purchaseItemsBody) {
+    purchaseItemsBody.addEventListener("click", function (e) {
+      var tr = e.target.closest("tr[data-item]");
+      if (!tr) return;
+      var itemEl = $("purchase-item");
+      if (itemEl) itemEl.value = tr.getAttribute("data-item");
+      updateExports();
+      fetchPurchases();
+    });
+  }
+
+  var chartRanges = $("chart-ranges");
+  if (chartRanges) {
+    chartRanges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-crange]");
+      if (!btn) return;
+      chartRange = btn.getAttribute("data-crange");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      fetchSalesChart();
+    });
+  }
+  var chartItem = $("sales-chart-item");
+  if (chartItem) chartItem.addEventListener("change", fetchSalesChart);
+  var salesItemsBody = $("sales-items-body");
+  if (salesItemsBody) {
+    salesItemsBody.addEventListener("click", function (e) {
+      var tr = e.target.closest("tr[data-item]");
+      if (!tr) return;
+      var sel = $("sales-chart-item");
+      if (sel) sel.value = tr.getAttribute("data-item");
+      fetchSalesChart();
+      var sect = $("sales-chart");
+      if (sect && sect.scrollIntoView) sect.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }
+
+  var warehouseApply = $("warehouse-apply");
+  if (warehouseApply) warehouseApply.addEventListener("click", function () { updateExports(); fetchWarehouse(); });
+  var warehouseItem = $("warehouse-item");
+  if (warehouseItem) warehouseItem.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { updateExports(); fetchWarehouse(); }
+  });
+
+  /* admin write wiring */
+  var adminTokenInput = $("admin-token");
+  if (adminTokenInput && adminToken) {
+    adminTokenInput.value = adminToken;
+    setAdminStatus("มี token ใน session นี้");
+  }
+  var adminTokenSave = $("admin-token-save");
+  if (adminTokenSave) adminTokenSave.addEventListener("click", saveAdminToken);
+  if (adminTokenInput) adminTokenInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") saveAdminToken();
+  });
+  var admSell = $("adm-sell");
+  if (admSell) admSell.addEventListener("click", doSell);
+  var admAuction = $("adm-auction");
+  if (admAuction) admAuction.addEventListener("click", doAuction);
+  var admRefresh = $("adm-refresh");
+  if (admRefresh) admRefresh.addEventListener("click", fetchListings);
+  var modsCheck = $("mods-check");
+  if (modsCheck) modsCheck.addEventListener("click", function () { fetchMods(true); });
+
+  var whBody = $("warehouse-body");
+  if (whBody) whBody.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-key]");
+    if (!btn) return;
+    var keyEl = $("adm-key"), qtyEl = $("adm-qty");
+    if (keyEl) keyEl.value = btn.getAttribute("data-key");
+    if (qtyEl) qtyEl.value = "1";
+    setAdminMsg("เลือก " + btn.getAttribute("data-item") + " แล้ว — ใส่จำนวน/ราคา", "");
+  });
+  var listingsBody = $("listings-body");
+  if (listingsBody) listingsBody.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-cancel]");
+    if (!btn) return;
+    cancelListing(btn.getAttribute("data-cancel"), btn.getAttribute("data-id"));
+  });
+
+  var incomeRanges = $("income-ranges");
+  if (incomeRanges) {
+    incomeRanges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-irange]");
+      if (!btn) return;
+      incomeRange = btn.getAttribute("data-irange");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      updateExports();
+      fetchIncome();
+    });
+  }
 
   window.addEventListener("resize", drawAll);
   window.addEventListener("orientationchange", drawAll);
 
   updateExports();
   fetchStatus();
+  fetchDiscord();
   fetchPower();
   fetchHistory();
+  fetchSales();
+  fetchWarehouse();
+  fetchListings();
+  fetchActivity();
+  fetchIncome();
+  fetchMods();
+  fetchPurchases();
   setInterval(fetchStatus, REFRESH_MS);
+  setInterval(fetchDiscord, 15000);
   setInterval(fetchPower, 60000);
   setInterval(fetchHistory, 60000);
+  setInterval(fetchSales, 60000);
+  setInterval(fetchWarehouse, 60000);
+  setInterval(fetchListings, 60000);
+  setInterval(fetchActivity, 60000);
+  setInterval(fetchIncome, 60000);
+  setInterval(function () { fetchMods(false); }, 300000);
+  setInterval(fetchPurchases, 60000);
 })();
 </script>
 </body>

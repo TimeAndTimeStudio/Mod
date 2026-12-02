@@ -88,6 +88,8 @@ public final class PriceService {
 	private final Map<String, Integer> soldUnits = new ConcurrentHashMap<>();
 	private final Map<String, Long> lastDecayTimes = new ConcurrentHashMap<>();
 	private final Map<String, List<PriceHistoryPoint>> history = new ConcurrentHashMap<>();
+	/** Durable daily price history (P2). Optional: attached by ClaimMap. */
+	private volatile PriceHistoryStore historyStore;
 
 	private volatile Map<String, Long> webPrices = Map.of();
 	private volatile Map<String, Long> overrides = Map.of();
@@ -126,6 +128,16 @@ public final class PriceService {
 		}
 		ClaimMap.LOGGER.info("[timesmp] Prices loaded: {} base entries, {} overrides, {} blocked",
 				webPrices.size(), overrides.size(), blockedCount());
+	}
+
+	/** Attaches the durable daily price-history writer (P2). */
+	public void attachHistoryStore(PriceHistoryStore store) {
+		this.historyStore = store;
+	}
+
+	private void recordHistory(String id, long t, double price, int sold, double multiplier) {
+		PriceHistoryStore store = historyStore;
+		if (store != null) store.append(t, id, price, sold, multiplier);
 	}
 
 	private void readCacheFile() {
@@ -430,6 +442,7 @@ public final class PriceService {
 		while (list.size() > 50) {
 			list.remove(0);
 		}
+		recordHistory(id, nowMs, curSell, 0, multiplier(id));
 		return true;
 	}
 
@@ -458,6 +471,7 @@ public final class PriceService {
 		while (list.size() > 50) {
 			list.remove(0);
 		}
+		recordHistory(id, currentNow, curSell, qty, multiplier(id));
 		writeDynamicsFile();
 	}
 
@@ -468,6 +482,7 @@ public final class PriceService {
 		applyDecay(id, currentNow);
 		soldUnits.compute(id, (k, v) -> v == null ? 0 : Math.max(0, v - qty));
 		lastDecayTimes.put(id, currentNow);
+		recordHistory(id, currentNow, sellPriceDouble(id), 0, multiplier(id));
 		writeDynamicsFile();
 	}
 

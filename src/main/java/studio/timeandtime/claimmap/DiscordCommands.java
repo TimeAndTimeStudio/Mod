@@ -1,0 +1,180 @@
+package studio.timeandtime.claimmap;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import java.util.List;
+
+/** Slash-command payloads and small interaction parsing helpers. */
+public final class DiscordCommands {
+	private DiscordCommands() {
+	}
+
+	public static JsonArray guildCommands() {
+		JsonArray commands = new JsonArray();
+
+		JsonObject sb = new JsonObject();
+		sb.addProperty("name", "sb");
+		sb.addProperty("description", "ดูกระดานคะแนน Time SMP (4 หน้า)");
+		JsonArray sbOptions = new JsonArray();
+
+		JsonObject page = new JsonObject();
+		page.addProperty("type", 3); // STRING
+		page.addProperty("name", "page");
+		page.addProperty("description", "เลือกหน้า: deaths, money, walked, sales");
+		page.addProperty("required", false);
+		JsonArray choices = new JsonArray();
+		choices.add(choice("deaths", "จำนวนการตาย"));
+		choices.add(choice("money", "เงินคงเหลือ"));
+		choices.add(choice("walked", "ระยะเดิน"));
+		choices.add(choice("sales", "จำนวนชิ้นที่ขาย"));
+		page.add("choices", choices);
+		sbOptions.add(page);
+
+		JsonObject limit = new JsonObject();
+		limit.addProperty("type", 4); // INTEGER
+		limit.addProperty("name", "limit");
+		limit.addProperty("description", "จำนวนอันดับที่แสดง (5-25)");
+		limit.addProperty("required", false);
+		limit.addProperty("min_value", 5);
+		limit.addProperty("max_value", 25);
+		sbOptions.add(limit);
+
+		JsonObject hidden = new JsonObject();
+		hidden.addProperty("type", 5); // BOOLEAN
+		hidden.addProperty("name", "hidden");
+		hidden.addProperty("description", "แสดงผลเฉพาะคุณ (ephemeral)");
+		hidden.addProperty("required", false);
+		sbOptions.add(hidden);
+		sb.add("options", sbOptions);
+		commands.add(sb);
+
+		JsonObject time = new JsonObject();
+		time.addProperty("name", "time");
+		time.addProperty("description", "ดูเวลาในเกมและเวลาจริงของแต่ละโลก");
+		JsonArray timeOptions = new JsonArray();
+		JsonObject world = new JsonObject();
+		world.addProperty("type", 3);
+		world.addProperty("name", "world");
+		world.addProperty("description", "ชื่อโลก (เว้นว่าง = ทุกโลก)");
+		world.addProperty("required", false);
+		timeOptions.add(world);
+		time.add("options", timeOptions);
+		commands.add(time);
+
+		JsonObject skin = new JsonObject();
+		skin.addProperty("name", "skin");
+		skin.addProperty("description", "จัดการสกินของบัญชีที่ผูกไว้");
+		JsonArray skinOptions = new JsonArray();
+
+		JsonObject url = new JsonObject();
+		url.addProperty("type", 1); // SUB_COMMAND
+		url.addProperty("name", "url");
+		url.addProperty("description", "เปลี่ยนสกินจากลิงก์ PNG (https)");
+		JsonArray urlOptions = new JsonArray();
+		JsonObject urlValue = new JsonObject();
+		urlValue.addProperty("type", 3);
+		urlValue.addProperty("name", "url");
+		urlValue.addProperty("description", "ลิงก์รูป PNG ขนาด 64x64 หรือ 64x32");
+		urlValue.addProperty("required", true);
+		urlOptions.add(urlValue);
+		JsonObject model = new JsonObject();
+		model.addProperty("type", 3);
+		model.addProperty("name", "model");
+		model.addProperty("description", "รุ่นแขน");
+		model.addProperty("required", false);
+		JsonArray modelChoices = new JsonArray();
+		modelChoices.add(choice("steve", "Steve (แขนปกติ)"));
+		modelChoices.add(choice("alex", "Alex (แขนเรียว)"));
+		model.add("choices", modelChoices);
+		urlOptions.add(model);
+		url.add("options", urlOptions);
+		skinOptions.add(url);
+
+		JsonObject whoami = new JsonObject();
+		whoami.addProperty("type", 1);
+		whoami.addProperty("name", "whoami");
+		whoami.addProperty("description", "ดูว่าบัญชี Discord นี้ผูกกับชื่อในเกมอะไร");
+		skinOptions.add(whoami);
+
+		skin.add("options", skinOptions);
+		commands.add(skin);
+		return commands;
+	}
+
+	private static JsonObject choice(String value, String label) {
+		JsonObject c = new JsonObject();
+		c.addProperty("name", label);
+		c.addProperty("value", value);
+		return c;
+	}
+
+	public static String subcommand(JsonObject data) {
+		if (data == null || !data.has("options") || !data.get("options").isJsonArray()) return "";
+		for (JsonElement element : data.getAsJsonArray("options")) {
+			if (!element.isJsonObject()) continue;
+			JsonObject option = element.getAsJsonObject();
+			if (option.has("type") && option.get("type").getAsInt() == 1) {
+				return option.has("name") ? option.get("name").getAsString() : "";
+			}
+		}
+		return "";
+	}
+
+	public static String stringOption(JsonObject data, String name) {
+		JsonElement value = findOption(data, name);
+		return value != null && value.isJsonPrimitive() ? value.getAsString() : "";
+	}
+
+	public static int intOption(JsonObject data, String name, int fallback) {
+		JsonElement value = findOption(data, name);
+		try {
+			return value != null && value.isJsonPrimitive() ? value.getAsInt() : fallback;
+		} catch (RuntimeException e) {
+			return fallback;
+		}
+	}
+
+	public static boolean boolOption(JsonObject data, String name, boolean fallback) {
+		JsonElement value = findOption(data, name);
+		try {
+			return value != null && value.isJsonPrimitive() ? value.getAsBoolean() : fallback;
+		} catch (RuntimeException e) {
+			return fallback;
+		}
+	}
+
+	private static JsonElement findOption(JsonObject data, String name) {
+		if (data == null || !data.has("options") || !data.get("options").isJsonArray()) return null;
+		return findOption(data.getAsJsonArray("options"), name);
+	}
+
+	private static JsonElement findOption(JsonArray options, String name) {
+		for (JsonElement element : options) {
+			if (!element.isJsonObject()) continue;
+			JsonObject option = element.getAsJsonObject();
+			String optionName = option.has("name") ? option.get("name").getAsString() : "";
+			if (name.equals(optionName) && option.has("value")) return option.get("value");
+			if (option.has("options") && option.get("options").isJsonArray()) {
+				JsonElement nested = findOption(option.getAsJsonArray("options"), name);
+				if (nested != null) return nested;
+			}
+		}
+		return null;
+	}
+
+	/** Maps the slash choices (and a few Thai aliases) to a scoreboard page. */
+	public static int scoreboardPage(String value) {
+		return switch (value == null ? "" : value.toLowerCase()) {
+			case "money", "bal", "balance" -> ScoreboardGui.PAGE_MONEY;
+			case "walked", "walk", "distance" -> ScoreboardGui.PAGE_WALKED;
+			case "sales", "sell", "sold" -> ScoreboardGui.PAGE_SALES;
+			default -> ScoreboardGui.PAGE_DEATHS;
+		};
+	}
+
+	public static List<String> pageChoices() {
+		return List.of("deaths", "money", "walked", "sales");
+	}
+}

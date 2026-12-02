@@ -97,6 +97,8 @@ public final class AuctionManager {
 	private final List<Auction> auctions = new ArrayList<>();
 	private volatile ConsignmentManager consignments;
 	private volatile RegionManager regions;
+	private volatile MarketNotifier notifier;
+	private volatile PurchaseTracker purchases;
 	private volatile boolean disabled;
 	private long lastPruneMs;
 	private int idCounter;
@@ -229,6 +231,14 @@ public final class AuctionManager {
 	/** Needed to settle CELL auctions; regions load before auctions start. */
 	public void attachRegions(RegionManager regions) {
 		this.regions = regions;
+	}
+
+	public void attachNotifier(MarketNotifier notifier) {
+		this.notifier = notifier;
+	}
+
+	public void attachPurchases(PurchaseTracker purchases) {
+		this.purchases = purchases;
 	}
 
 	/** Creates an auction owned by the server (the only kind players cannot open). */
@@ -523,6 +533,7 @@ public final class AuctionManager {
 			if (amount > EconomyManager.MAX_MONEY) return new BidOutcome(Result.BAD_REQUEST, min, a.highBid, a.endsAt);
 
 			List<Move> moves = new ArrayList<>();
+			String prevBidder = a.highBidder;
 			if (a.highBidder != null) {
 				moves.add(new Move(Acct.escrow(a.id), Acct.player(UUID.fromString(a.highBidder)),
 						a.highBid, "auction.refund:" + a.id, a.id));
@@ -541,6 +552,13 @@ public final class AuctionManager {
 				a.endsAt = nowMs + antiSnipe;
 			}
 			save();
+			MarketNotifier n = notifier;
+			if (n != null) {
+				n.auctionBid(a.seller, a.serverOwned, a.itemId, a.label, a.count, amount, bidderName, a.id);
+				if (prevBidder != null && !prevBidder.equals(bidder.toString())) {
+					n.auctionOutbid(prevBidder, a.itemId, a.label, a.count, amount, a.id);
+				}
+			}
 			return new BidOutcome(Result.OK, min, a.highBid, a.endsAt);
 		}
 	}
@@ -609,6 +627,16 @@ public final class AuctionManager {
 			a.closedAt = nowMs;
 			deliverWinner(a);
 			save();
+			MarketNotifier n = notifier;
+			if (n != null) {
+				n.auctionSold(a.seller, a.serverOwned, a.itemId, a.label, a.count, price, buyerName, a.id);
+				n.auctionWon(buyer.toString(), a.itemId, a.label, a.count, price, a.id);
+			}
+			PurchaseTracker p = purchases;
+			if (p != null) {
+				p.record(buyer, buyerName, a.serverOwned ? null : sellerUuidOf(a), a.sellerName,
+						a.itemId, a.label, a.count, price, "auction_buyout", a.id);
+			}
 			return Result.OK;
 		}
 	}
@@ -725,6 +753,18 @@ public final class AuctionManager {
 			a.status = SOLD;
 			a.closedAt = nowMs;
 			save();
+			MarketNotifier notice = notifier;
+			if (notice != null) {
+				notice.auctionSold(a.seller, a.serverOwned, a.itemId, a.label, a.count, a.highBid,
+						a.highBidderName, a.id);
+				notice.auctionWon(a.highBidder, a.itemId, a.label, a.count, a.highBid, a.id);
+			}
+			PurchaseTracker p = purchases;
+			if (p != null && a.highBidder != null) {
+				p.record(UUID.fromString(a.highBidder), a.highBidderName,
+						a.serverOwned ? null : sellerUuidOf(a), a.sellerName,
+						a.itemId, a.label, a.count, a.highBid, "auction_bid", a.id);
+			}
 			if (!a.itemDelivered) {
 				if (!deliverWinner(a)) return;   // mailbox full: retry later, never mark delivered
 				a.itemDelivered = true;
@@ -785,6 +825,15 @@ public final class AuctionManager {
 		if (ok) {
 			a.itemDelivered = true;
 			save();
+		}
+	}
+
+	private static UUID sellerUuidOf(Auction a) {
+		if (a.serverOwned || a.seller == null) return null;
+		try {
+			return UUID.fromString(a.seller);
+		} catch (RuntimeException e) {
+			return null;
 		}
 	}
 

@@ -9,6 +9,7 @@ import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import studio.timeandtime.claimmap.ClaimMap;
 import studio.timeandtime.claimmap.mixin.PlayerEntityAccessor;
 
 import java.io.File;
@@ -259,6 +260,42 @@ public final class SkinRestorerService {
 			LOGGER.error("[timesmp] Error downloading skin for {} from {}: {}", username, urlString, e.getMessage());
 		}
 		return false;
+	}
+
+	/**
+	 * Saves already-downloaded PNG bytes and applies them to an online player.
+	 * Must run on the server thread; the network download happens elsewhere.
+	 *
+	 * @return false when the bytes are not a valid skin or the file cannot be written.
+	 */
+	public static boolean applySkinBytes(String username, byte[] bytes, boolean slim) {
+		if (username == null || username.isBlank() || !isValidSkin(bytes)) return false;
+		String lowerName = username.toLowerCase();
+		try {
+			Files.createDirectories(SKINS_DIR);
+			Path targetFile = SKINS_DIR.resolve(lowerName + ".png");
+			writeAtomically(targetFile, bytes);
+			setSlim(username, slim);
+			SKIN_CACHE.remove(lowerName);
+			Property property = loadSkinFromFile(targetFile, username);
+			if (property == null) return false;
+			SKIN_CACHE.put(lowerName, property);
+			net.minecraft.server.MinecraftServer server = ClaimMap.getServer();
+			if (server != null) {
+				for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+					if (online.getGameProfile().name().equalsIgnoreCase(username)) {
+						updatePlayerSkinLive(online, property);
+						break;
+					}
+				}
+			}
+			LOGGER.info("[timesmp] Applied skin bytes for {} ({} bytes, {})",
+					username, bytes.length, slim ? "alex" : "steve");
+			return true;
+		} catch (Exception e) {
+			LOGGER.warn("[timesmp] Could not apply skin bytes for {}: {}", username, e.getMessage());
+			return false;
+		}
 	}
 
 	/**

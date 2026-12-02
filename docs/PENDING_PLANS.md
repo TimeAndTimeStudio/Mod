@@ -16,6 +16,7 @@
 | 1 | ล้างไอเท็มบนพื้นทุก 10 นาที ทุกโลก | ✅ ทำแล้ว + ทดสอบบนเซิร์ฟเวอร์ |
 | 2 | Lobby ต้องเกิดที่ (0, -60, 0) ทุกเส้นทาง | ✅ ทำแล้ว (แท่น barrier 3×3 ที่ y=-61) |
 | 3 | ครีปเปอเล็งเจ้าของเขต → ระเบิดแล้วบล็อคในเขตเจ้าของพังได้ | ✅ ทำแล้ว (รอทดสอบกับผู้เล่นจริง) |
+| 12 | สกอร์บอร์ด 4 หน้า (`/sb`) + Discord bot (`/sb`, `/time`, `/skin`) + ปรับ `/help` | 📝 แผนเท่านั้น (`docs/PLAN_SCOREBOARD_DISCORD.md`) |
 
 ### ปิดแล้ว / ไม่ทำ
 - ❌ **Iris client crash** — ไม่ทำ
@@ -314,3 +315,84 @@ for each blockPos:
 - **Glossary**: section "What these numbers mean" อธิบายทุกค่า (Server / Host & Power / Worlds / Players)
 - **World list แก้แล้ว**: แสดงเฉพาะ `lobby`/`main` + โลกที่มีผู้เล่น (เช่น `find` เฉพาะตอนมีคนอยู่)
   → the_nether/the_end ที่ปิดอยู่ไม่โชว์, `find` หายทันทีเมื่อผู้เล่นออก
+
+---
+
+## 11) หน้าเว็บสถานะ: ประวัติการขาย + กราฟราคา + คลังเซิร์ฟเวอร์ + รายได้ค่าธรรมเนียม
+
+> แผนฉบับเต็ม: `docs/PLAN_SALES_WAREHOUSE_WEB.md`
+> สถานะ: **P1–P19 ลงโค้ด+ดีพลอยแล้ว** (`/api/sales`, `/api/sales/items`, `/api/sales/history`, `/api/sales.csv`, `/api/purchases`, `/api/purchases/items`, `/api/purchases.csv`, `/api/warehouse`, `/api/warehouse.csv`, `/api/warehouse/listings`, `/api/income`, `/api/income.csv`, `/api/market/activity`, `/api/mods/updates`, `POST /api/warehouse/sell|auction|cancel`, แท็บ "การขาย & ราคา" + กราฟ + แท็บ "การซื้อ" + แท็บ "คลังเซิร์ฟเวอร์" + ฟอร์มแอดมิน + แท็บ "รายได้เซิร์ฟเวอร์" + แผงกิจกรรม + แท็บ "อัปเดตม็อด"; ของจาก `/sell` เข้าคลังอัตโนมัติ; write ปิดโดยค่าเริ่มต้น + auth/CSRF/rate limit/audit; ผู้เล่นซื้อสินค้าเซิร์ฟเวอร์ได้ที่ `/buy`; แจ้งเตือนในแชท/ตอนล็อกอิน; main world ไม่โหลด chunk/ไม่ tick เมื่อไม่มีผู้เล่น); P10–P15 (สกอร์บอร์ด/Discord/`/help`) เสร็จแล้ว 2026-12-02
+
+- **ประวัติการขาย**: ✅ P1 ทําแล้ว — `/api/sales`, `/api/sales/items`, `/api/sales.csv` + แท็บ "การขาย & ราคา" (อ่าน `sales.jsonl` แบบ bounded); เหลือ `/api/sales/history` ใน P2
+- **ประวัติการซื้อ (ฝั่งผู้ซื้อ)**: ✅ P16 ทําแล้ว/ดีพลอยแล้ว — `PurchaseTracker` → `config/timesmp/purchases.jsonl` + hook 4 เส้นทาง (`PlayerMarket.buy`, `ShopManager.commitBuy`, `AuctionManager.buyout`, `AuctionManager.settle`), `/api/purchases`, `/api/purchases/items`, `/api/purchases.csv` + แท็บ "การซื้อ" (KPI/ตาราง/ผู้ซื้อมากสุด/CSV)
+- **กราฟราคา/ปริมาณ/ราคาที่ลดลง**: ✅ P2 ทําแล้ว — `PriceHistoryStore` (`market/price-history-YYYY-MM-DD.jsonl`, เก็บ `statusMarketHistoryDays`=30 วัน) + `/api/sales/history` + กราฟ 3 ตัวบนหน้าเว็บ (เลือกไอเท็ม/ช่วง 1ชม.–7วัน)
+- **คลังเซิร์ฟเวอร์**: `ServerWarehouse` ใหม่ (append-only JSONL, **แตก shard ใหม่อัตโนมัติเมื่อไฟล์เต็ม — ไม่มี "คลังเต็ม"**) — **ของจาก `/sell` เข้าคลังอัตโนมัติ** (hook `ShopManager` 3 เส้นทาง) **รวมยอดต่อ `itemId` (แบบ A)** เฉพาะไอเท็มธรรมดา, ของมี NBT แยกตามสภาพ; ไม่มีคําสั่ง `/warehouse`/GUI; เว็บดูคลัง + สั่งลงขาย/ลงประมูล (ระบุ `qty` ได้)
+- **ลงขาย/ประมูลจากเว็บ**: `POST /api/warehouse/auction|sell|cancel` (รันบน HTTP thread แบบไม่ผูก Minecraft) โดยใช้ `AdminService.createServerAuction` + `PlayerMarket` แบบ `serverOwned` — **เซิร์ฟตั้งราคาเองบนเว็บ, ราคาคงที่ใครซื้อก่อนได้, ไม่หักค่าธรรมเนียม**
+- **รายได้เซิร์ฟเวอร์**: `IncomeReport` อ่าน `ledger.jsonl` จัดกลุ่ม (auction.fee/listfee, shop.buy, auction.server_sale, shop.sell, admin.*) + `/api/income` + CSV + แท็บ "รายได้เซิร์ฟเวอร์"
+- **แจ้งเตือน**: ผู้เล่นออนไลน์→แชททันที, ผู้เล่นออฟไลน์→เก็บไว้ส่งตอนล็อกอิน (`MarketNotifier` + `MarketNoticeStore` + `AuctionTicker` + JOIN hook), รายการของเซิร์ฟเวอร์→แสดงบนหน้าเว็บ (`/api/market/activity`); ยังไม่ลงมือ
+- **Auth (สำคัญ)**: เพิ่ม `statusWebAdminToken` แยกจาก token อ่าน (ว่าง = ปิด write), ส่งผ่าน header `X-Admin-Token`, กัน CSRF ด้วย custom header + same-origin, rate limit แน่นกว่า read, audit ทุก write
+- **ยืนยันแล้ว**: ราคาคงที่เซิร์ฟตั้งเอง, ไม่หักค่าธรรมเนียม, ไม่ต้องมี `/warehouse`, ใช้ `currencyName` เดิม, ของเซิร์ฟเวอร์แจ้งบนเว็บ, ผู้ขายออฟไลน์เก็บข้อความ, คลังไม่จํากัดขนาด (แตกไฟล์), รวมยอดต่อ `itemId` (A), price-history 30 วัน
+
+---
+
+## 12) สกอร์บอร์ด 4 หน้า + Discord Bot สองทาง (`/sb`, `/time`, `/skin`) + ปรับ `/help`
+
+> แผนฉบับเต็ม: `docs/PLAN_SCOREBOARD_DISCORD.md`
+> สถานะ: **แผนเท่านั้น — ยังไม่ลงมือแก้โค้ด** (2026-12-01)
+
+- **สกอร์บอร์ด**: `/sb` มี **4 หน้า** ทั้งในเกม (GUI) และ Discord — `deaths` (จํานวนการตาย), `sales` (**จํานวนชิ้นรวมที่ขายได้** ไม่นับเงิน), `money` (เงินคงเหลือ), `walked` (ระยะเดิน = `walk+sprint+crouch` รวมกัน — ยืนยันแล้ว); รองรับผู้เล่นออฟไลน์โดยอ่าน `world/stats/<uuid>.json` และ `sales-totals.json`
+- **ยอดขายต่อผู้เล่น**: เพิ่ม `sales-totals.json` (items/coins/transactions ต่อ uuid) อัปเดตใน `SalesTracker.record()` + rebuild จาก `sales.jsonl` ถ้าไฟล์หาย
+- **Discord เกม→Discord**: hook `ServerMessageEvents.CHAT_MESSAGE` ส่งผ่าน bot REST, escape markdown, ห้าม ping (`allowed_mentions.parse=[]`), คิวจำกัด + rate limit
+- **Discord→เกม**: Gateway `MESSAGE_CREATE` → broadcast บน server thread, จำกัด 256 ตัวอักษร, cooldown, ข้ามบอท/เว็บฮุค; ต้องเปิด privileged intent `MESSAGE_CONTENT`
+- **`/skin url` ใน Discord**: เปลี่ยนสกินผ่านลิงก์ PNG — ผูกบัญชี Discord กับ **ชื่อในเกมผ่านไฟล์ config** (`discordPlayerLinks=discordId=ชื่อ`), รองรับผู้เล่นออนไลน์ (เปลี่ยนทันที) และออฟไลน์ (มีผลตอนล็อกอินถัดไป), ตรวจ URL กัน SSRF + ขนาด ≤ 23 KB/64×64, cooldown + audit; คําสั่ง `/skin url`, `/skin whoami` (ไม่มี `/skin link` — แก้ที่ config)
+- **Slash `/sb`**: เลือกหน้า deaths/money/walked/sales + limit + hidden; ตอบ embed
+- **Slash `/time`**: เวลาในเกม/วันที่/ช่วง day-night/จำนวนผู้เล่นของแต่ละโลก; lobby แสดงเวลาจริงด้วย; ไม่มีพิกัด
+- **สถาปัตยกรรม**: bot ฝังในม็อดด้วย JDK `HttpClient` + `WebSocket` (ไม่เพิ่ม dependency) — มี heartbeat/resume/backoff; token เก็บใน config ห้าม log
+- **Config**: `discordEnabled=false`, `discordBotToken`, `discordGuildId`, `discordChatChannelId`, `discordBridgeGameToDiscord`, `discordBridgeDiscordToGame`, `discordMessageMaxLength`, `discordQueueCapacity`, `discordSkinEnabled`, `discordPlayerLinks`, `discordSkinRoleIds`, `discordSkinCooldownSeconds`, `discordSkinMaxBytes`, `discordSkinAllowedHosts`
+- **`/help` ปรับใหม่**: จัด 4 โซน (พื้นฐาน/เศรษฐกิจ/ที่ดิน-บ้าน/สังคม-เดินทาง) + โซนแอดมิน, เพิ่มปุ่ม `/sb`/`/worlds`/`/skin`, แสดงราคา/คูลดาวน์จริงจาก config, รองรับ `/help <command>` — **P15**
+- **เฟส**: P10 สกอร์บอร์ด 4 หน้า → P11 bridge → P12 slash → P13 skin → P14 สถานะบนเว็บ/เอกสาร/deploy → P15 `/help` (ทุกเฟสต้องรีสตาร์ทเซิร์ฟเวอร์)
+- **ยืนยันแล้ว (2026-12-01)**: การขายนับเป็น **ชิ้นรวม** (ไม่นับเงิน), ผูกบัญชี Discord ผ่าน **ไฟล์ config** (`discordPlayerLinks`), "เดิน" = `walk+sprint+crouch` รวมกัน, `/time` = เวลาในเกม+เวลาจริงทุกโลก, ไม่มี `/skin reset`, token/guild/channel ตั้งใน config, บอทออนไลน์เฉพาะตอนเซิร์ฟเวอร์เปิด, ส่งขึ้น Discord เฉพาะแชทผู้เล่น
+- **ไม่มีข้อค้างแล้ว** — พร้อมลงโค้ด P10
+
+---
+
+## 13) ตรวจอัปเดตม็อดจาก Modrinth บนหน้าเว็บ (P17)
+
+> สถานะ: **ลงโค้ด+ดีพลอยแล้ว (2026-12-02)** — `/api/mods/updates`
+
+- **ทำอะไร**: หน้า status มีแท็บ "อัปเดตม็อด" แสดงไฟล์ `.jar` ใน `mods/`, รุ่นที่ติดตั้ง, รุ่นล่าสุดบน Modrinth และสถานะ (ล่าสุดแล้ว/มีอัปเดต/ไม่พบบน Modrinth)
+- **ทำงานฝั่งเซิร์ฟเวอร์เท่านั้น**: `ModrinthUpdater` คำนวณ SHA-1 ของทุก jar → `POST https://api.modrinth.com/v2/version_files` (รุ่นที่ติดตั้ง) + `POST .../version_files/update` (รุ่นล่าสุดที่ตรง `loaders`/`game_versions`) + `GET /v2/projects?ids=` (ชื่อ/slug) — เบราว์เซอร์ไม่ต่อออกนอก (CSP ยัง `connect-src 'self'`)
+- **แคช**: `config/timesmp/status/modrinth-cache.json` (อยู่หลังรีสตาร์ท), ตรวจอัตโนมัติทุก `statusModrinthCheckHours` (ค่าเริ่มต้น 6 ชม.) และกด "ตรวจสอบเดี๋ยวนี้" ได้ (`/api/mods/updates?refresh=1`, throttle 10 วิ)
+- **ไม่ดาวน์โหลด/แทนที่ jar อัตโนมัติ** — แจ้งเตือนอย่างเดียว
+- **Config**: `statusModrinthEnabled=true`, `statusModrinthCheckHours=6`, `statusModrinthAutoCheck=true`, `statusModrinthGameVersion=26.3`, `statusModrinthLoader=fabric`, `statusModrinthTimeoutSeconds=20`
+- **ผลทดสอบจริง (2026-12-02)**: 20 jars, จับคู่ได้ 19, มีอัปเดต 6 (c2me, fabric-api, lithium, ScalableLux, servercore, tectonic), `timesmp.jar` = local (ไม่พบบน Modrinth)
+- **หมายเหตุ**: `timesmp.jar` ถูกนับรวมและแสดงเป็น "ไม่พบบน Modrinth" (ไม่ได้เผยแพร่) — ถ้าไม่ต้องการให้แสดง สามารถเพิ่มตัวกรองในอนาคตได้
+
+---
+
+## 14) ปรับ entity ในโลกให้เหลือ 0 (P18)
+
+> สถานะ: **ทําแล้ว (2026-12-02)** — ลบ marker ใน main แล้ว, lobby ไม่แตะ
+
+- **สิ่งที่พบ**: `/api/status` แสดง `main (minecraft:overworld) entities = 1`, `lobby = 0` — ตรวจด้วยคำสั่งในเกมแล้วเป็น **Armor Stand** (มองไม่เห็น, ไม่มีแรงโน้มถ่วง, tag `BBB`) ที่ `(8.5, -50, 0.5)` ใน main **ไม่ใช่ mob ที่เกิดใหม่** และไม่มี datapack/config ไหนอ้างถึง tag `BBB`
+- **ที่ทำ**: `execute in minecraft:overworld run kill @e[type=minecraft:armor_stand,tag=BBB]` → log: `Killed Armor Stand`
+- **ผลตรวจ**: `/api/status` → `main=0`, `lobby=0` (lobby ไม่ถูกแตะ)
+- **ถ้าต้องการปิดการเกิดม็อบด้วย** (กัน entity ใหม่ในอนาคต): เพิ่ม `spawn-monsters=false`, `spawn-animals=false`, `spawn-npcs=false` ใน `server.properties` + gamerule `doMobSpawning false` ทุกโลก — ยังไม่ได้ทำเพราะผู้ใช้ขอแค่ให้ entity ใน main เป็น 0
+- **กู้คืนได้**: ถ้า marker นี้มีประโยชน์ภายหลัง สามารถกู้จาก backup โลก (`backups/backup_world_2026-12-01_23-02-25.zip`) หรือสร้าง armor stand ใหม่ที่พิกัดเดิม
+
+---
+
+## 15) โลก main ต้องไม่ทํางานเมื่อไม่มีผู้เล่น รวมจุด spawn (P19)
+
+> สถานะ: **ทําแล้ว/ตรวจหลังรีสตาร์ทแล้ว (2026-12-02)**
+
+- **อาการ**: `/api/status` แสดง `main chunks = 25`, `mspt = 0.1` แม้มีผู้เล่น 0 คน — โลก main ยังโหลด chunk และ tick อยู่
+- **สาเหตุจริง**: มี **forceload ค้างที่ chunk `[0,0]`** ใน `minecraft:overworld` (ตรวจด้วย `execute in minecraft:overworld run forceload query` → `A force loaded chunk was found ... at: [0, 0]`)
+  - `TicketType.FORCED` มี flag `KEEP_DIMENSION_ACTIVE` → `TicketStorage.shouldKeepDimensionActive()` เป็น true → `ServerLevel.emptyTime` ถูกรีเซ็ตทุก tick จึงไม่ถึง 300 tick ที่ vanilla จะหยุด tick entity/block entity ของโลกที่ว่าง
+  - chunk รอบ spawn 25 chunks จึงถูกโหลดค้างและ tick ต่อเนื่อง
+  - ไม่ใช่ `spawnChunkRadius` (gamerule นี้ถูกถอดออกใน 26.3 — datafixer `GameRuleRegistryFix` สั่ง `remove("spawnChunkRadius")`) และไม่ใช่ armor stand (P18)
+- **ที่ทํา**: `execute in minecraft:overworld run forceload remove all` → log: `Unmarked all force loaded chunks in minecraft:overworld`
+- **ผลตรวจหลังรีสตาร์ท**: `forceload query` → `No force loaded chunks were found`; `/api/status` → `main chunks=0`, `entities=0`; ไฟล์ `world/dimensions/minecraft/overworld/data/minecraft/chunk_tickets.dat` ไม่มี `minecraft:forced` แล้ว (บันทึกถาวร)
+- **พฤติกรรมที่ได้**: เมื่อไม่มีผู้เล่นใน main โลกจะไม่โหลด chunk / ไม่ tick entity/block entity หลัง 15 วินาที (vanilla `EMPTY_TIME_NO_TICK=300`); เมื่อมีผู้เล่นเข้า main chunk จะถูกโหลดตามปกติ
+- **หมายเหตุ**: ยังไม่ตั้ง `pause-when-empty-seconds` เพราะจะหยุดทั้งเซิร์ฟเวอร์ (รวม lobby/หน้าเว็บ) — ผู้ใช้ขอเฉพาะโลก main
+- **ถ้า forceload ถูกเพิ่มอีกในอนาคต**: โลก main จะกลับมาทํางาน — ตรวจด้วย `forceload query` และลบด้วย `forceload remove all`

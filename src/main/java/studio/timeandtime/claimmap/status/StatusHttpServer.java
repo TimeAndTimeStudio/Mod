@@ -1,10 +1,13 @@
 package studio.timeandtime.claimmap.status;
 
+import com.google.gson.JsonObject;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import studio.timeandtime.claimmap.AuditLog;
 import studio.timeandtime.claimmap.ClaimMap;
 import studio.timeandtime.claimmap.ClaimMapConfig;
+import studio.timeandtime.claimmap.DiscordBridge;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,16 +35,46 @@ public final class StatusHttpServer {
 	private final ClaimMapConfig config;
 	private final StatusCollector collector;
 	private final StatusHistoryStore history;
+	private final MarketWebApi market;
+	private final AuditLog audit;
+	private final WriteAuth writeAuth;
+	private final WarehouseWriteApi warehouseWrite;
+	private final IncomeReport income;
+	private final ModrinthUpdater modrinth;
 	private final byte[] html;
 	private final Map<String, long[]> rate = new ConcurrentHashMap<>();
 
 	private HttpServer http;
 	private ExecutorService executor;
 
-	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history) {
+	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
+	                        MarketWebApi market, AuditLog audit) {
+		this(config, collector, history, market, audit, null, null);
+	}
+
+	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
+	                        MarketWebApi market, AuditLog audit, WarehouseWriteApi warehouseWrite) {
+		this(config, collector, history, market, audit, warehouseWrite, null);
+	}
+
+	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
+	                        MarketWebApi market, AuditLog audit, WarehouseWriteApi warehouseWrite,
+	                        IncomeReport income) {
+		this(config, collector, history, market, audit, warehouseWrite, income, null);
+	}
+
+	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
+	                        MarketWebApi market, AuditLog audit, WarehouseWriteApi warehouseWrite,
+	                        IncomeReport income, ModrinthUpdater modrinth) {
 		this.config = config;
 		this.collector = collector;
 		this.history = history;
+		this.market = market;
+		this.audit = audit;
+		this.warehouseWrite = warehouseWrite;
+		this.income = income;
+		this.modrinth = modrinth;
+		this.writeAuth = new WriteAuth(config, System::currentTimeMillis);
 		this.html = loadHtml(config.statusRefreshMs);
 	}
 
@@ -90,6 +123,26 @@ public final class StatusHttpServer {
 
 	private void handle(HttpExchange exchange) throws IOException {
 		try {
+			String path = exchange.getRequestURI().getPath();
+			if (path == null || path.isEmpty()) path = "/";
+			String method = exchange.getRequestMethod();
+			boolean get = "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method);
+
+			// Read-only APIs never accept writes; answers 405 before auth so a
+			// misconfigured token can never turn them into write endpoints.
+			if (!get && isReadApi(path)) {
+				send(exchange, 405, TEXT, "method not allowed");
+				return;
+			}
+			if ("POST".equalsIgnoreCase(method)) {
+				handleWrite(exchange, path);
+				return;
+			}
+			if (!get) {
+				send(exchange, 405, TEXT, "method not allowed");
+				return;
+			}
+
 			if (!authorized(exchange)) {
 				send(exchange, 401, TEXT, "unauthorized");
 				return;
@@ -98,8 +151,7 @@ public final class StatusHttpServer {
 				send(exchange, 429, TEXT, "too many requests");
 				return;
 			}
-			String path = exchange.getRequestURI().getPath();
-			if (path == null || path.isEmpty()) path = "/";
+
 			switch (path) {
 				case "/", "/index.html" -> send(exchange, 200, HTML, html);
 				case "/api/status" -> send(exchange, 200, JSON, collector.statusJson());
@@ -117,8 +169,115 @@ public final class StatusHttpServer {
 				}
 				case "/api/players.csv" -> sendCsv(exchange, "timesmp-players.csv",
 						StatusCsv.players(collector.snapshot()));
+				case "/api/sales" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "sales api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, market.salesJson(query(exchange)));
+				}
+				case "/api/sales/items" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "sales api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, market.itemsJson(query(exchange)));
+				}
+				case "/api/sales/history" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "sales api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, market.salesHistoryJson(query(exchange)));
+				}
+				case "/api/sales.csv" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "sales api disabled");
+						break;
+					}
+					Map<String, String> query = query(exchange);
+					sendCsv(exchange, "timesmp-sales-" + safeSalesRange(query.get("range")) + ".csv",
+							market.salesCsv(query));
+				}
 				case "/api/worlds.csv" -> sendCsv(exchange, "timesmp-worlds.csv",
 						StatusCsv.worlds(collector.snapshot()));
+				case "/api/warehouse" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "warehouse api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, market.warehouseJson(query(exchange)));
+				}
+				case "/api/warehouse.csv" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "warehouse api disabled");
+						break;
+					}
+					sendCsv(exchange, "timesmp-warehouse.csv", market.warehouseCsv(query(exchange)));
+				}
+				case "/api/warehouse/listings" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "warehouse api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, market.listingsJson(query(exchange)));
+				}
+				case "/api/market/activity" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "market api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, market.activityJson(query(exchange)));
+				}
+				case "/api/income" -> {
+					if (income == null) {
+						send(exchange, 503, TEXT, "income api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, income.json(query(exchange).get("range")));
+				}
+				case "/api/income.csv" -> {
+					if (income == null) {
+						send(exchange, 503, TEXT, "income api disabled");
+						break;
+					}
+					Map<String, String> query = query(exchange);
+					sendCsv(exchange, "timesmp-income-" + safeSalesRange(query.get("range")) + ".csv",
+							income.csv(query.get("range")));
+				}
+				case "/api/mods/updates" -> {
+					if (modrinth == null) {
+						send(exchange, 503, TEXT, "modrinth api disabled");
+						break;
+					}
+					Map<String, String> query = query(exchange);
+					boolean refresh = "1".equals(query.get("refresh")) || "true".equalsIgnoreCase(query.get("refresh"));
+					send(exchange, 200, JSON, modrinth.json(refresh));
+				}
+				case "/api/purchases" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "purchases api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, market.purchasesJson(query(exchange)));
+				}
+				case "/api/purchases/items" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "purchases api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, market.purchasesItemsJson(query(exchange)));
+				}
+				case "/api/purchases.csv" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "purchases api disabled");
+						break;
+					}
+					Map<String, String> query = query(exchange);
+					sendCsv(exchange, "timesmp-purchases-" + safeSalesRange(query.get("range")) + ".csv",
+							market.purchasesCsv(query));
+				}
+				case "/api/discord" -> send(exchange, 200, JSON, discordJson());
 				case "/healthz" -> send(exchange, 200, TEXT, "ok");
 				default -> send(exchange, 404, TEXT, "not found");
 			}
@@ -131,6 +290,117 @@ public final class StatusHttpServer {
 		} finally {
 			exchange.close();
 		}
+	}
+
+	private void handleWrite(HttpExchange exchange, String path) throws IOException {
+		String ip = WriteAuth.clientIp(exchange);
+		String action = writeAction(path);
+		WriteAuth.Decision decision = writeAuth.check(exchange);
+		if (!decision.ok()) {
+			// Do not let a rate-limit flood grow audit.jsonl; 429s are still counted
+			// in memory by the limiter itself.
+			if (decision.status() != 429) {
+				auditWrite(action, path, ip, false, decision.message());
+			}
+			send(exchange, decision.status(), TEXT, decision.message());
+			return;
+		}
+		String body;
+		try {
+			body = WriteAuth.readBody(exchange);
+		} catch (IOException e) {
+			body = null;
+		}
+		if (body == null) {
+			auditWrite(action, path, ip, false, "body too large");
+			send(exchange, 413, TEXT, "request body too large");
+			return;
+		}
+		String actor = "web:" + ip;
+		switch (path) {
+			case "/api/admin/ping" -> {
+				auditWrite(action, path, ip, true, null);
+				send(exchange, 200, JSON, "{\"ok\":true,\"actor\":\"" + jsonEscape(actor)
+						+ "\",\"at\":" + System.currentTimeMillis() + "}");
+			}
+			default -> {
+				WarehouseWriteApi api = warehouseWrite;
+				WarehouseWriteApi.Reply reply = api == null ? null : api.handle(path, body, actor, ip);
+				if (reply != null) {
+					send(exchange, reply.status(), JSON, reply.json());
+					break;
+				}
+				auditWrite(action, path, ip, false, "unknown write route");
+				send(exchange, 404, TEXT, "not found");
+			}
+		}
+	}
+
+	private void auditWrite(String action, String path, String ip, boolean ok, String reason) {
+		AuditLog log = audit;
+		if (log == null) return;
+		Map<String, Object> details = new HashMap<>();
+		details.put("path", path);
+		if (reason != null) details.put("reason", reason);
+		log.write("web:" + ip, action, details, ip, ok);
+	}
+
+	private String discordJson() {
+		ClaimMap instance = ClaimMap.instance();
+		DiscordBridge bridge = instance == null ? null : instance.discordBridge();
+		JsonObject out = new JsonObject();
+		boolean enabled = config != null && config.discordEnabled;
+		out.addProperty("enabled", enabled);
+		out.addProperty("configured", config != null && !config.discordBotToken.isBlank());
+		if (bridge == null) {
+			out.addProperty("connected", false);
+			out.addProperty("state", enabled ? "starting" : "disabled");
+			out.addProperty("guildId", config == null ? "" : config.discordGuildId);
+			out.addProperty("botName", "");
+			out.addProperty("lastError", "");
+			out.addProperty("lastEventAt", 0L);
+			out.addProperty("gameToDiscord", config != null && config.discordBridgeGameToDiscord);
+			out.addProperty("discordToGame", config != null && config.discordBridgeDiscordToGame);
+			out.addProperty("linkedPlayers", 0);
+			return out.toString();
+		}
+		DiscordBridge.Status status = bridge.status();
+		out.addProperty("connected", status.connected());
+		out.addProperty("state", status.state());
+		out.addProperty("guildId", status.guildId());
+		out.addProperty("botName", status.botName());
+		out.addProperty("lastError", status.lastError());
+		out.addProperty("lastEventAt", status.lastEventAt());
+		out.addProperty("gameToDiscord", status.gameToDiscord());
+		out.addProperty("discordToGame", status.discordToGame());
+		out.addProperty("linkedPlayers", status.linkedPlayers());
+		return out.toString();
+	}
+
+	private static boolean isReadApi(String path) {
+		return path.startsWith("/api/sales")
+				|| path.startsWith("/api/income")
+				|| path.startsWith("/api/purchases")
+				|| path.startsWith("/api/market/activity")
+				|| path.equals("/api/mods/updates")
+				|| path.equals("/api/discord")
+				|| path.equals("/api/warehouse") || path.equals("/api/warehouse.csv")
+				|| path.equals("/api/warehouse/listings");
+	}
+
+	private static String writeAction(String path) {
+		if ("/api/admin/ping".equals(path)) return "web.ping";
+		if (path.startsWith("/api/warehouse/")) {
+			String tail = path.substring("/api/warehouse/".length()).replaceAll("[^A-Za-z0-9_-]", "");
+			return "web.warehouse." + (tail.isEmpty() ? "unknown" : tail);
+		}
+		String clean = path.replaceAll("[^A-Za-z0-9/_-]", "");
+		if (clean.startsWith("/")) clean = clean.substring(1);
+		return "web." + (clean.isEmpty() ? "unknown" : clean.replace('/', '.'));
+	}
+
+	private static String jsonEscape(String value) {
+		return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
 	}
 
 	private boolean authorized(HttpExchange exchange) {
@@ -196,6 +466,14 @@ public final class StatusHttpServer {
 		};
 	}
 
+	private static String safeSalesRange(String raw) {
+		if (raw == null) return "24h";
+		return switch (raw) {
+			case "1h", "6h", "24h", "7d", "30d", "all" -> raw;
+			default -> "24h";
+		};
+	}
+
 	private static void sendCsv(HttpExchange exchange, String filename, String body) throws IOException {
 		exchange.getResponseHeaders().set("Content-Disposition",
 				"attachment; filename=\"" + filename + "\"");
@@ -228,9 +506,12 @@ public final class StatusHttpServer {
 		headers.set("Cache-Control", "no-store");
 		headers.set("X-Content-Type-Options", "nosniff");
 		headers.set("Referrer-Policy", "no-referrer");
+		headers.set("X-Frame-Options", "DENY");
+		headers.set("Permissions-Policy", "geolocation=(), microphone=(), camera=(), payment=()");
 		headers.set("Content-Security-Policy",
 				"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-						+ "connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'");
+						+ "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
+						+ "frame-ancestors 'none'");
 		exchange.sendResponseHeaders(status, body.length);
 		try (OutputStream out = exchange.getResponseBody()) {
 			out.write(body);

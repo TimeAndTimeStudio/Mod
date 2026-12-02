@@ -1,217 +1,304 @@
 package studio.timeandtime.claimmap;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
+/**
+ * {@code /help} — a four-zone command guide with an admin row and
+ * {@code /help <command>} detail cards.
+ */
 public final class HelpGui {
-	private HelpGui() {}
+	private HelpGui() {
+	}
+
+	public record CommandInfo(
+			String name,
+			String category,
+			List<String> syntax,
+			String description,
+			String cost,
+			String cooldown,
+			String example,
+			List<String> related
+	) {
+	}
+
+	private static final List<String> NAMES = List.of(
+			"help", "wo", "main",
+			"bal", "pay", "price", "sell", "buy", "ah",
+			"map", "claim", "home", "sethome", "delhome",
+			"mail", "tpa", "sb", "skin",
+			"worlds", "twhite", "timesmp");
+
+	public static List<String> names() {
+		return NAMES;
+	}
+
+	public static boolean hasCommand(String name) {
+		return describe(name, null) != null;
+	}
+
+	private static String clean(String name) {
+		if (name == null) return "";
+		String out = name.trim().toLowerCase(Locale.ROOT);
+		if (out.startsWith("/")) out = out.substring(1);
+		int space = out.indexOf(' ');
+		if (space >= 0) out = out.substring(0, space);
+		return out;
+	}
+
+	/** Returns the detail card data, or {@code null} when the command is unknown. */
+	public static CommandInfo describe(String rawName, ClaimMapConfig config) {
+		String name = clean(rawName);
+		String currency = config != null && config.currencyName != null ? config.currencyName : "Coin";
+		String sethomeCost = config == null
+				? "ฟรี " + 5 + " หลังแรก แล้วเพิ่มขึ้นตามจำนวนบ้าน"
+				: "ฟรี " + config.homeFreeCount + " หลังแรก; หลังจากนั้นเริ่ม "
+						+ Money.format(Money.fromEria(config.homePriceStep)) + " " + currency
+						+ " และเพิ่มขึ้นจนถึง " + Money.format(Money.fromEria(config.homePriceMax)) + " " + currency;
+		return switch (name) {
+			case "help" -> new CommandInfo("help", "พื้นฐาน",
+					List.of("/help", "/help <คำสั่ง>"),
+					"เปิดคู่มือคำสั่งทั้งหมด หรือดูรายละเอียดของคำสั่งเดียว",
+					"ฟรี", "ไม่มี", "/help sethome", List.of("wo", "main"));
+			case "wo" -> new CommandInfo("wo", "พื้นฐาน",
+					List.of("/wo", "/wo <คำค้น>"),
+					"เปิดเมนูเลือกโลกที่เปิดให้เล่น และวาร์ปไปโลกนั้น",
+					"ฟรี", "ไม่มี", "/wo lobby", List.of("main"));
+			case "main" -> new CommandInfo("main", "พื้นฐาน",
+					List.of("/main"),
+					"วาร์ปกลับโลกหลัก (main) ณ ตำแหน่งเดิมของคุณ",
+					"ฟรี", "รอวาร์ป 5 วินาที", "/main", List.of("wo"));
+			case "bal" -> new CommandInfo("bal", "เศรษฐกิจ",
+					List.of("/bal", "/balance"),
+					"เช็คยอดเงินคงเหลือในกระเป๋าของคุณ",
+					"ฟรี", "ไม่มี", "/bal", List.of("pay"));
+			case "pay" -> new CommandInfo("pay", "เศรษฐกิจ",
+					List.of("/pay <ชื่อผู้เล่น> <จำนวน>"),
+					"โอนเงินให้ผู้เล่นคนอื่น (ใส่ทศนิยมได้ 2 ตำแหน่ง)",
+					"ตามจำนวนที่โอน (ไม่มีค่าธรรมเนียม)", "ไม่มี", "/pay Steve 1000", List.of("bal"));
+			case "price" -> new CommandInfo("price", "เศรษฐกิจ",
+					List.of("/price", "/price hand"),
+					"ดูราคารับซื้อของเซิร์ฟเวอร์ แยกตามหมวดหมู่ หรือไอเท็มในมือ",
+					"ฟรี", "ไม่มี", "/price hand", List.of("sell"));
+			case "sell" -> new CommandInfo("sell", "เศรษฐกิจ",
+					List.of("/sell", "/sell hand", "/sell all"),
+					"ขายไอเท็มให้เซิร์ฟเวอร์เป็นเงินเข้ากระเป๋าทันที",
+					"ฟรี (ได้รับเงินตามราคารับซื้อ)", "ไม่มี", "/sell", List.of("price", "buy"));
+			case "buy" -> new CommandInfo("buy", "เศรษฐกิจ",
+					List.of("/buy", "/sell hand <ราคา>", "/buy cancel <รหัส>"),
+					"ตลาดซื้อขายระหว่างผู้เล่นแบบราคาคงที่ ใครซื้อก่อนได้ก่อน",
+					"ตามราคาที่ผู้เล่นตั้ง", "ไม่มี", "/buy", List.of("sell", "mail"));
+			case "ah" -> new CommandInfo("ah", "เศรษฐกิจ",
+					List.of("/ah", "/ah sell <ราคาเริ่ม> [ชม.]", "/ah cancel <รหัส>"),
+					"ตลาดประมูลไอเท็มและโฉนดที่ดินระหว่างผู้เล่น",
+					"ผู้ขายกำหนดราคาเริ่มต้น", "ไม่มี", "/ah", List.of("mail"));
+			case "map" -> new CommandInfo("map", "ที่ดิน & บ้าน",
+					List.of("/map", "/claim"),
+					"เปิดแผนที่เรดาร์เพื่อดูและซื้อ/จัดการที่ดินรอบตัว",
+					"ราคาที่ดินเปลี่ยนตามตลาด — ดูราคาปัจจุบันได้ที่ /map", "ไม่มี", "/map", List.of("claim"));
+			case "claim" -> new CommandInfo("claim", "ที่ดิน & บ้าน",
+					List.of("/claim add <ชื่อ>", "/claim remove <ชื่อ>", "/claim tf <ชื่อ>",
+							"/claim at <ราคา> [ชม.]", "/claim tp <cx,cz>"),
+					"ให้สิทธิ์เพื่อน โอนกรรมสิทธิ์ ประมูล หรือวาร์ปไปแปลงที่ดิน",
+					"ราคาที่ดินเปลี่ยนตามตลาด; การวาร์ปฟรี", "วาร์ปที่ดินรอ 5 วินาที", "/claim tp 0,0", List.of("map"));
+			case "home" -> new CommandInfo("home", "ที่ดิน & บ้าน",
+					List.of("/home", "/home <ชื่อ>"),
+					"เปิดเมนูบ้านหรือวาร์ปไปบ้านที่บันทึกไว้",
+					"ฟรี", "รอวาร์ป 5 วินาที", "/home base", List.of("sethome", "delhome"));
+			case "sethome" -> new CommandInfo("sethome", "ที่ดิน & บ้าน",
+					List.of("/sethome [ชื่อ]"),
+					"บันทึกตำแหน่งบ้าน ณ จุดที่ยืนอยู่",
+					sethomeCost, "ไม่มี", "/sethome base", List.of("home", "delhome"));
+			case "delhome" -> new CommandInfo("delhome", "ที่ดิน & บ้าน",
+					List.of("/delhome <ชื่อ>"),
+					"ลบจุดเซฟบ้านที่ไม่ได้ใช้แล้ว",
+					"ฟรี", "ไม่มี", "/delhome base", List.of("home"));
+			case "mail" -> new CommandInfo("mail", "สังคม & เดินทาง",
+					List.of("/mail"),
+					"เปิดกล่องพัสดุรับไอเท็มที่ชนะประมูลหรือของที่ขายไม่ออก",
+					"ฟรี", "ไม่มี", "/mail", List.of("ah", "buy"));
+			case "tpa" -> new CommandInfo("tpa", "สังคม & เดินทาง",
+					List.of("/tpa", "/tpa <ชื่อผู้เล่น>", "/tpa accept", "/tpa deny", "/tpa cancel"),
+					"ส่งคำขอวาร์ปไปหาเพื่อน หรือตอบรับ/ปฏิเสธคำขอ",
+					"ฟรี", "รอวาร์ป 5 วินาที", "/tpa Steve", List.of("main"));
+			case "sb" -> new CommandInfo("sb", "สังคม & เดินทาง",
+					List.of("/sb", "/sb deaths", "/sb money", "/sb walked", "/sb sales"),
+					"กระดานคะแนน 4 หน้า: จำนวนการตาย, เงินคงเหลือ, ระยะเดิน, จำนวนชิ้นที่ขาย",
+					"ฟรี", "ไม่มี", "/sb walked", List.of("bal"));
+			case "skin" -> new CommandInfo("skin", "สังคม & เดินทาง",
+					List.of("/skin url <ลิงก์ PNG> [steve|alex]", "/skin model steve|alex"),
+					"เปลี่ยนสกินจากลิงก์รูป PNG (ใน Discord ใช้ /skin url ได้เช่นกัน)",
+					"ฟรี", "ตามที่แอดมินตั้ง (Discord)", "/skin url https://example.com/skin.png", List.of("help"));
+			case "worlds" -> new CommandInfo("worlds", "แอดมิน",
+					List.of("/worlds list", "/worlds scan", "/worlds spawncheck"),
+					"จัดการและตรวจสอบโลกของเซิร์ฟเวอร์ (เฉพาะแอดมิน)",
+					"ฟรี", "ไม่มี", "/worlds list", List.of("wo", "main"));
+			case "twhite" -> new CommandInfo("twhite", "แอดมิน",
+					List.of("/twhite <ชื่อผู้เล่น>"),
+					"เพิ่ม/ถอดชื่อในรายการที่อนุญาตให้เข้าเซิร์ฟเวอร์ (เฉพาะแอดมิน)",
+					"ฟรี", "ไม่มี", "/twhite Steve", List.of("timesmp"));
+			case "timesmp" -> new CommandInfo("timesmp", "แอดมิน",
+					List.of("/timesmp reload", "/timesmp here"),
+					"โหลด config ใหม่หรือดูข้อมูลแปลงที่ยืนอยู่ (เฉพาะแอดมิน)",
+					"ฟรี", "ไม่มี", "/timesmp reload", List.of("worlds"));
+			default -> null;
+		};
+	}
 
 	public static void open(ServerPlayer player, RegionManager regions, ClaimMapConfig config,
 			EconomyManager economy, PriceService prices, ShopManager shop,
 			AuctionManager auctions, MailboxManager mailbox) {
 		SimpleContainer container = new SimpleContainer(54);
+		String currency = config != null ? config.currencyName : "Coin";
 
-		// Header / Welcome info (Slot 4)
-		ItemStack banner = GuiButtons.button(
+		container.setItem(4, GuiButtons.button(
 				GuiButtons.BRAND,
 				Component.literal("§6§lTime SMP §e- ศูนย์ช่วยเหลือและคำสั่ง"),
 				List.of(
-						Component.literal("§7คู่มือแนะนำการใช้งานระบบและคำสั่งทั้งหมดในเซิร์ฟเวอร์"),
+						Component.literal("§7คู่มือคำสั่งทั้งหมด แบ่งเป็น 4 โซน + แอดมิน"),
 						Component.literal("§7--------------------------------"),
-						Component.literal("§fคลิกที่แต่ละหมวดหมู่เพื่อดูคำสั่ง หรือเปิดใช้งานทันที!"),
-						Component.literal("§eกดปุ่ม Esc บนคีย์บอร์ดเพื่อปิดหน้าต่าง")
-				)
-		);
-		container.setItem(4, banner);
+						Component.literal("§fคลิกปุ่มเพื่อใช้งาน หรือพิมพ์ §e/help <คำสั่ง>"),
+						Component.literal("§7ตัวอย่าง: §e/help sethome"),
+						Component.literal("§7--------------------------------"),
+						Component.literal("§7สกุลเงิน: §a" + currency),
+						Component.literal("§eกด Esc เพื่อปิดหน้าต่าง")
+				)));
 
-		// Slot 10: /claim - ระบบจับจองที่ดิน
-		ItemStack claimItem = GuiButtons.button(
-				GuiButtons.CLAIM,
-				Component.literal("§a/claim §f- ระบบจับจองที่ดิน"),
+		// ---- zone 1: basics ------------------------------------------------
+		container.setItem(10, zoneButton(GuiButtons.HELP, "§f§lพื้นฐาน",
 				List.of(
-						Component.literal("§7ปกป้องพื้นที่สิ่งก่อสร้างและกล่องของคุณ (64x64 บล็อก)"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§eคำสั่งที่ใช้งานได้:"),
-						Component.literal("§a/map §7(หรือ §a/claim§7) - เปิดแผนที่เรดาร์เพื่อดูและกดซื้อ/จัดการที่ดิน"),
-						Component.literal("§a/claim add <ชื่อ> §7- ให้สิทธิ์เพื่อนสร้าง/เปิดกล่องในแปลง"),
-						Component.literal("§a/claim remove <ชื่อ> §7- ยกเลิกสิทธิ์เพื่อนในแปลง"),
-						Component.literal("§a/claim tf <ชื่อ> §7- โอนกรรมสิทธิ์แปลงนี้ให้เพื่อน"),
-						Component.literal("§a/claim at <ราคา> [ชม.] §7- นำโฉนดที่ดินขึ้นประมูล"),
-						Component.literal("§a/claim tp <cx,cz> §7- วาร์ปไปยังแปลงที่ระบุ (รอ 5 วิ)"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§b[คลิก] §7เพื่อเปิดดูแผนที่ที่ดินรอบตัว (/map)")
-				)
-		);
-		container.setItem(10, claimItem);
-
-		// Slot 12: /map - แผนที่เรดาร์สำรวจที่ดิน
-		ItemStack mapItem = GuiButtons.button(
-				GuiButtons.MAP,
-				Component.literal("§b/map §f- แผนที่เรดาร์ Mini Grid"),
+						Component.literal("§e/help §7- เปิดคู่มือนี้"),
+						Component.literal("§e/help <คำสั่ง> §7- ดูรายละเอียดคำสั่ง"),
+						Component.literal("§8[คลิก] ดูรายละเอียด /help"))));
+		container.setItem(12, zoneButton(GuiButtons.WARP, "§b§lเลือกโลก §f(/wo)",
 				List.of(
-						Component.literal("§7ตรวจสอบที่ดิน 7x5 แปลงรอบตำแหน่งปัจจุบัน"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§eคุณสมบัติ:"),
-						Component.literal("§f- ดูสถานะแปลง: ว่าง, ของคุณ, ของผู้เล่นอื่น"),
-						Component.literal("§f- ปุ่มเลื่อนสำรวจทิศ: เหนือ, ใต้, ออก, ตก"),
-						Component.literal("§f- คลิกแปลงเพื่อดูข้อมูล, วาร์ป, หรือตั้งราคาประมูล"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§b[คลิก] §7เพื่อเปิดหน้าต่างแผนที่ทันที")
-				)
-		);
-		container.setItem(12, mapItem);
-
-		// Slot 14: /ah - ตลาดประมูลซื้อขาย
-		ItemStack ahItem = GuiButtons.button(
-				GuiButtons.GAVEL,
-				Component.literal("§6/ah §f- ตลาดประมูลระหว่างผู้เล่น"),
+						Component.literal("§e/wo §7- เปิดเมนูเลือกโลก"),
+						Component.literal("§e/wo <คำค้น> §7- ค้นหาโลก"),
+						Component.literal("§8[คลิก] เปิดเมนูเลือกโลก"))));
+		container.setItem(14, zoneButton(GuiButtons.WARP, "§a§lกลับโลกหลัก §f(/main)",
 				List.of(
-						Component.literal("§7ศูนย์กลางซื้อขายไอเท็มและโฉนดที่ดินระหว่างผู้เล่น"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§eคำสั่งที่ใช้งานได้:"),
-						Component.literal("§6/ah §7- เปิดดูตลาดประมูลทั้งหมด"),
-						Component.literal("§6/ah sell <ราคาเริ่ม> [ชม.] §7- นำไอเท็มในมือขึ้นประมูล"),
-						Component.literal("§6/ah cancel <รหัส> §7- เจ้าของกดยกเลิกการประมูล"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§b[คลิก] §7เพื่อเปิดดูตลาดประมูลทันที")
-				)
-		);
-		container.setItem(14, ahItem);
+						Component.literal("§e/main §7- วาร์ปกลับโลกหลัก"),
+						Component.literal("§7ค่าใช้จ่าย: §aฟรี §7| คูลดาวน์: §e5 วินาที"),
+						Component.literal("§8[คลิก] ดูรายละเอียด /main"))));
 
-		// Slot 16: /sell - ขายไอเท็มให้เซิร์ฟเวอร์
-		ItemStack sellItem = GuiButtons.button(
-				GuiButtons.CART,
-				Component.literal("§a/sell §f- ขายไอเท็มทันที"),
+		// ---- zone 2: economy ----------------------------------------------
+		container.setItem(18, zoneButton(GuiButtons.COIN, "§6§lการเงิน §f(/bal, /pay)",
 				List.of(
-						Component.literal("§7ขายไอเท็มให้เซิร์ฟเวอร์เป็นเงินเข้ากระเป๋าทันที"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§eวิธีใช้งาน:"),
-						Component.literal("§f1. พิมพ์ §a/sell §fเพื่อเปิดหน้าต่างวางของ"),
-						Component.literal("§f2. วางไอเท็มที่ต้องการขายในช่อง 1-45"),
-						Component.literal("§f3. กดปุ่ม §eEsc §fเพื่อปิดหน้าต่าง ระบบจะขายและคิดเงินให้"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§b[คลิก] §7เพื่อเปิดหน้าต่างขายของทันที")
-				)
-		);
-		container.setItem(16, sellItem);
-
-		// Slot 20: /buy - ตลาดซื้อของที่ผู้เล่นขาย
-		ItemStack buyItem = GuiButtons.button(
-				GuiButtons.CART,
-				Component.literal("§a/buy §f- ตลาดซื้อของที่ผู้เล่นขาย"),
+						Component.literal("§e/bal §7- เช็คยอดเงิน"),
+						Component.literal("§e/pay <ชื่อ> <จำนวน> §7- โอนเงิน"),
+						Component.literal("§7ตัวอย่าง: §b/pay Steve 1000"),
+						Component.literal("§8[คลิก] เช็คยอดเงิน"))));
+		container.setItem(20, zoneButton(GuiButtons.TAG, "§e§lราคากลาง §f(/price)",
 				List.of(
-						Component.literal("§7ตลาดซื้อขายไอเท็มระหว่างผู้เล่นแบบราคาคงที่ (ซื้อทันที)"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§eคำสั่งที่ใช้งานได้:"),
-						Component.literal("§a/buy §7- เปิดดูตลาดสินค้าผู้เล่นและเลือกซื้อทันที"),
-						Component.literal("§a/sell hand <ราคา> §7- นำไอเท็มในมือลงขายในราคาที่ต้องการ"),
-						Component.literal("§a/buy cancel <รหัส> §7- ยกเลิกการลงขาย (รับของคืนใน /mail)"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§b[คลิก] §7เพื่อเปิดดูตลาดสินค้าผู้เล่นทันที")
-				)
-		);
-		container.setItem(20, buyItem);
-
-		// Slot 28: /price - เช็คราคากลาง
-		ItemStack priceItem = GuiButtons.button(
-				GuiButtons.TAG,
-				Component.literal("§e/price §f- ตรวจสอบราคากลาง"),
+						Component.literal("§e/price §7- ดูราคารับซื้อแยกหมวด"),
+						Component.literal("§e/price hand §7- ดูราคาไอเท็มในมือ"),
+						Component.literal("§8[คลิก] เปิดหน้าต่างราคา"))));
+		container.setItem(22, zoneButton(GuiButtons.CART, "§a§lขายของ §f(/sell)",
 				List.of(
-						Component.literal("§7เช็คราคารับซื้อของเซิร์ฟเวอร์สำหรับไอเท็มทุกชิ้น"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§eคำสั่งที่ใช้งานได้:"),
-						Component.literal("§e/price §7- เปิดเมนูดูราคากลางแยกตามหมวดหมู่"),
-						Component.literal("§e/price hand §7- เช็คราคาไอเท็มที่ถือในมือ"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§b[คลิก] §7เพื่อเปิดหน้าต่างเช็คราคาทันที")
-				)
-		);
-		container.setItem(28, priceItem);
-
-		// Slot 30: /bal & /pay - การเงิน
-		long bal = economy != null ? economy.balance(player.getUUID()) : 0L;
-		String cur = config != null ? config.currencyName : "Coin";
-		ItemStack ecoItem = GuiButtons.button(
-				GuiButtons.COIN,
-				Component.literal("§6/bal & /pay §f- ระบบการเงิน"),
+						Component.literal("§e/sell §7- เปิดหน้าต่างขายของ"),
+						Component.literal("§e/sell hand §7- ขายไอเท็มในมือ"),
+						Component.literal("§7รับเงินทันทีตามราคารับซื้อ"),
+						Component.literal("§8[คลิก] เปิดหน้าต่างขายของ"))));
+		container.setItem(24, zoneButton(GuiButtons.CART, "§a§lตลาดผู้เล่น §f(/buy)",
 				List.of(
-						Component.literal("§7ยอดเงินปัจจุบันของคุณ: §a" + Money.format(bal) + " " + cur),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§eคำสั่งที่ใช้งานได้:"),
-						Component.literal("§f/bal §7(หรือ /balance) - เช็คยอดเงินคงเหลือ"),
-						Component.literal("§f/pay <ชื่อผู้เล่น> <จำนวน> §7- โอนเงินให้เพื่อน"),
-						Component.literal("§7ตัวอย่าง: §b/pay Steve 1000 หรือ 12.34")
-				)
-		);
-		container.setItem(30, ecoItem);
-
-		// Slot 32: /mail - กล่องรับของ
-		ItemStack mailItem = GuiButtons.button(
-				GuiButtons.PARCEL,
-				Component.literal("§d/mail §f- กล่องพัสดุและจดหมาย"),
+						Component.literal("§e/buy §7- ซื้อของจากผู้เล่นคนอื่น"),
+						Component.literal("§e/sell hand <ราคา> §7- ลงขายของในมือ"),
+						Component.literal("§e/buy cancel <รหัส> §7- ยกเลิกการลงขาย"),
+						Component.literal("§8[คลิก] เปิดตลาดผู้เล่น"))));
+		container.setItem(26, zoneButton(GuiButtons.GAVEL, "§6§lประมูล §f(/ah)",
 				List.of(
-						Component.literal("§7รับไอเท็มที่คุณชนะการประมูล หรือไอเท็มที่ขายไม่ออก"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§eวิธีใช้งาน:"),
-						Component.literal("§f1. พิมพ์ §d/mail §fเพื่อเปิดกล่อง"),
-						Component.literal("§f2. หยิบไอเท็มเข้ากระเป๋า แล้วกด Esc เพื่อปิด"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§b[คลิก] §7เพื่อเปิดกล่องรับของทันที")
-				)
-		);
-		container.setItem(32, mailItem);
+						Component.literal("§e/ah §7- เปิดตลาดประมูล"),
+						Component.literal("§e/ah sell <ราคาเริ่ม> [ชม.] §7- ลงประมูล"),
+						Component.literal("§e/ah cancel <รหัส> §7- ยกเลิก"),
+						Component.literal("§8[คลิก] เปิดตลาดประมูล"))));
 
-		// Slot 34: /tpa - ระบบวาร์ป
-		ItemStack tpaItem = GuiButtons.button(
-				GuiButtons.WARP,
-				Component.literal("§c/tpa §f- การวาร์ปและเดินทาง"),
+		// ---- zone 3: land & home ------------------------------------------
+		container.setItem(28, zoneButton(GuiButtons.MAP, "§a§lที่ดิน §f(/map, /claim)",
 				List.of(
-						Component.literal("§7วาร์ปไปหาเพื่อน หรือกลับจุดเริ่มต้น (รอ 5 วิ)"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§eคำสั่งที่ใช้งานได้:"),
-						Component.literal("§f/tpa §7- เปิดเมนูเลือกผู้เล่นและตอบรับคำขอ"),
-						Component.literal("§f/tpa <ชื่อผู้เล่น> §7- ส่งคำขอวาร์ปไปหาเพื่อน"),
-						Component.literal("§f/tpa accept §7- กดยอมรับคำขอวาร์ป (รอ 5 วิ)"),
-						Component.literal("§f/tpa deny §7- ปฏิเสธคำขอวาร์ป"),
-						Component.literal("§f/tpa cancel §7- ยกเลิกคำขอวาร์ป"),
-						Component.literal("§f/main §7- วาร์ปกลับโลกหลัก ณ ตำแหน่งเดิม (รอ 5 วิ)"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§b[คลิก] §7เพื่อเปิดเมนูวาร์ปและเลือกผู้เล่นทันที")
-				)
-		);
-		container.setItem(34, tpaItem);
-
-		// Slot 38: /home - ระบบบ้านส่วนตัว
-		ItemStack homeItem = GuiButtons.button(
-				GuiButtons.WARP,
-				Component.literal("§6/home §f- ระบบบ้านส่วนตัว"),
+						Component.literal("§e/map §7- เปิดแผนที่เรดาร์ 7x5 แปลง"),
+						Component.literal("§e/claim add|remove|tf <ชื่อ> §7- จัดการสิทธิ์"),
+						Component.literal("§e/claim at <ราคา> [ชม.] §7- ประมูลโฉนด"),
+						Component.literal("§e/claim tp <cx,cz> §7- วาร์ปไปแปลง"),
+						Component.literal("§7ราคาที่ดิน: §6ดูได้ที่ /map"),
+						Component.literal("§8[คลิก] เปิดแผนที่ที่ดิน"))));
+		container.setItem(30, zoneButton(GuiButtons.WARP, "§6§lบ้าน §f(/home, /sethome)",
 				List.of(
-						Component.literal("§7บันทึกตำแหน่งบ้านและวาร์ปกลับได้อย่างสะดวก"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§eคำสั่งที่ใช้งานได้:"),
-						Component.literal("§6/home §7- เปิดหน้าต่างเลือกบ้านที่จะวาร์ป"),
-						Component.literal("§6/home <ชื่อ> §7- วาร์ปไปบ้านที่ระบุทันที (รอ 5 วิ)"),
-						Component.literal("§6/sethome [ชื่อ] §7- บันทึกตำแหน่งบ้าน ณ จุดที่ยืน"),
-						Component.literal("§6/delhome <ชื่อ> §7- ลบจุดเซฟบ้าน"),
-						Component.literal("§7--------------------------------"),
-						Component.literal("§b[คลิก] §7เพื่อเปิดหน้าต่างบ้านของคุณ")
-				)
-		);
-		container.setItem(38, homeItem);
+						Component.literal("§e/home §7- เปิดเมนูบ้าน"),
+						Component.literal("§e/home <ชื่อ> §7- วาร์ปไปบ้าน"),
+						Component.literal("§e/sethome [ชื่อ] §7- บันทึกบ้าน"),
+						Component.literal("§7บ้านฟรี §a" + (config != null ? config.homeFreeCount : 5) + " §7หลังแรก"),
+						Component.literal("§8[คลิก] เปิดเมนูบ้าน"))));
+		container.setItem(32, zoneButton(GuiButtons.ABANDON, "§c§lลบบ้าน §f(/delhome)",
+				List.of(
+						Component.literal("§e/delhome <ชื่อ> §7- ลบจุดเซฟบ้าน"),
+						Component.literal("§7ค่าใช้จ่าย: §aฟรี"),
+						Component.literal("§8[คลิก] ดูรายละเอียด /delhome"))));
 
-		// Slot 49: Help Tip
-		ItemStack tipItem = GuiButtons.button(
-				GuiButtons.HELP,
+		// ---- zone 4: social & travel --------------------------------------
+		container.setItem(37, zoneButton(GuiButtons.PARCEL, "§d§lกล่องพัสดุ §f(/mail)",
+				List.of(
+						Component.literal("§e/mail §7- รับของที่ชนะประมูล/ขายไม่ออก"),
+						Component.literal("§8[คลิก] เปิดกล่องพัสดุ"))));
+		container.setItem(39, zoneButton(GuiButtons.WARP, "§c§lวาร์ปหาเพื่อน §f(/tpa)",
+				List.of(
+						Component.literal("§e/tpa <ชื่อ> §7- ขอวาร์ปไปหาเพื่อน"),
+						Component.literal("§e/tpa accept|deny|cancel §7- ตอบรับ/ปฏิเสธ"),
+						Component.literal("§7คูลดาวน์: §e5 วินาที"),
+						Component.literal("§8[คลิก] เปิดเมนูวาร์ป"))));
+		container.setItem(41, zoneButton(GuiButtons.TAG, "§e§lกระดานคะแนน §f(/sb)",
+				List.of(
+						Component.literal("§e/sb deaths §7- จำนวนการตาย"),
+						Component.literal("§e/sb money §7- เงินคงเหลือ"),
+						Component.literal("§e/sb walked §7- ระยะเดิน"),
+						Component.literal("§e/sb sales §7- จำนวนชิ้นที่ขาย"),
+						Component.literal("§8[คลิก] เปิดกระดานคะแนน"))));
+		container.setItem(43, zoneButton(GuiButtons.CHAT, "§b§lสกิน §f(/skin)",
+				List.of(
+						Component.literal("§e/skin url <ลิงก์ PNG> §7- เปลี่ยนสกิน"),
+						Component.literal("§e/skin model steve|alex §7- เลือกรุ่นแขน"),
+						Component.literal("§7ใน Discord ใช้ §b/skin url §7ได้เช่นกัน"),
+						Component.literal("§8[คลิก] ดูรายละเอียด /skin"))));
+
+		// ---- admin row (only for operators) -------------------------------
+		boolean admin = player.createCommandSourceStack().permissions()
+				.hasPermission(Permissions.COMMANDS_ADMIN);
+		if (admin) {
+			container.setItem(46, zoneButton(GuiButtons.GEAR, "§4§lโลก §f(/worlds)",
+					List.of(
+							Component.literal("§e/worlds list §7- ดูรายชื่อโลก"),
+							Component.literal("§e/worlds scan §7- สแกนโลกใหม่"),
+							Component.literal("§e/worlds spawncheck §7- ตรวจจุดเกิด"),
+							Component.literal("§cเฉพาะแอดมิน"),
+							Component.literal("§8[คลิก] ดูรายละเอียด /worlds"))));
+			container.setItem(48, zoneButton(GuiButtons.GEAR, "§4§lไวท์ลิสต์ §f(/twhite)",
+					List.of(
+							Component.literal("§e/twhite <ชื่อผู้เล่น> §7- เพิ่ม/ถอดไวท์ลิสต์"),
+							Component.literal("§cเฉพาะแอดมิน"),
+							Component.literal("§8[คลิก] ดูรายละเอียด /twhite"))));
+			container.setItem(50, zoneButton(GuiButtons.GEAR, "§4§lจัดการเซิร์ฟเวอร์ §f(/timesmp)",
+					List.of(
+							Component.literal("§e/timesmp reload §7- โหลด config ใหม่"),
+							Component.literal("§e/timesmp here §7- ดูข้อมูลแปลง"),
+							Component.literal("§cเฉพาะแอดมิน"),
+							Component.literal("§8[คลิก] ดูรายละเอียด /timesmp"))));
+		}
+
+		container.setItem(53, GuiButtons.button(GuiButtons.HELP,
 				Component.literal("§fคำแนะนำ: ปิดเมนูด้วย §eEsc"),
 				List.of(
-						Component.literal("§7ทุกเมนู GUI ในเซิร์ฟเวอร์สามารถกดปุ่ม §eEsc §7บนคีย์บอร์ดเพื่อปิดได้ทันที"),
-						Component.literal("§7พิมพ์ §b/help §7เพื่อเปิดหน้านี้ได้ตลอดเวลา")
-				)
-		);
-		container.setItem(49, tipItem);
+						Component.literal("§7ทุกเมนู GUI ปิดได้ด้วย §eEsc"),
+						Component.literal("§7พิมพ์ §b/help <คำสั่ง> §7เพื่อดูรายละเอียด"),
+						Component.literal("§7เช่น §b/help sethome §7หรือ §b/help sb"))));
 
 		VirtualChestMenu.open(
 				player,
@@ -220,44 +307,119 @@ public final class HelpGui {
 				true,
 				container,
 				(slotIndex, button, clickedStack, sp) -> {
-					if (slotIndex == 10 || slotIndex == 12) { // /map or /claim
-						if (regions != null && config != null && economy != null) {
-							int pcx = Math.floorDiv(sp.getBlockX(), config.cellSize);
-							int pcz = Math.floorDiv(sp.getBlockZ(), config.cellSize);
-							ClaimMapGui.open(sp, regions, config, economy, pcx, pcz);
+					switch (slotIndex) {
+						case 10 -> openDetail(sp, "help", config);
+						case 12 -> runCommand(sp, "wo");
+						case 14 -> openDetail(sp, "main", config);
+						case 18 -> runCommand(sp, "bal");
+						case 20 -> runCommand(sp, "price");
+						case 22 -> runCommand(sp, "sell");
+						case 24 -> runCommand(sp, "buy");
+						case 26 -> runCommand(sp, "ah");
+						case 28 -> runCommand(sp, "map");
+						case 30 -> runCommand(sp, "home");
+						case 32 -> openDetail(sp, "delhome", config);
+						case 37 -> runCommand(sp, "mail");
+						case 39 -> runCommand(sp, "tpa");
+						case 41 -> {
+							if (ClaimMap.instance() != null) {
+								ScoreboardGui.open(sp, ClaimMap.instance().accounts(),
+										ClaimMap.instance().economy(), config,
+										ClaimMap.instance().salesTracker(), ScoreboardGui.PAGE_DEATHS, 0);
+							}
 						}
-					} else if (slotIndex == 14) { // /ah
-						if (auctions != null && economy != null && config != null) {
-							AuctionGui.open(sp, auctions, economy, config.currencyName, 0, AuctionGui.ViewMode.ALL);
-						}
-					} else if (slotIndex == 16) { // /sell
-						if (prices != null && shop != null && config != null && auctions != null && economy != null) {
-							SellGui.open(sp, shop, auctions, prices, economy, config.currencyName);
-						}
-					} else if (slotIndex == 20) { // /buy
-						if (ClaimMap.instance() != null) {
-							BuyGui.open(sp, ClaimMap.instance().playerMarket(), economy, config != null ? config.currencyName : "Coin");
-						}
-					} else if (slotIndex == 28) { // /price
-						if (prices != null && shop != null && config != null) {
-							PriceGui.open(sp, prices, shop, config.currencyName, 0, 0);
-						}
-					} else if (slotIndex == 32) { // /mail
-						var server = ClaimMap.getServer();
-						if (server != null) {
-							server.getCommands().performPrefixedCommand(sp.createCommandSourceStack(), "mail");
-						}
-					} else if (slotIndex == 34) { // /tpa
-						if (ClaimMap.instance() != null) {
-							TpaGui.open(sp, ClaimMap.instance().teleports());
-						}
-					} else if (slotIndex == 38) { // /home
-						if (ClaimMap.instance() != null) {
-							HomeGui.open(sp, ClaimMap.instance().homeManager(), ClaimMap.instance().config(), ClaimMap.instance().teleports());
+						case 43 -> openDetail(sp, "skin", config);
+						case 46 -> openDetail(sp, "worlds", config);
+						case 48 -> openDetail(sp, "twhite", config);
+						case 50 -> openDetail(sp, "timesmp", config);
+						default -> {
 						}
 					}
 				},
 				null
 		);
+	}
+
+	/** One-card detail page used by {@code /help <command>} and the buttons. */
+	public static void openDetail(ServerPlayer player, String command, ClaimMapConfig config) {
+		CommandInfo info = describe(command, config);
+		if (info == null) {
+			player.sendSystemMessage(Component.literal(
+					"§cไม่พบคำสั่ง §e/" + clean(command) + "§c — พิมพ์ §e/help §cเพื่อดูรายการทั้งหมด"));
+			return;
+		}
+		String currency = config != null && config.currencyName != null ? config.currencyName : "Coin";
+		SimpleContainer container = new SimpleContainer(54);
+
+		List<Component> lore = new ArrayList<>();
+		lore.add(Component.literal("§7หมวด: §f" + info.category()));
+		lore.add(Component.literal("§7--------------------------------"));
+		lore.add(Component.literal("§f" + info.description()));
+		lore.add(Component.literal("§7--------------------------------"));
+		lore.add(Component.literal("§eรูปแบบคำสั่ง:"));
+		for (String syntax : info.syntax()) {
+			lore.add(Component.literal("§b" + syntax));
+		}
+		lore.add(Component.literal("§7--------------------------------"));
+		lore.add(Component.literal("§eค่าใช้จ่าย: §a" + info.cost()));
+		lore.add(Component.literal("§eคูลดาวน์: §a" + info.cooldown()));
+		lore.add(Component.literal("§eตัวอย่าง: §b" + info.example()));
+		lore.add(Component.literal("§eคำสั่งที่เกี่ยวข้อง: §b/"
+				+ String.join("§7, §b/", info.related())));
+		lore.add(Component.literal("§7--------------------------------"));
+		lore.add(Component.literal("§7สกุลเงิน: §a" + currency));
+		lore.add(Component.literal("§7(ไม่แสดงพิกัดใด ๆ)"));
+
+		ItemStack card = GuiButtons.button(GuiButtons.HELP,
+				Component.literal("§6§l/" + info.name() + " §f- " + info.category()), lore);
+		container.setItem(22, card);
+
+		container.setItem(49, GuiButtons.button(GuiButtons.BACK,
+				Component.literal("§e§l← กลับหน้าคู่มือ"),
+				List.of(Component.literal("§7กลับไปหน้ารวมทุกโซน"),
+						Component.literal("§8[คลิก] เปิด /help"))));
+
+		VirtualChestMenu.open(
+				player,
+				Component.literal("§0รายละเอียดคำสั่ง /" + info.name()),
+				6,
+				true,
+				container,
+				(slotIndex, button, clickedStack, sp) -> {
+					if (slotIndex == 49) {
+						runCommand(sp, "help");
+					}
+				},
+				null
+		);
+	}
+
+	/** Console/chat fallback for {@code /help <command>}. */
+	public static List<Component> textHelp(String command, ClaimMapConfig config) {
+		CommandInfo info = describe(command, config);
+		if (info == null) {
+			return List.of(Component.literal("§cไม่พบคำสั่ง §e/" + clean(command)
+					+ "§c — พิมพ์ §e/help §cเพื่อดูรายการทั้งหมด"));
+		}
+		List<Component> out = new ArrayList<>();
+		out.add(Component.literal("§6=== /" + info.name() + " (" + info.category() + ") ==="));
+		out.add(Component.literal("§f" + info.description()));
+		out.add(Component.literal("§eรูปแบบ:"));
+		for (String syntax : info.syntax()) out.add(Component.literal("§b" + syntax));
+		out.add(Component.literal("§eค่าใช้จ่าย: §a" + info.cost()));
+		out.add(Component.literal("§eคูลดาวน์: §a" + info.cooldown()));
+		out.add(Component.literal("§eตัวอย่าง: §b" + info.example()));
+		out.add(Component.literal("§eเกี่ยวข้อง: §b/" + String.join("§7, §b/", info.related())));
+		return out;
+	}
+
+	private static ItemStack zoneButton(String icon, String title, List<Component> lore) {
+		return GuiButtons.button(icon, Component.literal(title), lore);
+	}
+
+	private static void runCommand(ServerPlayer player, String command) {
+		MinecraftServer server = ClaimMap.getServer();
+		if (server == null) return;
+		server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), command);
 	}
 }

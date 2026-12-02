@@ -76,6 +76,8 @@ public final class PlayerMarket {
 	private final LongSupplier now;
 	private final List<Listing> listings = new ArrayList<>();
 	private volatile boolean disabled;
+	private volatile MarketNotifier notifier;
+	private volatile PurchaseTracker purchases;
 	private long lastPruneMs;
 	private int idCounter;
 
@@ -169,6 +171,14 @@ public final class PlayerMarket {
 
 	public boolean isDisabled() {
 		return disabled;
+	}
+
+	public void attachNotifier(MarketNotifier notifier) {
+		this.notifier = notifier;
+	}
+
+	public void attachPurchases(PurchaseTracker purchases) {
+		this.purchases = purchases;
 	}
 
 	public List<Listing> all() {
@@ -274,6 +284,14 @@ public final class PlayerMarket {
 			l.paidOut = true;
 			deliver(l, buyer);
 			save();
+			MarketNotifier n = notifier;
+			if (n != null) n.marketSale(l.seller, l.itemId, l.label, l.count, l.price, buyerName, l.id);
+			PurchaseTracker p = purchases;
+			if (p != null) {
+				p.record(buyer, buyerName,
+						l.seller == null ? null : UUID.fromString(l.seller), l.sellerName,
+						l.itemId, l.label, l.count, l.price, "market", l.id);
+			}
 			return Result.OK;
 		}
 	}

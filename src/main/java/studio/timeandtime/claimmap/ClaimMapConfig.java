@@ -10,8 +10,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -129,6 +132,10 @@ public final class ClaimMapConfig {
 	public String statusWebBind = "0.0.0.0";
 	public int statusWebPort = 8010;
 	public String statusWebToken = "";
+	/** Write token for admin/POST endpoints; empty disables every write. */
+	public String statusWebAdminToken = "";
+	/** Max write requests per second per IP (reads keep the separate 20/s cap). */
+	public int statusWebWriteRatePerSec = 3;
 	public int statusRefreshMs = 2000;
 	public int statusSnapshotMs = 1000;
 	public int statusActivityAfkSeconds = 120;
@@ -137,6 +144,59 @@ public final class ClaimMapConfig {
 	public boolean statusHistoryEnabled = true;
 	public int statusHistorySeconds = 60;
 	public int statusHistoryDays = 7;
+	/** Maximum sales.jsonl lines scanned per read-only sales API request. */
+	public int statusSalesMaxScan = 20000;
+	/** Maximum purchases.jsonl lines scanned per read-only purchases API request. */
+	public int statusPurchasesMaxScan = 20000;
+	/** Days of daily price-history files kept for the price/volume charts. */
+	public int statusMarketHistoryDays = 30;
+	/** Check installed mods against Modrinth from the server (the browser never calls out). */
+	public boolean statusModrinthEnabled = true;
+	/** Auto-refresh the Modrinth check after this many hours (the manual button always works). */
+	public int statusModrinthCheckHours = 6;
+	/** Also refresh lazily when the page asks after the interval has passed. */
+	public boolean statusModrinthAutoCheck = true;
+	/** Minecraft version filter used when asking Modrinth for the latest build. */
+	public String statusModrinthGameVersion = "26.3";
+	/** Mod loader filter (fabric/forge/quilt/neoforge). */
+	public String statusModrinthLoader = "fabric";
+	/** Per-request timeout for Modrinth calls. */
+	public int statusModrinthTimeoutSeconds = 20;
+
+	/** Discord bridge (off by default: token + guild + channel must be set). */
+	public boolean discordEnabled = false;
+	public String discordBotToken = "";
+	public String discordGuildId = "";
+	public String discordChatChannelId = "";
+	/** Comma separated channel ids allowed to run slash commands (empty = every channel in the guild). */
+	public String discordCommandChannelIds = "";
+	public boolean discordBridgeGameToDiscord = true;
+	public boolean discordBridgeDiscordToGame = true;
+	public int discordMessageMaxLength = 256;
+	public int discordQueueCapacity = 200;
+	public boolean discordStatusOnWeb = true;
+	public boolean discordSkinEnabled = true;
+	/** {@code discordId=playerName, discordId=playerName} — the only source of skin permissions. */
+	public String discordPlayerLinks = "";
+	public String discordSkinRoleIds = "";
+	public int discordSkinCooldownSeconds = 30;
+	public int discordSkinMaxBytes = 23_552;
+	public String discordSkinAllowedHosts = "";
+
+	/** Aggregate plain (no-NBT) warehouse items per itemId (option A). */
+	public boolean warehouseAggregatePlain = true;
+	/** Events per warehouse shard before opening the next file (no total cap). */
+	public int warehouseShardMaxEntries = 100_000;
+	/** Chat alerts when someone buys your listing or bids on your auction. */
+	public boolean chatNotifyMarket = true;
+	/** Chat alert when you are outbid on an auction. */
+	public boolean chatNotifyOutbid = true;
+	/** Show server-owned listing sales in the web activity feed. */
+	public boolean webNotifyServerSales = true;
+	/** Minimum seconds between two chat alerts for the same listing. */
+	public int chatNotifyThrottleSeconds = 5;
+	/** Days delivered market notices are kept (undelivered are never dropped). */
+	public int marketNoticeKeepDays = 30;
 	/** Estimated power draw model (there is no readable wall meter on this host). */
 	public boolean statusPowerEnabled = true;
 	public double statusPowerCpuTdpW = 77.0;
@@ -145,6 +205,51 @@ public final class ClaimMapConfig {
 	public double statusPowerPsuEfficiency = 0.85;
 	public double statusPowerPricePerKwh = 4.0;
 	public String statusPowerCurrency = "THB";
+
+	/**
+	 * Parses {@code discordPlayerLinks} into {@code discordId -> playerName}.
+	 * Duplicate ids or names are skipped with a warning (one id per player).
+	 */
+	public Map<String, String> discordLinksById() {
+		Map<String, String> byId = new LinkedHashMap<>();
+		Map<String, String> byName = new HashMap<>();
+		if (discordPlayerLinks == null || discordPlayerLinks.isBlank()) return byId;
+		for (String part : discordPlayerLinks.split(",")) {
+			String entry = part.trim();
+			if (entry.isEmpty()) continue;
+			int eq = entry.indexOf('=');
+			if (eq <= 0 || eq >= entry.length() - 1) {
+				ClaimMap.LOGGER.warn("[timesmp] discordPlayerLinks: ignoring '{}' (expected discordId=playerName)", entry);
+				continue;
+			}
+			String id = entry.substring(0, eq).trim();
+			String name = entry.substring(eq + 1).trim();
+			if (!id.matches("\\d{5,25}")) {
+				ClaimMap.LOGGER.warn("[timesmp] discordPlayerLinks: ignoring '{}' (invalid Discord id)", entry);
+				continue;
+			}
+			if (byId.containsKey(id)) {
+				ClaimMap.LOGGER.warn("[timesmp] discordPlayerLinks: duplicate Discord id {} ignored", id);
+				continue;
+			}
+			if (byName.containsKey(name.toLowerCase(Locale.ROOT))) {
+				ClaimMap.LOGGER.warn("[timesmp] discordPlayerLinks: player {} is linked twice; keeping the first", name);
+				continue;
+			}
+			byId.put(id, name);
+			byName.put(name.toLowerCase(Locale.ROOT), id);
+		}
+		return byId;
+	}
+
+	/** Inverse of {@link #discordLinksById()}: {@code playerName(lowercase) -> discordId}. */
+	public Map<String, String> discordLinksByName() {
+		Map<String, String> out = new LinkedHashMap<>();
+		for (Map.Entry<String, String> e : discordLinksById().entrySet()) {
+			out.put(e.getValue().toLowerCase(Locale.ROOT), e.getKey());
+		}
+		return out;
+	}
 
 	public ClaimMapConfig() {
 		this(resolveConfigPath());
@@ -270,6 +375,8 @@ public final class ClaimMapConfig {
 		if (statusWebBind.isEmpty()) statusWebBind = "0.0.0.0";
 		statusWebPort = getInt("statusWebPort", statusWebPort, 1, 65_535);
 		statusWebToken = props.getProperty("statusWebToken", statusWebToken).trim();
+		statusWebAdminToken = props.getProperty("statusWebAdminToken", statusWebAdminToken).trim();
+		statusWebWriteRatePerSec = getInt("statusWebWriteRatePerSec", statusWebWriteRatePerSec, 1, 100);
 		statusRefreshMs = getInt("statusRefreshMs", statusRefreshMs, 500, 60_000);
 		statusSnapshotMs = getInt("statusSnapshotMs", statusSnapshotMs, 250, 60_000);
 		statusActivityAfkSeconds = getInt("statusActivityAfkSeconds", statusActivityAfkSeconds, 10, 86_400);
@@ -278,6 +385,40 @@ public final class ClaimMapConfig {
 		statusHistoryEnabled = getBool("statusHistoryEnabled", statusHistoryEnabled);
 		statusHistorySeconds = getInt("statusHistorySeconds", statusHistorySeconds, 10, 3_600);
 		statusHistoryDays = getInt("statusHistoryDays", statusHistoryDays, 1, 365);
+		statusSalesMaxScan = getInt("statusSalesMaxScan", statusSalesMaxScan, 100, 1_000_000);
+		statusPurchasesMaxScan = getInt("statusPurchasesMaxScan", statusPurchasesMaxScan, 100, 1_000_000);
+		statusMarketHistoryDays = getInt("statusMarketHistoryDays", statusMarketHistoryDays, 1, 365);
+		statusModrinthEnabled = getBool("statusModrinthEnabled", statusModrinthEnabled);
+		statusModrinthCheckHours = getInt("statusModrinthCheckHours", statusModrinthCheckHours, 1, 168);
+		statusModrinthAutoCheck = getBool("statusModrinthAutoCheck", statusModrinthAutoCheck);
+		statusModrinthGameVersion = props.getProperty("statusModrinthGameVersion", statusModrinthGameVersion).trim();
+		if (statusModrinthGameVersion.isEmpty()) statusModrinthGameVersion = "26.3";
+		statusModrinthLoader = props.getProperty("statusModrinthLoader", statusModrinthLoader).trim();
+		if (statusModrinthLoader.isEmpty()) statusModrinthLoader = "fabric";
+		statusModrinthTimeoutSeconds = getInt("statusModrinthTimeoutSeconds", statusModrinthTimeoutSeconds, 3, 120);
+		discordEnabled = getBool("discordEnabled", discordEnabled);
+		discordBotToken = props.getProperty("discordBotToken", discordBotToken).trim();
+		discordGuildId = props.getProperty("discordGuildId", discordGuildId).trim();
+		discordChatChannelId = props.getProperty("discordChatChannelId", discordChatChannelId).trim();
+		discordCommandChannelIds = props.getProperty("discordCommandChannelIds", discordCommandChannelIds).trim();
+		discordBridgeGameToDiscord = getBool("discordBridgeGameToDiscord", discordBridgeGameToDiscord);
+		discordBridgeDiscordToGame = getBool("discordBridgeDiscordToGame", discordBridgeDiscordToGame);
+		discordMessageMaxLength = getInt("discordMessageMaxLength", discordMessageMaxLength, 1, 1_800);
+		discordQueueCapacity = getInt("discordQueueCapacity", discordQueueCapacity, 1, 10_000);
+		discordStatusOnWeb = getBool("discordStatusOnWeb", discordStatusOnWeb);
+		discordSkinEnabled = getBool("discordSkinEnabled", discordSkinEnabled);
+		discordPlayerLinks = props.getProperty("discordPlayerLinks", discordPlayerLinks).trim();
+		discordSkinRoleIds = props.getProperty("discordSkinRoleIds", discordSkinRoleIds).trim();
+		discordSkinCooldownSeconds = getInt("discordSkinCooldownSeconds", discordSkinCooldownSeconds, 0, 86_400);
+		discordSkinMaxBytes = getInt("discordSkinMaxBytes", discordSkinMaxBytes, 1_024, 1_048_576);
+		discordSkinAllowedHosts = props.getProperty("discordSkinAllowedHosts", discordSkinAllowedHosts).trim();
+		warehouseAggregatePlain = getBool("warehouseAggregatePlain", warehouseAggregatePlain);
+		warehouseShardMaxEntries = getInt("warehouseShardMaxEntries", warehouseShardMaxEntries, 1_000, 10_000_000);
+		chatNotifyMarket = getBool("chatNotifyMarket", chatNotifyMarket);
+		chatNotifyOutbid = getBool("chatNotifyOutbid", chatNotifyOutbid);
+		webNotifyServerSales = getBool("webNotifyServerSales", webNotifyServerSales);
+		chatNotifyThrottleSeconds = getInt("chatNotifyThrottleSeconds", chatNotifyThrottleSeconds, 0, 3_600);
+		marketNoticeKeepDays = getInt("marketNoticeKeepDays", marketNoticeKeepDays, 1, 365);
 		statusPowerEnabled = getBool("statusPowerEnabled", statusPowerEnabled);
 		statusPowerCpuTdpW = getDouble("statusPowerCpuTdpW", statusPowerCpuTdpW, 1.0, 2_000.0);
 		statusPowerCpuIdleW = getDouble("statusPowerCpuIdleW", statusPowerCpuIdleW, 0.0, 1_000.0);
@@ -317,9 +458,18 @@ public final class ClaimMapConfig {
 				"itemClearEnabled", "itemClearSeconds", "itemClearWarnings", "itemClearMessage",
 				"creeperBreaksOwnClaim",
 				"statusWebEnabled", "statusWebBind", "statusWebPort", "statusWebToken",
+				"statusWebAdminToken", "statusWebWriteRatePerSec",
 				"statusRefreshMs", "statusSnapshotMs", "statusActivityAfkSeconds",
 				"statusEntitySampleSeconds", "statusHostProcesses",
 				"statusHistoryEnabled", "statusHistorySeconds", "statusHistoryDays",
+				"statusSalesMaxScan",
+				"statusPurchasesMaxScan",
+				"statusMarketHistoryDays",
+				"statusModrinthEnabled", "statusModrinthCheckHours", "statusModrinthAutoCheck",
+				"statusModrinthGameVersion", "statusModrinthLoader", "statusModrinthTimeoutSeconds",
+				"warehouseAggregatePlain", "warehouseShardMaxEntries",
+				"chatNotifyMarket", "chatNotifyOutbid", "webNotifyServerSales",
+				"chatNotifyThrottleSeconds", "marketNoticeKeepDays",
 				"statusPowerEnabled", "statusPowerCpuTdpW", "statusPowerCpuIdleW",
 				"statusPowerPlatformW", "statusPowerPsuEfficiency",
 				"statusPowerPricePerKwh", "statusPowerCurrency"}) {
@@ -383,6 +533,8 @@ public final class ClaimMapConfig {
 					case "statusWebBind" -> statusWebBind;
 					case "statusWebPort" -> Integer.toString(statusWebPort);
 					case "statusWebToken" -> statusWebToken;
+					case "statusWebAdminToken" -> statusWebAdminToken;
+					case "statusWebWriteRatePerSec" -> Integer.toString(statusWebWriteRatePerSec);
 					case "statusRefreshMs" -> Integer.toString(statusRefreshMs);
 					case "statusSnapshotMs" -> Integer.toString(statusSnapshotMs);
 					case "statusActivityAfkSeconds" -> Integer.toString(statusActivityAfkSeconds);
@@ -391,6 +543,22 @@ public final class ClaimMapConfig {
 					case "statusHistoryEnabled" -> Boolean.toString(statusHistoryEnabled);
 					case "statusHistorySeconds" -> Integer.toString(statusHistorySeconds);
 					case "statusHistoryDays" -> Integer.toString(statusHistoryDays);
+					case "statusSalesMaxScan" -> Integer.toString(statusSalesMaxScan);
+					case "statusPurchasesMaxScan" -> Integer.toString(statusPurchasesMaxScan);
+					case "statusMarketHistoryDays" -> Integer.toString(statusMarketHistoryDays);
+					case "statusModrinthEnabled" -> Boolean.toString(statusModrinthEnabled);
+					case "statusModrinthCheckHours" -> Integer.toString(statusModrinthCheckHours);
+					case "statusModrinthAutoCheck" -> Boolean.toString(statusModrinthAutoCheck);
+					case "statusModrinthGameVersion" -> statusModrinthGameVersion;
+					case "statusModrinthLoader" -> statusModrinthLoader;
+					case "statusModrinthTimeoutSeconds" -> Integer.toString(statusModrinthTimeoutSeconds);
+					case "warehouseAggregatePlain" -> Boolean.toString(warehouseAggregatePlain);
+					case "warehouseShardMaxEntries" -> Integer.toString(warehouseShardMaxEntries);
+					case "chatNotifyMarket" -> Boolean.toString(chatNotifyMarket);
+					case "chatNotifyOutbid" -> Boolean.toString(chatNotifyOutbid);
+					case "webNotifyServerSales" -> Boolean.toString(webNotifyServerSales);
+					case "chatNotifyThrottleSeconds" -> Integer.toString(chatNotifyThrottleSeconds);
+					case "marketNoticeKeepDays" -> Integer.toString(marketNoticeKeepDays);
 					case "statusPowerEnabled" -> Boolean.toString(statusPowerEnabled);
 					case "statusPowerCpuTdpW" -> Double.toString(statusPowerCpuTdpW);
 					case "statusPowerCpuIdleW" -> Double.toString(statusPowerCpuIdleW);
@@ -476,6 +644,8 @@ public final class ClaimMapConfig {
 		props.setProperty("statusWebBind", statusWebBind);
 		props.setProperty("statusWebPort", Integer.toString(statusWebPort));
 		props.setProperty("statusWebToken", statusWebToken);
+		props.setProperty("statusWebAdminToken", statusWebAdminToken);
+		props.setProperty("statusWebWriteRatePerSec", Integer.toString(statusWebWriteRatePerSec));
 		props.setProperty("statusRefreshMs", Integer.toString(statusRefreshMs));
 		props.setProperty("statusSnapshotMs", Integer.toString(statusSnapshotMs));
 		props.setProperty("statusActivityAfkSeconds", Integer.toString(statusActivityAfkSeconds));
@@ -484,6 +654,38 @@ public final class ClaimMapConfig {
 		props.setProperty("statusHistoryEnabled", Boolean.toString(statusHistoryEnabled));
 		props.setProperty("statusHistorySeconds", Integer.toString(statusHistorySeconds));
 		props.setProperty("statusHistoryDays", Integer.toString(statusHistoryDays));
+		props.setProperty("statusSalesMaxScan", Integer.toString(statusSalesMaxScan));
+		props.setProperty("statusPurchasesMaxScan", Integer.toString(statusPurchasesMaxScan));
+		props.setProperty("statusMarketHistoryDays", Integer.toString(statusMarketHistoryDays));
+		props.setProperty("statusModrinthEnabled", Boolean.toString(statusModrinthEnabled));
+		props.setProperty("statusModrinthCheckHours", Integer.toString(statusModrinthCheckHours));
+		props.setProperty("statusModrinthAutoCheck", Boolean.toString(statusModrinthAutoCheck));
+		props.setProperty("statusModrinthGameVersion", statusModrinthGameVersion);
+		props.setProperty("statusModrinthLoader", statusModrinthLoader);
+		props.setProperty("statusModrinthTimeoutSeconds", Integer.toString(statusModrinthTimeoutSeconds));
+		props.setProperty("discordEnabled", Boolean.toString(discordEnabled));
+		props.setProperty("discordBotToken", discordBotToken);
+		props.setProperty("discordGuildId", discordGuildId);
+		props.setProperty("discordChatChannelId", discordChatChannelId);
+		props.setProperty("discordCommandChannelIds", discordCommandChannelIds);
+		props.setProperty("discordBridgeGameToDiscord", Boolean.toString(discordBridgeGameToDiscord));
+		props.setProperty("discordBridgeDiscordToGame", Boolean.toString(discordBridgeDiscordToGame));
+		props.setProperty("discordMessageMaxLength", Integer.toString(discordMessageMaxLength));
+		props.setProperty("discordQueueCapacity", Integer.toString(discordQueueCapacity));
+		props.setProperty("discordStatusOnWeb", Boolean.toString(discordStatusOnWeb));
+		props.setProperty("discordSkinEnabled", Boolean.toString(discordSkinEnabled));
+		props.setProperty("discordPlayerLinks", discordPlayerLinks);
+		props.setProperty("discordSkinRoleIds", discordSkinRoleIds);
+		props.setProperty("discordSkinCooldownSeconds", Integer.toString(discordSkinCooldownSeconds));
+		props.setProperty("discordSkinMaxBytes", Integer.toString(discordSkinMaxBytes));
+		props.setProperty("discordSkinAllowedHosts", discordSkinAllowedHosts);
+		props.setProperty("warehouseAggregatePlain", Boolean.toString(warehouseAggregatePlain));
+		props.setProperty("warehouseShardMaxEntries", Integer.toString(warehouseShardMaxEntries));
+		props.setProperty("chatNotifyMarket", Boolean.toString(chatNotifyMarket));
+		props.setProperty("chatNotifyOutbid", Boolean.toString(chatNotifyOutbid));
+		props.setProperty("webNotifyServerSales", Boolean.toString(webNotifyServerSales));
+		props.setProperty("chatNotifyThrottleSeconds", Integer.toString(chatNotifyThrottleSeconds));
+		props.setProperty("marketNoticeKeepDays", Integer.toString(marketNoticeKeepDays));
 		props.setProperty("statusPowerEnabled", Boolean.toString(statusPowerEnabled));
 		props.setProperty("statusPowerCpuTdpW", Double.toString(statusPowerCpuTdpW));
 		props.setProperty("statusPowerCpuIdleW", Double.toString(statusPowerCpuIdleW));
