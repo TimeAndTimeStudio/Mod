@@ -644,6 +644,17 @@
     }).catch(function () { setAdminMsg("เชื่อมต่อไม่สำเร็จ", "err"); });
   }
 
+  function closeAuction(id) {
+    if (!window.confirm("ปิดประมูลนี้ทันที? ถ้ามีคนประมูลอยู่ ผู้ประมูลสูงสุดจะได้ไอเท็มไป ถ้าไม่มี ของจะกลับเข้าคลัง")) return;
+    setAdminMsg("กําลังปิดประมูล...", "");
+    adminPost("/api/warehouse/close", { id: id }).then(function (d) {
+      if (d.status === 200 && d.body && d.body.ok) {
+        setAdminMsg(d.body.message || "ปิดประมูลแล้ว", "ok");
+        fetchWarehouse(); fetchListings(); fetchActivity();
+      } else { setAdminMsg(adminError(d), "err"); }
+    }).catch(function () { setAdminMsg("เชื่อมต่อไม่สําเร็จ", "err"); });
+  }
+
   function fetchListings() {
     fetch(withToken("/api/warehouse/listings"), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
@@ -672,9 +683,16 @@
       } else {
         info = "ผู้ซื้อ: " + (it.buyerName || "-");
       }
-      var cancel = it.status === "ACTIVE"
-        ? '<button type="button" class="btn-mini danger" data-cancel="' + (isAuction ? "auction" : "listing") + '" data-id="' + esc(it.id) + '">ยกเลิก</button>'
-        : '<span class="muted-cell">-</span>';
+      var actions;
+      if (it.status === "ACTIVE") {
+        actions = "";
+        if (isAuction) {
+          actions += '<button type="button" class="btn-mini" data-close="' + esc(it.id) + '">ปิดประมูล</button> ';
+        }
+        actions += '<button type="button" class="btn-mini danger" data-cancel="' + (isAuction ? "auction" : "listing") + '" data-id="' + esc(it.id) + '">ยกเลิก</button>';
+      } else {
+        actions = '<span class="muted-cell">-</span>';
+      }
       return '<tr>' +
         '<td>' + (isAuction ? "ประมูล" : "ลงขาย") + '</td>' +
         '<td class="item" title="' + esc(it.itemId) + '">' + esc(shortName(it.label || it.itemId)) + '</td>' +
@@ -682,7 +700,7 @@
         '<td class="num">' + esc(fmtMoney(price, d.currency)) + '</td>' +
         '<td class="muted-cell">' + esc(it.status || "-") + '</td>' +
         '<td class="muted-cell">' + esc(info) + '</td>' +
-        '<td>' + cancel + '</td>' +
+        '<td>' + actions + '</td>' +
         '</tr>';
     }).join(""));
   }
@@ -1280,6 +1298,8 @@
   });
   var listingsBody = $("listings-body");
   if (listingsBody) listingsBody.addEventListener("click", function (e) {
+    var closeBtn = e.target.closest("button[data-close]");
+    if (closeBtn) { closeAuction(closeBtn.getAttribute("data-close")); return; }
     var btn = e.target.closest("button[data-cancel]");
     if (!btn) return;
     cancelListing(btn.getAttribute("data-cancel"), btn.getAttribute("data-id"));

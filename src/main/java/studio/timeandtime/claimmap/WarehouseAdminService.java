@@ -154,6 +154,38 @@ public final class WarehouseAdminService {
 	}
 
 	/**
+	 * Ends an ACTIVE server auction immediately: the highest bidder wins and is
+	 * delivered the item now, or the item goes back to the warehouse when nobody
+	 * bid. Unlike {@link #cancel} this never refunds the leading bid — the sale
+	 * settles exactly as it would at {@code endsAt}.
+	 */
+	public Outcome close(String id, String actor, String ip) {
+		Map<String, Object> details = new LinkedHashMap<>();
+		details.put("id", id);
+		Outcome out = doClose(id);
+		audit(actor, "web.warehouse.close", details, ip, out.ok());
+		return out;
+	}
+
+	private Outcome doClose(String id) {
+		if (id == null || id.isBlank()) return Outcome.bad("id ไม่ถูกต้อง");
+		AuctionManager.Result r = auctions.closeNow(id);
+		if (r == AuctionManager.Result.OK) {
+			// No-bid auctions return the item to the consignment store; move it
+			// back into the warehouse so there is exactly one copy (bids go to
+			// the winner's mailbox and leave no consignment entry).
+			moveReturnedToWarehouse(id);
+			return Outcome.ok(id, "ปิดประมูลแล้ว");
+		}
+		return switch (r) {
+			case NOT_FOUND -> Outcome.notFound("ไม่พบประมูล");
+			case CLOSED -> Outcome.conflict("ประมูลปิดแล้ว");
+			case DISABLED -> Outcome.disabled();
+			default -> Outcome.bad("ปิดประมูลไม่สําเร็จ");
+		};
+	}
+
+	/**
 	 * A cancelled server auction returns its item to {@link ConsignmentManager};
 	 * move that one entry into the warehouse so there is exactly one copy.
 	 *

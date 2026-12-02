@@ -37,6 +37,8 @@ public final class WarehouseWriteApi {
 				return auction(body, actor, ip);
 			case "/api/warehouse/cancel":
 				return cancel(body, actor, ip);
+			case "/api/warehouse/close":
+				return close(body, actor, ip);
 			default:
 				return null;
 		}
@@ -74,6 +76,14 @@ public final class WarehouseWriteApi {
 		String id = str(req, "id");
 		if (kind == null || id == null || id.isBlank()) return bad("ต้องมี kind และ id");
 		return reply(service.cancel(kind, id, actor, ip));
+	}
+
+	private Reply close(String body, String actor, String ip) {
+		JsonObject req = parse(body);
+		if (req == null) return bad("JSON ไม่ถูกต้อง");
+		String id = str(req, "id");
+		if (id == null || id.isBlank()) return bad("ต้องมี id");
+		return reply(service.close(id, actor, ip));
 	}
 
 	private Reply reply(WarehouseAdminService.Outcome out) {
