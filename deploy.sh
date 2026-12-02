@@ -48,7 +48,7 @@ start_server() {
     return 0
   fi
   log "starting server in tmux session '$SESSION'"
-  tmux new-session -d -s "$SESSION" "cd '$SERVER_DIR' && ./run.sh"
+  tmux new-session -d -s "$SESSION" "cd '$SERVER_DIR' && TIMESMP_SUPERVISOR=1 ./run.sh"
 }
 
 stop_server() {

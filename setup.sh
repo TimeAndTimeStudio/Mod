@@ -303,12 +303,43 @@ cat > run.sh <<'EOF'
 #   XMS=4G XMX=5G ./run.sh
 # GC flags: Aikar's flags (https://mcflags.emc.gs).
 #
-# This is a supervisor loop: when the server exits it starts again, so the
-# in-game auto-restart (every autoRestartHours) and crash recovery both work.
-# To stop for good run ./stop.sh (or `touch .timesmp-no-restart` then stop).
+# Just run ./run.sh - it starts the server in a detached tmux session and
+# returns to the prompt, so it keeps running after you disconnect:
+#   ./run.sh               start (or say it is already running)
+#   tmux attach -t mc      watch the console (detach: Ctrl+B then D)
+#   ./stop.sh              stop for good (no auto-restart)
+#
+# Inside the session this is a supervisor loop: when the server exits it starts
+# again, so the in-game auto-restart (every autoRestartHours) and crash
+# recovery both work.
 XMS="${XMS:-__XMS__}"
 XMX="${XMX:-__XMX__}"
-cd "$(dirname "$0")"
+DIR="$(cd "$(dirname "$0")" && pwd)"
+SELF="$DIR/$(basename "$0")"
+cd "$DIR"
+SESSION="${TMUX_SESSION:-mc}"
+
+# From outside the supervisor: (re)launch detached into the tmux session,
+# then return. Works whether or not the caller is already inside some tmux
+# session, because it keys off TIMESMP_SUPERVISOR instead of $TMUX.
+if [ "${TIMESMP_SUPERVISOR:-0}" != "1" ] && command -v tmux >/dev/null 2>&1; then
+  if tmux has-session -t "$SESSION" 2>/dev/null; then
+    echo "[run] server is already running in tmux session '$SESSION'"
+  else
+    echo "[run] starting server in tmux session '$SESSION' (detached)"
+    tmux new-session -d -s "$SESSION" \
+      "TIMESMP_SUPERVISOR=1 XMS=$(printf %q "$XMS") XMX=$(printf %q "$XMX") exec $(printf %q "$SELF")"
+  fi
+  echo "[run] attach: tmux attach -t $SESSION    stop: ./stop.sh"
+  exit 0
+fi
+
+# Inside tmux: do not start a second server if one is already up.
+if pgrep -f -- "-jar server\.jar" >/dev/null 2>&1; then
+  echo "[run] server process already running - not starting another"
+  exit 0
+fi
+
 FLAG=".timesmp-no-restart"
 fails=0
 while true; do
@@ -379,7 +410,8 @@ echo "Java        : $(java -version 2>&1 | head -1)"
 echo "Mods        : $(ls -1 mods | tr '\n' ' ')"
 echo
 echo "Start with:"
-echo "  cd \"$SERVER_DIR\" && ./run.sh"
+echo "  cd \"$SERVER_DIR\" && ./run.sh     # opens tmux automatically (detached)"
+echo "  tmux attach -t mc                 # watch the console (detach: Ctrl+B then D)"
 echo
 echo "Heap is set in run.sh (Xms=$XMS Xmx=$XMX). Override at start:"
 echo "  XMS=4G XMX=5G ./run.sh"
