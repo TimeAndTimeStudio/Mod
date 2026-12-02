@@ -389,7 +389,7 @@ public final class StatusHttpServer {
 					send(exchange, 503, JSON, "{\"ok\":false,\"message\":\"mod updater disabled\"}");
 					break;
 				}
-				ModUpdateService.Reply reply = service.handle(body, ip);
+				ModUpdateService.Reply reply = service.handle(body);
 				boolean ok = reply.status() / 100 == 2;
 				auditWrite(action, path, ip, ok, ok ? null : "mod update failed");
 				send(exchange, reply.status(), JSON, reply.json());

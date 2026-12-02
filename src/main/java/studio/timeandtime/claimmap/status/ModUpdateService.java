@@ -7,7 +7,6 @@ import studio.timeandtime.claimmap.ClaimMapConfig;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -25,21 +24,20 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Server-side "update mod + stop server" action used by the dashboard.
+ * Server-side "update mod" action used by the dashboard.
  *
  * <p>The owner presses the button, the server downloads {@code timesmp.jar}
  * from the configured source, checks that it really is a Time SMP Fabric jar,
- * backs up the installed jar, replaces {@code mods/timesmp.jar} atomically and
- * then asks the server to stop. The running JVM keeps using the old jar until
- * it exits; the owner starts the server again and the new jar is loaded.
+ * backs up the installed jar and replaces {@code mods/timesmp.jar} atomically.
+ * The server is <b>not</b> stopped: the running JVM keeps using the old jar and
+ * the new one is loaded the next time the owner restarts the server.
  *
- * <p>Nothing here is public by default: writes still pass {@link WriteAuth}
- * (CSRF + same-origin + rate limit), the request must carry an explicit
- * confirmation value, and requests from outside the LAN/localhost need
- * {@code statusModUpdateToken} to be configured.
+ * <p>Writes still pass {@link WriteAuth} (CSRF + same-origin + rate limit) and
+ * the request must carry an explicit confirmation value. The download source is
+ * fixed in the config, so a caller can only re-fetch the trusted jar.
  */
 public final class ModUpdateService {
-	public static final String CONFIRM = "update-and-stop";
+	public static final String CONFIRM = "update";
 	private static final long MIN_BYTES = 10_000L;
 	private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
@@ -50,64 +48,51 @@ public final class ModUpdateService {
 	private final ClaimMapConfig config;
 	private final Path modsDir;
 	private final Path target;
-	private final Runnable stopServer;
 	private final HttpClient client;
 	private final AtomicBoolean busy = new AtomicBoolean(false);
 
-	public ModUpdateService(ClaimMapConfig config, Path modsDir, Runnable stopServer) {
+	public ModUpdateService(ClaimMapConfig config, Path modsDir) {
 		this.config = config;
 		this.modsDir = modsDir;
 		this.target = modsDir.resolve("timesmp.jar");
-		this.stopServer = stopServer;
 		this.client = HttpClient.newBuilder()
 				.followRedirects(HttpClient.Redirect.NORMAL)
 				.connectTimeout(Duration.ofSeconds(10))
 				.build();
 	}
 
-	public Reply handle(String body, String remoteIp) {
+	public Reply handle(String body) {
 		if (!config.statusModUpdateEnabled) {
 			return fail(403, "ปิดปุ่มอัปเดตอยู่ (statusModUpdateEnabled=false)");
-		}
-		String token = config.statusModUpdateToken == null ? "" : config.statusModUpdateToken.trim();
-		if (token.isEmpty() && !isLocalOrPrivate(remoteIp)) {
-			return fail(403, "ต้องตั้ง statusModUpdateToken ก่อนอัปเดตจากภายนอกวง LAN");
 		}
 		JsonObject req = parse(body);
 		if (req == null) return fail(400, "JSON ไม่ถูกต้อง");
 		if (!CONFIRM.equals(str(req, "confirm"))) {
 			return fail(400, "ต้องยืนยันด้วย confirm=\"" + CONFIRM + "\"");
 		}
-		if (!token.isEmpty() && !token.equals(str(req, "token"))) {
-			return fail(403, "โทเคนอัปเดตไม่ถูกต้อง");
-		}
 		if (!busy.compareAndSet(false, true)) {
-			return fail(409, "กำลังอัปเดตอยู่ กรุณารอสักครู่");
+			return fail(409, "กําลังอัปเดตอยู่ กรุณารอสักครู่");
 		}
 
 		Path tmp = null;
-		boolean succeeded = false;
 		try {
 			tmp = downloadAndValidate();
 			long bytes = Files.size(tmp);
 			String backup = backupCurrent();
 			replaceAtomically(tmp);
 			tmp = null;
-			succeeded = true;
-			scheduleStop();
 
 			JsonObject out = new JsonObject();
 			out.addProperty("ok", true);
-			out.addProperty("message", "อัปเดตม็อดแล้ว กำลังบันทึกโลกและปิดเซิร์ฟเวอร์ — เปิดใหม่ด้วย ./run.sh");
+			out.addProperty("message", "อัปเดตม็อดแล้ว — รีสตาร์ทเซิร์ฟเวอร์เพื่อใช้งานเวอร์ชันใหม่");
 			out.addProperty("bytes", bytes);
 			out.addProperty("source", config.statusModUpdateUrl);
 			out.addProperty("backup", backup == null ? "" : backup);
-			out.addProperty("stopping", true);
 			return new Reply(200, out.toString());
 		} catch (Exception e) {
 			String message = shortMessage(e);
 			ClaimMap.LOGGER.warn("[timesmp] Mod update failed: {}", message);
-			return fail(502, "อัปเดตไม่สำเร็จ: " + message);
+			return fail(502, "อัปเดตไม่สําเร็จ: " + message);
 		} finally {
 			if (tmp != null) {
 				try {
@@ -115,7 +100,7 @@ public final class ModUpdateService {
 				} catch (IOException ignored) {
 				}
 			}
-			if (!succeeded) busy.set(false);
+			busy.set(false);
 		}
 	}
 
@@ -203,42 +188,6 @@ public final class ModUpdateService {
 			Files.move(downloaded, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 		} catch (AtomicMoveNotSupportedException e) {
 			Files.move(downloaded, target, StandardCopyOption.REPLACE_EXISTING);
-		}
-	}
-
-	/** Gives the HTTP response time to flush, then stops the server on its own thread. */
-	private void scheduleStop() {
-		Runnable stop = stopServer;
-		if (stop == null) return;
-		Thread thread = new Thread(() -> {
-			try {
-				Thread.sleep(2_000L);
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-				return;
-			}
-			try {
-				stop.run();
-			} catch (RuntimeException e) {
-				ClaimMap.LOGGER.warn("[timesmp] Could not stop server after update: {}", e.getMessage());
-			}
-		}, "timesmp-update-stop");
-		thread.setDaemon(true);
-		thread.start();
-	}
-
-	private static boolean isLocalOrPrivate(String ip) {
-		if (ip == null || ip.isBlank() || "unknown".equals(ip)) return false;
-		try {
-			InetAddress address = InetAddress.getByName(ip);
-			if (address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()) {
-				return true;
-			}
-			byte[] bytes = address.getAddress();
-			// IPv6 unique local addresses (fc00::/7).
-			return bytes.length == 16 && (bytes[0] & 0xfe) == 0xfc;
-		} catch (Exception e) {
-			return false;
 		}
 	}
 

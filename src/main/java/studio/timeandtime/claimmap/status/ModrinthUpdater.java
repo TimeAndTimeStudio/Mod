@@ -137,8 +137,6 @@ public final class ModrinthUpdater {
 		// where the server will download from and whether a token is required.
 		root.addProperty("updateEnabled", config.statusModUpdateEnabled);
 		root.addProperty("updateUrl", config.statusModUpdateUrl == null ? "" : config.statusModUpdateUrl);
-		root.addProperty("updateTokenRequired",
-				config.statusModUpdateToken != null && !config.statusModUpdateToken.isBlank());
 
 		JsonArray arr = new JsonArray();
 		int found = 0;

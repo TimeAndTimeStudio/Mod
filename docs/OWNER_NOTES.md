@@ -72,8 +72,8 @@
 - `timesmp.properties`: `worldIdleUnloadSeconds=300`, `worldScanSeconds=30`
 - โลก `lobby` ถูกข้ามจากการ unload อัตโนมัติเสมอ
 
-### อัปเดตม็อด + ปิดเซิร์ฟเวอร์จากหน้าเว็บ
-- หน้า `/integrations` → ปุ่ม "อัปเดต + ปิดเซิร์ฟเวอร์"
-- ดาวน์โหลดจาก `statusModUpdateUrl` (ค่าเริ่มต้น = GitHub release `latest/timesmp.jar`), ตรวจ `fabric.mod.json` ว่าเป็น Time SMP, สํารองเป็น `timesmp.jar.bak-update-<เวลา>`, แทนที่แบบ atomic แล้วสั่งปิดเซิร์ฟเวอร์ (บันทึกโลกก่อน)
-- ตั้ง `statusModUpdateToken` เมื่อเปิดเว็บสาธารณะ; ถ้าไม่ตั้ง ปุ่มรับเฉพาะ localhost/LAN
-- หลังเซิร์ฟเวอร์ปิด ให้สั่ง `./run.sh` (หรือ `tmux new-session -d -s mc './run.sh'`) เพื่อโหลดม็อดใหม่
+### อัปเดตม็อดจากหน้าเว็บ (ไม่ปิดเซิร์ฟเวอร์)
+- หน้า `/integrations` → ปุ่ม "อัปเดตม็อด"
+- ดาวน์โหลดจาก `statusModUpdateUrl` (ค่าเริ่มต้น = GitHub release `latest/timesmp.jar`), ตรวจ `fabric.mod.json` ว่าเป็น Time SMP, สํารองเป็น `timesmp.jar.bak-update-<เวลา>`, แทนที่แบบ atomic — ไม่ปิดเซิร์ฟเวอร์ ผู้เล่นไม่หลุด
+- ม็อดใหม่มีผลเมื่อรีสตาร์ทเซิร์ฟเวอร์ครั้งถัดไป (สั่ง `./run.sh` หรือ `tmux new-session -d -s mc './run.sh'`)
+- ไม่มีโทเคนแล้ว; write ยังต้องผ่าน CSRF + same-origin + rate limit

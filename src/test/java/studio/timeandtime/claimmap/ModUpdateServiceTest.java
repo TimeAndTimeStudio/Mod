@@ -15,6 +15,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ModUpdateServiceTest {
@@ -22,7 +23,6 @@ class ModUpdateServiceTest {
 	private static ClaimMapConfig config(Path source) {
 		ClaimMapConfig cfg = new ClaimMapConfig(Path.of("unused.properties"));
 		cfg.statusModUpdateEnabled = true;
-		cfg.statusModUpdateToken = "";
 		cfg.statusModUpdateUrl = "file:" + source.toAbsolutePath();
 		return cfg;
 	}
@@ -48,12 +48,26 @@ class ModUpdateServiceTest {
 		Files.createDirectories(mods);
 		Path source = tmp.resolve("new.jar");
 		writeJar(source);
-		ModUpdateService service = new ModUpdateService(config(source), mods, () -> {});
+		ModUpdateService service = new ModUpdateService(config(source), mods);
 
-		ModUpdateService.Reply reply = service.handle("{\"confirm\":\"nope\"}", "127.0.0.1");
+		ModUpdateService.Reply reply = service.handle("{\"confirm\":\"nope\"}");
 
 		assertEquals(400, reply.status());
-		assertTrue(!Files.exists(mods.resolve("timesmp.jar")));
+		assertFalse(Files.exists(mods.resolve("timesmp.jar")));
+	}
+
+	@Test
+	void disabledUpdaterIsRejected(@TempDir Path tmp) throws Exception {
+		Path mods = tmp.resolve("mods");
+		Files.createDirectories(mods);
+		Path source = tmp.resolve("new.jar");
+		writeJar(source);
+		ClaimMapConfig cfg = config(source);
+		cfg.statusModUpdateEnabled = false;
+		ModUpdateService service = new ModUpdateService(cfg, mods);
+
+		assertEquals(403, service.handle("{\"confirm\":\"update\"}").status());
+		assertFalse(Files.exists(mods.resolve("timesmp.jar")));
 	}
 
 	@Test
@@ -62,12 +76,12 @@ class ModUpdateServiceTest {
 		Files.createDirectories(mods);
 		Path source = tmp.resolve("not-a-jar.jar");
 		Files.write(source, new byte[12_000]);
-		ModUpdateService service = new ModUpdateService(config(source), mods, () -> {});
+		ModUpdateService service = new ModUpdateService(config(source), mods);
 
-		ModUpdateService.Reply reply = service.handle("{\"confirm\":\"update-and-stop\"}", "127.0.0.1");
+		ModUpdateService.Reply reply = service.handle("{\"confirm\":\"update\"}");
 
 		assertEquals(502, reply.status());
-		assertTrue(!Files.exists(mods.resolve("timesmp.jar")));
+		assertFalse(Files.exists(mods.resolve("timesmp.jar")));
 	}
 
 	@Test
@@ -78,14 +92,14 @@ class ModUpdateServiceTest {
 		Files.writeString(target, "old-jar");
 		Path source = tmp.resolve("new.jar");
 		writeJar(source);
-		ModUpdateService service = new ModUpdateService(config(source), mods, () -> {});
+		ModUpdateService service = new ModUpdateService(config(source), mods);
 
-		ModUpdateService.Reply reply = service.handle("{\"confirm\":\"update-and-stop\"}", "127.0.0.1");
+		ModUpdateService.Reply reply = service.handle("{\"confirm\":\"update\"}");
 
 		assertEquals(200, reply.status(), reply.json());
 		JsonObject json = JsonParser.parseString(reply.json()).getAsJsonObject();
 		assertTrue(json.get("ok").getAsBoolean());
-		assertTrue(json.get("stopping").getAsBoolean());
+		assertFalse(json.has("stopping"));
 		assertEquals(Files.size(source), Files.size(target));
 		try (Stream<Path> files = Files.list(mods)) {
 			assertTrue(files.anyMatch(p -> p.getFileName().toString().startsWith("timesmp.jar.bak-update-")));
@@ -93,30 +107,26 @@ class ModUpdateServiceTest {
 	}
 
 	@Test
-	void tokenIsRequiredWhenConfigured(@TempDir Path tmp) throws Exception {
+	void repeatedUpdateIsAllowed(@TempDir Path tmp) throws Exception {
 		Path mods = tmp.resolve("mods");
 		Files.createDirectories(mods);
 		Path source = tmp.resolve("new.jar");
 		writeJar(source);
-		ClaimMapConfig cfg = config(source);
-		cfg.statusModUpdateToken = "secret";
-		ModUpdateService service = new ModUpdateService(cfg, mods, () -> {});
+		ModUpdateService service = new ModUpdateService(config(source), mods);
 
-		assertEquals(403, service.handle("{\"confirm\":\"update-and-stop\"}", "8.8.8.8").status());
-		ModUpdateService.Reply ok = service.handle(
-				"{\"confirm\":\"update-and-stop\",\"token\":\"secret\"}", "8.8.8.8");
-		assertEquals(200, ok.status(), ok.json());
+		assertEquals(200, service.handle("{\"confirm\":\"update\"}").status());
+		// The server is not stopped, so a second run must also work.
+		assertEquals(200, service.handle("{\"confirm\":\"update\"}").status());
 	}
 
 	@Test
-	void publicRequestNeedsToken(@TempDir Path tmp) throws Exception {
+	void missingSourceFileFails(@TempDir Path tmp) throws Exception {
 		Path mods = tmp.resolve("mods");
 		Files.createDirectories(mods);
-		Path source = tmp.resolve("new.jar");
-		writeJar(source);
-		ModUpdateService service = new ModUpdateService(config(source), mods, () -> {});
+		ClaimMapConfig cfg = new ClaimMapConfig(Path.of("unused.properties"));
+		cfg.statusModUpdateUrl = "file:" + tmp.resolve("does-not-exist.jar").toAbsolutePath();
+		ModUpdateService service = new ModUpdateService(cfg, mods);
 
-		assertEquals(403, service.handle("{\"confirm\":\"update-and-stop\"}", "8.8.8.8").status());
-		assertEquals(200, service.handle("{\"confirm\":\"update-and-stop\"}", "192.168.1.10").status());
+		assertEquals(502, service.handle("{\"confirm\":\"update\"}").status());
 	}
 }
