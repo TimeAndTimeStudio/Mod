@@ -516,14 +516,14 @@
     if (hasSeriesData(d.unitPrice)) {
       priceSeries.push({ name: "\u0e23\u0e32\u0e04\u0e32\u0e08\u0e23\u0e34\u0e07\u0e17\u0e35\u0e48\u0e02\u0e32\u0e22\u0e44\u0e14\u0e49", color: "#3ddc97", values: d.unitPrice });
     }
-    drawChart(priceCanvas, d.t, priceSeries, { empty: "\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e23\u0e32\u0e04\u0e32" });
+    drawChart(priceCanvas, d.t, priceSeries, { bridge: true, empty: "\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e23\u0e32\u0e04\u0e32" });
     drawChart(volumeCanvas, d.t, [
       { name: "\u0e0a\u0e34\u0e49\u0e19\u0e17\u0e35\u0e48\u0e02\u0e32\u0e22", color: "#5b8cff", values: d.count }
     ], { min: 0 });
     if (hasSeriesData(d.multiplier)) {
       drawChart(multCanvas, d.t, [
         { name: "\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13", color: "#b98cff", values: d.multiplier }
-      ], { min: 0, max: 1 });
+      ], { bridge: true, min: 0, max: 1 });
     } else {
       // Items without dynamic pricing have no multiplier reduction at all,
       // so draw a flat line at 1.0 instead of leaving the chart blank.
@@ -1026,7 +1026,10 @@
       var started = false;
       for (var i = 0; i < labels.length; i++) {
         var v = s.values[i];
-        if (v == null || isNaN(v)) { started = false; continue; }
+        // When bridging, a missing bucket is skipped without breaking the
+        // stroke, so a line that only has data on some days still looks
+        // continuous instead of full of gaps.
+        if (v == null || isNaN(v)) { if (!opts.bridge) started = false; continue; }
         var px = x(labels[i]), py = y(v);
         if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
       }

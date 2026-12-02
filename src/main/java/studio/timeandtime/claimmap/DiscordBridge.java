@@ -325,7 +325,10 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			if (now - lastDiscordToGameAt < 1_000L) return;
 			lastDiscordToGameAt = now;
 		}
-		String name = displayName(author);
+		// Prefer the linked in-game name so players see a name they recognise.
+		String authorId = string(author, "id");
+		String linked = authorId.isBlank() ? null : config.discordLinksById().get(authorId);
+		final String name = linked != null && !linked.isBlank() ? linked : displayName(author);
 		MinecraftServer server = ClaimMap.getServer();
 		if (server == null) return;
 		server.execute(() -> server.getPlayerList().broadcastSystemMessage(
@@ -359,6 +362,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			case "time" -> handleTime(event, data);
 			case "skin" -> handleSkin(event, data);
 			case "m" -> handleMoney(event, data);
+			case "pay" -> handlePay(event, data);
 			case "help" -> handleHelp(event, data);
 			default -> respondEphemeral(event, "ไม่รู้จักคำสั่งนี้");
 		}
@@ -484,6 +488,83 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		});
 	}
 
+	private void handlePay(JsonObject event, JsonObject data) {
+		String linked = linkedPlayer(event);
+		if (linked == null || linked.isBlank()) {
+			respondEphemeral(event, "บัญชีนี้ยังไม่ได้ผูกกับชื่อในเกม ให้แอดมินเพิ่มใน `discordPlayerLinks`");
+			return;
+		}
+		String targetName = DiscordCommands.stringOption(data, "player").trim();
+		if (targetName.isBlank()) {
+			respondEphemeral(event, "กรุณาระบุชื่อผู้เล่นปลายทาง");
+			return;
+		}
+		Long amount = Money.parseOrNull(DiscordCommands.stringOption(data, "amount"));
+		if (amount == null || amount < 1 || amount > EconomyManager.MAX_MONEY) {
+			respondEphemeral(event, "จํานวนเงินไม่ถูกต้อง (ใส่ทศนิยมได้ 2 ตําแหน่ง เช่น 12.34)");
+			return;
+		}
+		final String target = targetName;
+		final long amountUnits = amount;
+		final String userId = discordUserId(event);
+		defer(event, true);
+		MinecraftServer server = ClaimMap.getServer();
+		if (server == null) {
+			editOriginal(event, "เซิร์ฟเวอร์ยังไม่พร้อม", null);
+			return;
+		}
+		server.execute(() -> {
+			if (economy.isDisabled()) {
+				editOriginal(event, "ระบบเงินถูกปิดชั่วคราว", null);
+				return;
+			}
+			Optional<UUID> from = accounts.anyUuidOf(linked);
+			if (from.isEmpty()) {
+				editOriginal(event, "ไม่พบบัญชีในเกมของ **" + linked + "**", null);
+				return;
+			}
+			if (target.equalsIgnoreCase(linked)) {
+				editOriginal(event, "โอนให้ตัวเองไม่ได้", null);
+				return;
+			}
+			Optional<UUID> to = accounts.uuidOf(target);
+			if (to.isEmpty()) {
+				editOriginal(event, "ไม่พบผู้เล่นชื่อนี้ (ต้องเข้าเกมและตั้งรหัสก่อน)", null);
+				return;
+			}
+			if (!config.isAllowed(target)) {
+				editOriginal(event, "ชื่อนี้ไม่อยู่ในรายชื่อผู้เล่น", null);
+				return;
+			}
+			economy.ensureAccount(from.get());
+			TxResult result = economy.transfer(from.get(), to.get(), amountUnits, "discord-pay", "");
+			String message = switch (result) {
+				case OK -> "โอน " + Money.format(amountUnits) + " " + config.currencyName
+						+ " ให้ **" + target + "** แล้ว (คงเหลือ "
+						+ Money.format(economy.balance(from.get())) + ")";
+				case INSUFFICIENT -> "ยอดเงินไม่พอ";
+				case FROZEN -> "บัญชีนี้ถูกระงับการโอน";
+				case NO_ACCOUNT -> "ผู้รับยังไม่เคยเข้าเกม";
+				case SAME_ACCOUNT -> "โอนให้ตัวเองไม่ได้";
+				case INVALID_AMOUNT -> "จํานวนเงินไม่ถูกต้อง";
+				default -> "โอนเงินไม่สําเร็จ กรุณาลองใหม่";
+			};
+			editOriginal(event, message, null);
+			auditPay(userId, linked, target, amountUnits, result == TxResult.OK);
+		});
+	}
+
+	private void auditPay(String discordId, String from, String to, long amount, boolean ok) {
+		try {
+			ClaimMap instance = ClaimMap.instance();
+			if (instance == null || instance.audit() == null) return;
+			instance.audit().write("discord:" + discordId, "discord.pay",
+					Map.of("from", from, "to", to, "amount", Money.format(amount)), "", ok);
+		} catch (RuntimeException ignored) {
+			// Auditing must never break the command reply.
+		}
+	}
+
 	private void handleHelp(JsonObject event, JsonObject data) {
 		String query = DiscordCommands.stringOption(data, "command").trim().toLowerCase(Locale.ROOT);
 		if (query.startsWith("/")) query = query.substring(1);
@@ -545,6 +626,12 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 					ตัวอย่าง: `/time world:main`"""};
 			case "m" -> new String[]{"/m", "ยอดเงินในเกมของบัญชี Discord ที่ผูกไว้\n"
 					+ "ถ้ายังไม่ผูก ให้แอดมินเพิ่มใน `discordPlayerLinks`"};
+			case "pay" -> new String[]{"/pay", """
+					โอนเงินในเกมให้ผู้เล่นคนอื่นจากบัญชีที่ผูกไว้
+					• `player` — ชื่อผู้เล่นปลายทางในเกม
+					• `amount` — จํานวนเงิน (ทศนิยมได้ 2 ตําแหน่ง เช่น 12.34)
+					ตัวอย่าง: `/pay player:Steve amount:1000`
+					ต้องผูกบัญชีก่อน (แอดมินตั้งใน `discordPlayerLinks`)"""};
 			case "skin" -> new String[]{"/skin", """
 					• `/skin url <ลิงก์ PNG> [steve|alex]` — เปลี่ยนสกินจากลิงก์ (ต้องมี role ที่อนุญาต)
 					• `/skin whoami` — ดูชื่อในเกมที่ผูกกับบัญชีนี้"""};
@@ -561,6 +648,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		out.append("• `/sb [page] [limit]` — กระดานคะแนน deaths/money/walked/sales\n");
 		out.append("• `/time [world]` — เวลาในเกมและเวลาจริงของแต่ละโลก\n");
 		out.append("• `/m` — ยอดเงินในเกมของบัญชีที่ผูกไว้\n");
+		out.append("• `/pay <ผู้เล่น> <จํานวน>` — โอนเงินในเกมให้ผู้เล่นคนอื่นจากบัญชีที่ผูกไว้\n");
 		out.append("• `/skin url <ลิงก์ PNG> [steve|alex]` — เปลี่ยนสกินจากลิงก์\n");
 		out.append("• `/skin whoami` — ดูชื่อในเกมที่ผูกกับบัญชีนี้\n");
 		out.append("• `/help [คําสั่ง]` — คู่มือนี้\n\n");

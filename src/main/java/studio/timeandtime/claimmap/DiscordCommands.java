@@ -100,6 +100,25 @@ public final class DiscordCommands {
 		money.addProperty("description", "ดูยอดเงินในเกมของบัญชีที่ผูกไว้");
 		commands.add(money);
 
+		JsonObject pay = new JsonObject();
+		pay.addProperty("name", "pay");
+		pay.addProperty("description", "โอนเงินในเกมให้ผู้เล่นคนอื่นจากบัญชีที่ผูกไว้");
+		JsonArray payOptions = new JsonArray();
+		JsonObject payPlayer = new JsonObject();
+		payPlayer.addProperty("type", 3); // STRING
+		payPlayer.addProperty("name", "player");
+		payPlayer.addProperty("description", "ชื่อผู้เล่นปลายทางในเกม");
+		payPlayer.addProperty("required", true);
+		payOptions.add(payPlayer);
+		JsonObject payAmount = new JsonObject();
+		payAmount.addProperty("type", 3); // STRING
+		payAmount.addProperty("name", "amount");
+		payAmount.addProperty("description", "จำนวนเงิน (ทศนิยมได้ 2 ตำแหน่ง เช่น 12.34)");
+		payAmount.addProperty("required", true);
+		payOptions.add(payAmount);
+		pay.add("options", payOptions);
+		commands.add(pay);
+
 		JsonObject help = new JsonObject();
 		help.addProperty("name", "help");
 		help.addProperty("description", "คู่มือคําสั่งทั้งหมด ทั้งใน Discord และในเกม");

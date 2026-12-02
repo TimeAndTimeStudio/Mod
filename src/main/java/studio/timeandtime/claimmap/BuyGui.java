@@ -122,7 +122,7 @@ public final class BuyGui {
 
 		// Slot 50: Server shop (fixed-price listings managed from the web)
 		ItemStack serverBtn = GuiButtons.button(
-				GuiButtons.BRAND,
+				GuiButtons.SERVER_SHOP,
 				Component.literal("§6[สินค้าเซิร์ฟเวอร์]"),
 				List.of(
 						Component.literal("§7ของจากคลังเซิร์ฟเวอร์ที่ลงขายราคาคงที่"),
@@ -130,6 +130,17 @@ public final class BuyGui {
 				)
 		);
 		container.setItem(50, serverBtn);
+
+		// Slot 52: Server auctions (items the server put up for bidding)
+		ItemStack serverAuctionBtn = GuiButtons.button(
+				GuiButtons.SERVER_AUCTION,
+				Component.literal("§6[ประมูลของเซิร์ฟเวอร์]"),
+				List.of(
+						Component.literal("§7ของจากคลังเซิร์ฟเวอร์ที่เปิดประมูล"),
+						Component.literal("§eเสนอราคาแข่งกับผู้เล่นคนอื่น")
+				)
+		);
+		container.setItem(52, serverAuctionBtn);
 
 		// Slot 51: Next page
 		if (curPage < maxPages - 1) {
@@ -189,6 +200,11 @@ public final class BuyGui {
 						open(sp, market, economy, currency, curPage, myOnly);
 					} else if (slotIndex == 50) {
 						openServer(sp, economy, currency, 0);
+					} else if (slotIndex == 52) {
+						if (ClaimMap.instance() != null) {
+							AuctionGui.open(sp, ClaimMap.instance().auctions(), economy, currency, 0,
+									AuctionGui.ViewMode.SERVER);
+						}
 					}
 				},
 				null

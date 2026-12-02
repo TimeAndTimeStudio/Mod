@@ -37,6 +37,9 @@ class DiscordCommandsTest {
 		assertTrue(json.contains("\"skin\""));
 		assertTrue(json.contains("\"whoami\""));
 		assertTrue(json.contains("\"name\":\"m\""));
+		assertTrue(json.contains("\"name\":\"pay\""));
+		assertTrue(json.contains("\"player\""));
+		assertTrue(json.contains("\"amount\""));
 		assertTrue(json.contains("\"name\":\"help\""));
 	}
 

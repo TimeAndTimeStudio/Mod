@@ -32,6 +32,8 @@ public final class GuiButtons {
 	public static final String ABANDON = "abandon";
 	public static final String BRAND = "brand";
 	public static final String HELP = "help";
+	public static final String SERVER_SHOP = "server_shop";
+	public static final String SERVER_AUCTION = "server_auction";
 
 	public static int modelId(String buttonId) {
 		return switch (buttonId) {
@@ -55,6 +57,8 @@ public final class GuiButtons {
 			case ABANDON -> 1018;
 			case BRAND -> 1019;
 			case HELP -> 1020;
+			case SERVER_SHOP -> 1021;
+			case SERVER_AUCTION -> 1022;
 			default -> 1000;
 		};
 	}

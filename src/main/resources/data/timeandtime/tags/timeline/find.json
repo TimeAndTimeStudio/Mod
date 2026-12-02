@@ -1,0 +1,8 @@
+{
+  "values": [
+    "#minecraft:universal",
+    "timeandtime:find_day",
+    "timeandtime:find_moon",
+    "minecraft:early_game"
+  ]
+}

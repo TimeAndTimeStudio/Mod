@@ -42,6 +42,8 @@ public final class WorldSpawnProtection {
 	private static final Gson GSON = new Gson();
 	private static final int RANGE = 5000; // -5000 to +5000 (10000x10000 area)
 	private static final int PROTECTION_SECONDS = 30;
+	/** Segments in the action-bar protection countdown bar. */
+	private static final int PROTECTION_BAR_SEGMENTS = 10;
 	/**
 	 * Wait a few ticks after join/respawn before changing the player's level.
 	 * Teleporting in the same tick the player is added makes vanilla (and VMP)
@@ -60,6 +62,8 @@ public final class WorldSpawnProtection {
 	private final Path file;
 	private final Set<UUID> spawnedPlayers = new HashSet<>();
 	private final Map<UUID, Long> protectedUntil = new ConcurrentHashMap<>();
+	/** Last whole-second protection value shown on the action bar, per player. */
+	private final Map<UUID, Integer> protectionCountdown = new ConcurrentHashMap<>();
 	/** Players who just joined and may need the lobby teleport re-sent if the client drops it. */
 	private final Map<UUID, Long> lobbyTeleportRetryUntil = new ConcurrentHashMap<>();
 	/** Deferred lobby teleports: run only after the player has been fully added to the world. */
@@ -269,18 +273,34 @@ public final class WorldSpawnProtection {
 
 	public void tick() {
 		long now = System.currentTimeMillis();
+		var server = ClaimMap.getServer();
 		for (Map.Entry<UUID, Long> entry : protectedUntil.entrySet()) {
-			if (now >= entry.getValue()) {
-				protectedUntil.remove(entry.getKey());
-				if (ClaimMap.getServer() != null) {
-					ServerPlayer sp = ClaimMap.getServer().getPlayerList().getPlayer(entry.getKey());
+			UUID uuid = entry.getKey();
+			long remaining = entry.getValue() - now;
+			if (remaining <= 0) {
+				protectedUntil.remove(uuid);
+				protectionCountdown.remove(uuid);
+				if (server != null) {
+					ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
 					if (sp != null && !studio.timeandtime.claimmap.world.WorldManager.isLobby(sp.level())) {
-						ActionBar.send(sp, "§e[ระบบคุ้มครอง] หมดเวลาคุ้มครองความปลอดภัย 30 วินาทีแล้ว");
+						ActionBar.send(sp, "§e[ระบบคุ้มครอง] หมดเวลาคุ้มครองความปลอดภัย "
+								+ PROTECTION_SECONDS + " วินาทีแล้ว");
 					}
 				}
+				continue;
 			}
+			if (server == null) continue;
+			ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
+			if (sp == null || studio.timeandtime.claimmap.world.WorldManager.isLobby(sp.level())) continue;
+			// Refresh the action-bar countdown only when the whole-second value
+			// changes, so the overlay updates once per second, not once per tick.
+			int secondsLeft = (int) ((remaining + 999L) / 1000L);
+			Integer shown = protectionCountdown.get(uuid);
+			if (shown != null && shown == secondsLeft) continue;
+			protectionCountdown.put(uuid, secondsLeft);
+			ActionBar.send(sp, protectionCountdownText(secondsLeft));
 		}
-		if (ClaimMap.getServer() != null) {
+		if (server != null) {
 			long serverTick = ClaimMap.getServer().getTickCount();
 			for (ServerPlayer player : ClaimMap.getServer().getPlayerList().getPlayers()) {
 				if (studio.timeandtime.claimmap.world.WorldManager.isLobby(player.level())) {
@@ -306,7 +326,6 @@ public final class WorldSpawnProtection {
 				}
 			}
 		}
-		var server = ClaimMap.getServer();
 		if (server != null) {
 			processPendingLobbyTeleports(server);
 			long tick = server.getTickCount();
@@ -503,6 +522,7 @@ public final class WorldSpawnProtection {
 	public void clearProtection(ServerPlayer player) {
 		if (player == null) return;
 		protectedUntil.remove(player.getUUID());
+		protectionCountdown.remove(player.getUUID());
 		player.removeEffect(MobEffects.RESISTANCE);
 		player.removeEffect(MobEffects.FIRE_RESISTANCE);
 		player.removeEffect(MobEffects.WATER_BREATHING);
@@ -521,6 +541,18 @@ public final class WorldSpawnProtection {
 		player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, PROTECTION_SECONDS * 20, 0, false, false, true));
 		player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, PROTECTION_SECONDS * 20, 0, false, false, true));
 		ActionBar.send(player, "§a[ระบบคุ้มครอง] คุณได้รับการคุ้มครองความปลอดภัย 30 วินาที");
+	}
+
+	/** Action-bar line with a shrinking bar and the remaining protection seconds. */
+	private static String protectionCountdownText(int secondsLeft) {
+		int filled = (int) Math.ceil(secondsLeft * (double) PROTECTION_BAR_SEGMENTS / PROTECTION_SECONDS);
+		if (filled > PROTECTION_BAR_SEGMENTS) filled = PROTECTION_BAR_SEGMENTS;
+		if (filled < 0) filled = 0;
+		StringBuilder bar = new StringBuilder(PROTECTION_BAR_SEGMENTS * 3);
+		for (int i = 0; i < PROTECTION_BAR_SEGMENTS; i++) {
+			bar.append(i < filled ? "§a|" : "§8|");
+		}
+		return "§a[ระบบคุ้มครอง] " + bar + " §fเหลืออีก §e" + secondsLeft + "§f วินาที";
 	}
 
 	public void randomSpawnPlayer(ServerPlayer player, ServerLevel level, boolean firstJoin) {
