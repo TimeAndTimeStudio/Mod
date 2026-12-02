@@ -431,7 +431,7 @@ public final class AuctionManager {
 		return new CreateOutcome(Result.OK, null);
 	}
 
-	/** Charges the listing fee (if any), stores the auction, and returns its id. */
+	/** Stores the auction and returns its id. */
 	public CreateOutcome create(CreatePlan p) {
 		CreateOutcome plan = planCreate(p);
 		if (plan.result() != Result.OK) return plan;
@@ -447,20 +447,6 @@ public final class AuctionManager {
 			int hours = p.hours() <= 0 ? cfg.auctionDefaultHours : p.hours();
 			long nowMs = now.getAsLong();
 			String id = newId();
-
-			long fee;
-			try {
-				long raw = Math.multiplyExact(p.startPrice(), (long) cfg.auctionListFeePercent);
-				fee = raw / 100L + (raw % 100L == 0 ? 0 : 1);
-			} catch (ArithmeticException e) {
-				fee = EconomyManager.MAX_MONEY;
-			}
-			if (fee > 0) {
-				TxResult r = economy.withdraw(UUID.fromString(p.seller()), fee, "auction.listfee:" + id, id);
-				if (r == TxResult.INSUFFICIENT) return new CreateOutcome(Result.INSUFFICIENT, null);
-				if (r == TxResult.FROZEN) return new CreateOutcome(Result.FROZEN, null);
-				if (r != TxResult.OK) return new CreateOutcome(Result.IO_ERROR, null);
-			}
 
 			Auction a = new Auction();
 			a.id = id;
@@ -479,12 +465,6 @@ public final class AuctionManager {
 			save();
 			return new CreateOutcome(Result.OK, id);
 		}
-	}
-
-	/** Refunds a listing fee when the item could not be taken from the player. */
-	public void refundListingFee(String sellerUuid, String auctionId, long fee) {
-		if (fee <= 0) return;
-		economy.deposit(UUID.fromString(sellerUuid), fee, "auction.cancel:" + auctionId, auctionId);
 	}
 
 	private String newId() {

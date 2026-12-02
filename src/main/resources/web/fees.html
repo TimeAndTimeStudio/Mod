@@ -51,19 +51,28 @@
       </div>
 
       <div style="margin-top:16px">
+        <h3>ค่าธรรมเนียมมาจากการขายอะไร เท่าไหร่</h3>
+        <div class="tbl-wrap" style="max-height:320px">
+          <table class="tbl" id="fees-breakdown-table">
+            <thead><tr><th>แหล่งที่มา</th><th>รายการที่ขายได้</th><th class="num">ยอดขายรวม</th><th class="num">ค่าธรรมเนียม</th><th class="num">ครั้ง</th></tr></thead>
+            <tbody id="fees-breakdown-body"><tr><td colspan="5" class="muted-cell">ยังไม่มีข้อมูล</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="margin-top:16px">
         <h3>รายการค่าธรรมเนียมล่าสุด</h3>
         <div class="tbl-wrap" style="max-height:320px">
           <table class="tbl" id="fees-recent-table">
-            <thead><tr><th>เวลา</th><th>แหล่งที่มา</th><th class="num">จํานวน</th><th>อ้างอิง</th></tr></thead>
-            <tbody id="fees-recent-body"><tr><td colspan="4" class="muted-cell">ยังไม่มีข้อมูล</td></tr></tbody>
+            <thead><tr><th>เวลา</th><th>แหล่งที่มา</th><th>รายการ</th><th class="num">ยอดขาย</th><th class="num">ค่าธรรมเนียม</th><th>อ้างอิง</th></tr></thead>
+            <tbody id="fees-recent-body"><tr><td colspan="6" class="muted-cell">ยังไม่มีข้อมูล</td></tr></tbody>
           </table>
         </div>
       </div>
 
       <div class="note">
         <b>ค่าธรรมเนียมขายประมูล</b> = หักจากผู้ขายเมื่อประมูลของผู้เล่นปิดที่ราคาสูงสุด (อัตราตาม config)<br>
-        <b>ค่าธรรมเนียมลงประมูล</b> = เก็บตอนลงประมูล (ถ้าเปิดใช้)<br>
-        <b>ค่าธรรมเนียมตลาดผู้เล่น</b> = หักจากผู้ขายเมื่อมีคนซื้อของในตลาดผู้เล่น<br>
+        <b>ค่าธรรมเนียมตลาดผู้เล่น</b> = หักจากผู้ขายเมื่อมีคนซื้อของในตลาดผู้เล่น — ตาราง "มาจากการขายอะไร" จะโชว์ว่าเก็บจากไอเท็มไหน ยอดขายเท่าไหร่<br>
         ของที่เซิร์ฟเวอร์เป็นเจ้าของ (ลงขาย/ประมูลฝั่งเซิร์ฟเวอร์) <b>ไม่มีค่าธรรมเนียม</b> — เงินเข้าระบบเต็มจํานวน
         และไม่แสดงชื่อผู้จ่ายหรือพิกัดใด ๆ
       </div>

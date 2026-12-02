@@ -63,7 +63,6 @@ public final class ClaimMapConfig {
 	public int auctionDefaultHours = 24;
 	public int auctionMaxHours = 72;
 	public int auctionFeePercent = 5;
-	public int auctionListFeePercent = 0;
 	public int auctionMinIncrementPercent = 5;
 	public int auctionAntiSnipeSeconds = 60;
 	/** Maximum simultaneous fixed-price listings per player in the player market. */
@@ -311,6 +310,8 @@ public final class ClaimMapConfig {
 		}
 		// Drop the deprecated common-area key (the feature was removed).
 		props.remove("spawnProtectedCells");
+		// Drop the removed auction listing-fee key (the feature was removed).
+		props.remove("auctionListFeePercent");
 		players = props.getProperty("players", players).trim();
 		admins = props.getProperty("admins", admins).trim();
 		cellSize = getInt("cellSize", cellSize, 16, 10000);
@@ -334,7 +335,6 @@ public final class ClaimMapConfig {
 		auctionMaxHours = getInt("auctionMaxHours", auctionMaxHours, 1, 720);
 		if (auctionDefaultHours > auctionMaxHours) auctionDefaultHours = auctionMaxHours;
 		auctionFeePercent = getInt("auctionFeePercent", auctionFeePercent, 0, 100);
-		auctionListFeePercent = getInt("auctionListFeePercent", auctionListFeePercent, 0, 100);
 		auctionMinIncrementPercent = getInt("auctionMinIncrementPercent", auctionMinIncrementPercent, 1, 1000);
 		auctionAntiSnipeSeconds = getInt("auctionAntiSnipeSeconds", auctionAntiSnipeSeconds, 0, 3600);
 		marketMaxActivePerPlayer = getInt("marketMaxActivePerPlayer", marketMaxActivePerPlayer, 1, 1000);
@@ -459,7 +459,7 @@ public final class ClaimMapConfig {
 				"pbkdf2Iterations", "pricesUrl", "pricesAccessKey", "priceRefreshSeconds", "sellPercent",
 				"buyPercent", "blockedItems", "shopMaxQtyPerTx", "shopDailyBuyQty", "mailboxMaxEntries",
 				"auctionMaxActivePerPlayer", "auctionDefaultHours", "auctionMaxHours", "auctionFeePercent",
-				"auctionListFeePercent", "auctionMinIncrementPercent", "auctionAntiSnipeSeconds",
+				"auctionMinIncrementPercent", "auctionAntiSnipeSeconds",
 				"marketMaxActivePerPlayer", "marketFeePercent", "worldDirectory", "worldScanSeconds", "worldIdleUnloadSeconds",
 				"worldPlayerCommands", "lobbyRealTime", "lobbyTimeZone", "lobbyTimeUrl", "lobbyTimeFallbackUrl",
 				"lobbyTimeSyncSeconds", "lobbyWeather", "lobbyWeatherLatitude", "lobbyWeatherLongitude",
@@ -506,7 +506,6 @@ public final class ClaimMapConfig {
 					case "auctionDefaultHours" -> Integer.toString(auctionDefaultHours);
 					case "auctionMaxHours" -> Integer.toString(auctionMaxHours);
 					case "auctionFeePercent" -> Integer.toString(auctionFeePercent);
-					case "auctionListFeePercent" -> Integer.toString(auctionListFeePercent);
 					case "auctionMinIncrementPercent" -> Integer.toString(auctionMinIncrementPercent);
 					case "auctionAntiSnipeSeconds" -> Integer.toString(auctionAntiSnipeSeconds);
 					case "marketMaxActivePerPlayer" -> Integer.toString(marketMaxActivePerPlayer);
@@ -621,7 +620,6 @@ public final class ClaimMapConfig {
 		props.setProperty("auctionDefaultHours", Integer.toString(auctionDefaultHours));
 		props.setProperty("auctionMaxHours", Integer.toString(auctionMaxHours));
 		props.setProperty("auctionFeePercent", Integer.toString(auctionFeePercent));
-		props.setProperty("auctionListFeePercent", Integer.toString(auctionListFeePercent));
 		props.setProperty("auctionMinIncrementPercent", Integer.toString(auctionMinIncrementPercent));
 		props.setProperty("auctionAntiSnipeSeconds", Integer.toString(auctionAntiSnipeSeconds));
 		props.setProperty("marketMaxActivePerPlayer", Integer.toString(marketMaxActivePerPlayer));

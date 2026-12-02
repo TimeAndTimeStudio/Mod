@@ -857,6 +857,8 @@
       .then(renderFees)
       .catch(function () {
         setHTML("fees-body", '<tr><td colspan="5" class="muted-cell">โหลดค่าธรรมเนียมไม่ได้</td></tr>');
+        setHTML("fees-breakdown-body", '<tr><td colspan="5" class="muted-cell">โหลดค่าธรรมเนียมไม่ได้</td></tr>');
+        setHTML("fees-recent-body", '<tr><td colspan="6" class="muted-cell">โหลดค่าธรรมเนียมไม่ได้</td></tr>');
         drawChart($("c-fees"), [], [], { empty: "โหลดค่าธรรมเนียมไม่ได้" });
       });
   }
@@ -889,15 +891,32 @@
         '</tr>';
     }).join("") : '<tr><td colspan="5" class="muted-cell">ยังไม่มีข้อมูลในช่วงนี้</td></tr>');
 
+    var breakdown = d.breakdown || [];
+    setHTML("fees-breakdown-body", breakdown.length ? breakdown.map(function (b) {
+      var item = esc(b.item || b.itemId || "ไม่ทราบรายการ");
+      if (b.items) item += ' <span class="muted">×' + esc(b.items) + '</span>';
+      return '<tr>' +
+        '<td>' + esc(b.label || b.source || "-") + '</td>' +
+        '<td>' + item + '</td>' +
+        '<td class="num">' + esc(fmtMoney(b.saleAmount || 0, cur)) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(b.fee || 0, cur)) + '</td>' +
+        '<td class="num">' + esc(b.count || 0) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="5" class="muted-cell">ยังไม่มีข้อมูลในช่วงนี้</td></tr>');
+
     var recent = d.recent || [];
     setHTML("fees-recent-body", recent.length ? recent.map(function (r) {
+      var item = esc(r.item || "-");
+      if (r.item && r.count) item += ' <span class="muted">×' + esc(r.count) + '</span>';
       return '<tr>' +
         '<td class="muted-cell">' + esc(fmtDateTime(r.t)) + '</td>' +
         '<td>' + esc(r.label || r.source || "-") + '</td>' +
+        '<td>' + item + '</td>' +
+        '<td class="num">' + esc(r.saleAmount != null ? fmtMoney(r.saleAmount, cur) : "-") + '</td>' +
         '<td class="num">' + esc(fmtMoney(r.amount || 0, cur)) + '</td>' +
         '<td class="muted-cell">' + esc(r.ref || "-") + '</td>' +
         '</tr>';
-    }).join("") : '<tr><td colspan="4" class="muted-cell">ยังไม่มีข้อมูลในช่วงนี้</td></tr>');
+    }).join("") : '<tr><td colspan="6" class="muted-cell">ยังไม่มีข้อมูลในช่วงนี้</td></tr>');
 
     drawFeesChart(d);
   }

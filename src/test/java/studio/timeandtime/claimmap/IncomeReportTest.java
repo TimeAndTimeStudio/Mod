@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class IncomeReportTest {
@@ -28,6 +29,22 @@ class IncomeReportTest {
 		o.addProperty("to", to);
 		o.addProperty("amount", amount);
 		o.addProperty("reason", reason);
+		int sep = reason == null ? -1 : reason.indexOf(':');
+		if (sep >= 0) o.addProperty("ref", reason.substring(sep + 1));
+		Files.writeString(file, o + "\n", StandardCharsets.UTF_8,
+				java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+	}
+
+	private static void purchase(Path file, long t, String ref, String itemId, String label, int count,
+			long spent) throws Exception {
+		JsonObject o = new JsonObject();
+		o.addProperty("t", t);
+		o.addProperty("ref", ref);
+		o.addProperty("itemId", itemId);
+		o.addProperty("label", label);
+		o.addProperty("count", count);
+		o.addProperty("spent", spent);
+		o.addProperty("scale", Money.SCALE);
 		Files.writeString(file, o + "\n", StandardCharsets.UTF_8,
 				java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 	}
@@ -101,6 +118,7 @@ class IncomeReportTest {
 		line(ledger, NOW - 60_000L, "P:a", "SYSTEM", 500, "auction.fee:au_1");
 		line(ledger, NOW - 50_000L, "P:b", "SYSTEM", 250, "market.fee:pm_1");
 		line(ledger, NOW - 40_000L, "P:a", "SYSTEM", 100, "shop.buy:minecraft:dirt"); // not a fee
+		purchase(tmp.resolve("purchases.jsonl"), NOW - 50_000L, "pm_1", "minecraft:bread", "Bread", 10, 5000);
 
 		IncomeReport report = new IncomeReport(tmp, config(), () -> NOW, () -> 0L);
 		JsonObject root = JsonParser.parseString(report.feesJson("24h")).getAsJsonObject();
@@ -115,7 +133,29 @@ class IncomeReportTest {
 		assertEquals(5.0, byKey.getAsJsonObject("auction.fee").get("amount").getAsDouble(), 1e-9);
 		assertEquals(1L, byKey.getAsJsonObject("auction.fee").get("count").getAsLong());
 		assertEquals(2.5, byKey.getAsJsonObject("market.fee").get("amount").getAsDouble(), 1e-9);
-		assertEquals(0.0, byKey.getAsJsonObject("auction.listfee").get("amount").getAsDouble(), 1e-9);
+
+		// the recent market row names the item sold and its gross price
+		JsonObject recent = null;
+		for (var el : root.getAsJsonArray("recent")) {
+			JsonObject o = el.getAsJsonObject();
+			if ("market.fee".equals(o.get("source").getAsString())) recent = o;
+		}
+		assertNotNull(recent);
+		assertEquals("Bread", recent.get("item").getAsString());
+		assertEquals(10, recent.get("count").getAsInt());
+		assertEquals(50.0, recent.get("saleAmount").getAsDouble(), 1e-9);
+
+		// the per-item breakdown groups the market fee by item
+		JsonObject marketItem = null;
+		for (var el : root.getAsJsonArray("breakdown")) {
+			JsonObject o = el.getAsJsonObject();
+			if ("market.fee".equals(o.get("source").getAsString())) marketItem = o;
+		}
+		assertNotNull(marketItem);
+		assertEquals("Bread", marketItem.get("item").getAsString());
+		assertEquals(2.5, marketItem.get("fee").getAsDouble(), 1e-9);
+		assertEquals(50.0, marketItem.get("saleAmount").getAsDouble(), 1e-9);
+		assertEquals(10L, marketItem.get("items").getAsLong());
 
 		String csv = report.feesCsv("24h");
 		assertTrue(csv.startsWith("source,label,percent,amount,count,share\n"), csv);

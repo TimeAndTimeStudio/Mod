@@ -43,6 +43,10 @@ public final class IncomeReport {
 	private record Entry(long t, String group, String source, String ref, long amount, boolean inflow) {
 	}
 
+	/** Buyer-side detail of the sale that produced a fee, matched by ledger {@code ref}. */
+	private record SaleInfo(String itemId, String label, int count, long spent) {
+	}
+
 	private static final class Group {
 		final String key;
 		final String label;
@@ -61,12 +65,14 @@ public final class IncomeReport {
 	}
 
 	private final Path ledger;
+	private final Path purchases;
 	private final ClaimMapConfig config;
 	private final LongSupplier now;
 	private final LongSupplier systemNet;
 
 	public IncomeReport(Path dataDir, ClaimMapConfig config, LongSupplier now, LongSupplier systemNet) {
 		this.ledger = dataDir.resolve("ledger.jsonl");
+		this.purchases = dataDir.resolve("purchases.jsonl");
 		this.config = config;
 		this.now = now;
 		this.systemNet = systemNet;
@@ -219,6 +225,7 @@ public final class IncomeReport {
 		final Map<String, Group> sources = new LinkedHashMap<>();
 		final TreeMap<Long, long[]> timeline = new TreeMap<>();
 		final List<Entry> entries = new ArrayList<>();
+		final Map<String, SaleInfo> sales = new LinkedHashMap<>();
 		long totalInflow;
 		long totalNet;
 		long transactions;
@@ -228,13 +235,15 @@ public final class IncomeReport {
 		FeeReport r = new FeeReport();
 		r.range = safeRange(rangeRaw);
 		long nowMs = now.getAsLong();
-		List<Entry> all = read(rangeStart(r.range, nowMs), nowMs);
+		long fromMs = rangeStart(r.range, nowMs);
+		List<Entry> all = read(fromMs, nowMs);
 		r.to = nowMs;
-		r.from = anchorFrom(r.range, rangeStart(r.range, nowMs), all);
+		r.from = anchorFrom(r.range, fromMs, all);
 		r.stepSec = step(r.range, r.from, r.to);
 		long bucketMs = r.stepSec * 1000L;
+		r.sales.putAll(readSales(fromMs, nowMs));
 
-		for (String key : List.of("auction.fee", "auction.listfee", "market.fee")) {
+		for (String key : List.of("auction.fee", "market.fee")) {
 			r.sources.put(key, new Group(key, feeLabel(key)));
 		}
 		for (Entry e : all) {
@@ -302,10 +311,54 @@ public final class IncomeReport {
 			o.addProperty("label", feeLabel(e.source));
 			o.addProperty("amount", round2(Money.toEria(e.amount)));
 			if (!e.ref.isBlank()) o.addProperty("ref", e.ref);
+			SaleInfo s = e.ref.isBlank() ? null : r.sales.get(e.ref);
+			if (s != null) addSale(o, s);
 			recent.add(o);
 		}
 		root.add("recent", recent);
+
+		// Per-item breakdown: which sale produced the fee and for how much.
+		Map<String, long[]> byItem = new LinkedHashMap<>();
+		for (Entry e : r.entries) {
+			if (!e.inflow) continue;
+			SaleInfo s = e.ref.isBlank() ? null : r.sales.get(e.ref);
+			String itemId = s == null ? "" : s.itemId();
+			String label = s == null ? "" : s.label();
+			long[] agg = byItem.computeIfAbsent(e.source + "|" + itemId + "|" + label, k -> new long[4]);
+			agg[0] += e.amount;                       // fee
+			if (s != null) {
+				agg[1] += s.spent();                  // gross sale amount
+				agg[2] += s.count();                  // items sold
+			}
+			agg[3]++;                                  // transactions
+		}
+		JsonArray breakdown = new JsonArray();
+		for (Map.Entry<String, long[]> en : byItem.entrySet()) {
+			String[] parts = en.getKey().split("\\|", 3);
+			long[] v = en.getValue();
+			String itemId = parts.length > 1 ? parts[1] : "";
+			String item = parts.length > 2 && !parts[2].isBlank() ? parts[2]
+					: (itemId.isBlank() ? "ไม่ทราบรายการ" : itemId);
+			JsonObject o = new JsonObject();
+			o.addProperty("source", parts[0]);
+			o.addProperty("label", feeLabel(parts[0]));
+			o.addProperty("itemId", itemId);
+			o.addProperty("item", item);
+			o.addProperty("fee", round2(Money.toEria(v[0])));
+			o.addProperty("saleAmount", round2(Money.toEria(v[1])));
+			o.addProperty("items", v[2]);
+			o.addProperty("count", v[3]);
+			breakdown.add(o);
+		}
+		root.add("breakdown", breakdown);
 		return root.toString();
+	}
+
+	private static void addSale(JsonObject o, SaleInfo s) {
+		if (s.itemId() != null && !s.itemId().isBlank()) o.addProperty("itemId", s.itemId());
+		if (s.label() != null && !s.label().isBlank()) o.addProperty("item", s.label());
+		o.addProperty("count", s.count());
+		o.addProperty("saleAmount", round2(Money.toEria(s.spent())));
 	}
 
 	/** {@code /api/fees.csv}: the per-source fee totals for the selected range. */
@@ -330,7 +383,6 @@ public final class IncomeReport {
 	private static String feeLabel(String key) {
 		return switch (key) {
 			case "auction.fee" -> "ค่าธรรมเนียมขายประมูล";
-			case "auction.listfee" -> "ค่าธรรมเนียมลงประมูล";
 			case "market.fee" -> "ค่าธรรมเนียมตลาดผู้เล่น";
 			default -> key == null || key.isBlank() ? "อื่น ๆ" : key;
 		};
@@ -339,7 +391,6 @@ public final class IncomeReport {
 	private int feePercent(String key) {
 		return switch (key) {
 			case "auction.fee" -> config.auctionFeePercent;
-			case "auction.listfee" -> config.auctionListFeePercent;
 			case "market.fee" -> config.marketFeePercent;
 			default -> 0;
 		};
@@ -373,6 +424,46 @@ public final class IncomeReport {
 		return out;
 	}
 
+	/**
+	 * Reads {@code purchases.jsonl} and indexes the buyer-side sale detail by its
+	 * {@code ref}, so a fee row can name the item that was sold and its price.
+	 */
+	private Map<String, SaleInfo> readSales(long fromMs, long toMs) {
+		Map<String, SaleInfo> out = new LinkedHashMap<>();
+		if (!Files.exists(purchases)) return out;
+		try (BufferedReader reader = Files.newBufferedReader(purchases, StandardCharsets.UTF_8)) {
+			String line;
+			while ((line = reader.readLine()) != null) {
+				String trimmed = line.trim();
+				if (trimmed.isEmpty()) continue;
+				try {
+					JsonObject o = JsonParser.parseString(trimmed).getAsJsonObject();
+					String ref = o.has("ref") ? o.get("ref").getAsString() : "";
+					if (ref.isEmpty() || out.containsKey(ref)) continue;
+					long t = o.has("t") ? o.get("t").getAsLong() : 0L;
+					if (t < fromMs || t > toMs) continue;
+					String itemId = o.has("itemId") ? o.get("itemId").getAsString() : "";
+					String label = o.has("label") ? o.get("label").getAsString() : itemId;
+					int count = o.has("count") ? o.get("count").getAsInt() : 0;
+					long spent = o.has("spent") ? o.get("spent").getAsLong() : 0L;
+					long scale = o.has("scale") ? o.get("scale").getAsLong() : 1L;
+					if (scale != Money.SCALE && scale > 0) {
+						try {
+							spent = Math.multiplyExact(spent, (long) Money.SCALE) / scale;
+						} catch (ArithmeticException ignored) {
+							// keep the raw value when it cannot be rescaled
+						}
+					}
+					out.put(ref, new SaleInfo(itemId, label, count, spent));
+				} catch (RuntimeException ignored) {
+				}
+			}
+		} catch (IOException e) {
+			ClaimMap.LOGGER.warn("[status] Could not read purchases.jsonl: {}", e.getMessage());
+		}
+		return out;
+	}
+
 	private static Entry parse(String line) {
 		try {
 			JsonObject o = JsonParser.parseString(line).getAsJsonObject();
@@ -399,7 +490,7 @@ public final class IncomeReport {
 	private static String classify(String reason) {
 		String base = baseReason(reason);
 		return switch (base) {
-			case "auction.fee", "auction.listfee", "market.fee" -> "fee";
+			case "auction.fee", "market.fee" -> "fee";
 			case "shop.buy" -> "shop";
 			case "auction.server_sale", "market.server_sale" -> "server";
 			case "shop.sell", "admin.give", "signup" -> "expense";

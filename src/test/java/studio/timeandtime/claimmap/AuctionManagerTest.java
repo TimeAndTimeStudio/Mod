@@ -43,7 +43,6 @@ class AuctionManagerTest {
 		cfg.startingBalance = 1000L;
 		cfg.auctionMaxActivePerPlayer = 3;
 		cfg.auctionFeePercent = 5;
-		cfg.auctionListFeePercent = 0;
 		cfg.auctionMinIncrementPercent = 5;
 		cfg.auctionAntiSnipeSeconds = 60;
 		cfg.auctionDefaultHours = 24;
@@ -284,12 +283,11 @@ class AuctionManagerTest {
 	}
 
 	@Test
-	void listingFeeAndActiveLimit() {
-		cfg.auctionListFeePercent = 2;
+	void activeLimit() {
 		econ.deposit(alice, 200, "test.give", "");
 		long before = econ.balance(alice);
 		String id = list(alice, 100, 24);
-		assertEquals(before - 2, econ.balance(alice), "ceil(2% of 100)");
+		assertEquals(before, econ.balance(alice), "listing is free");
 		assertEquals(0L, invariant());
 
 		list(alice, 10, 24);
