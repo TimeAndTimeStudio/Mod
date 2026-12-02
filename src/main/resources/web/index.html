@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Time SMP - สถานะสด</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="index">
+<div class="wrap">
+
+<header class="topbar" id="topbar"></header>
+  <section class="kpis">
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">Players</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6"/></svg></span></div>
+      <div class="kpi-value" id="s-players">-</div>
+      <div class="kpi-sub" id="s-players-sub">online now</div>
+      <canvas class="spark" id="spark-players"></canvas>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">TPS</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg></span></div>
+      <div class="kpi-value" id="s-tps">-</div>
+      <div class="kpi-sub">20 = perfect</div>
+      <canvas class="spark" id="spark-tps"></canvas>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">MSPT</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span></div>
+      <div class="kpi-value" id="s-mspt">-</div>
+      <div class="kpi-sub">lower is better</div>
+      <canvas class="spark" id="spark-mspt"></canvas>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">CPU</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span></div>
+      <div class="kpi-value" id="s-cpu">-</div>
+      <div class="kpi-sub">JVM process</div>
+      <canvas class="spark" id="spark-cpu"></canvas>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">Memory</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16v10H4z"/><path d="M8 7v10M12 7v10M16 7v10"/></svg></span></div>
+      <div class="kpi-value" id="s-mem">-</div>
+      <div class="kpi-sub" id="s-mem-sub">heap used</div>
+      <canvas class="spark" id="spark-mem"></canvas>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">Power</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></span></div>
+      <div class="kpi-value" id="s-power">-</div>
+      <div class="kpi-sub" id="s-power-sub">estimated draw</div>
+      <canvas class="spark" id="spark-power"></canvas>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">Load</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/></svg></span></div>
+      <div class="kpi-value text" id="s-load">-</div>
+      <div class="kpi-sub" id="s-load-sub">system CPU</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">Uptime</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg></span></div>
+      <div class="kpi-value" id="s-uptime">-</div>
+      <div class="kpi-sub">since restart</div>
+    </div>
+  </section>
+  <section class="block">
+    <div class="block-head"><h2>Worlds</h2><span class="muted" id="world-total"></span></div>
+    <div class="worlds" id="world-cards"><div class="empty">Waiting for data...</div></div>
+  </section>
+  <section class="block">
+    <div class="block-head">
+      <h2>Players</h2>
+      <div class="head-actions">
+        <span class="muted">Area-level only &middot; no coordinates</span>
+        <a class="btn" id="export-players" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+          Players CSV
+        </a>
+        <a class="btn" id="export-players-history" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+          Players history CSV
+        </a>
+      </div>
+    </div>
+    <div class="players" id="player-cards"><div class="empty">Waiting for data...</div></div>
+  </section>
+  <section class="block">
+    <div class="block-head"><h2>ไฟและค่าไฟ (Power &amp; Energy)</h2><span class="muted" id="power-hint">ประมาณจาก CPU load</span></div>
+    <div class="cols">
+      <div class="panel">
+        <div class="power-hero">
+          <div>
+            <div class="power-watts" id="p-watts">-</div>
+            <div class="power-caption">กําลังไฟที่คาดว่าดึงจากปลั๊ก</div>
+          </div>
+          <span class="load-badge lvl-disabled" id="p-level">-</span>
+        </div>
+        <div class="gauge"><i id="p-gauge"></i></div>
+        <div class="kv"><span>CPU (แพ็กเกจ)</span><b id="p-cpu">-</b></div>
+        <div class="kv"><span>บอร์ด + RAM + ดิสก์ + พัดลม</span><b id="p-platform">-</b></div>
+        <div class="kv"><span>ประสิทธิภาพ PSU</span><b id="p-psu">-</b></div>
+        <div class="kv"><span>ราคาไฟต่อหน่วย</span><b id="p-price">-</b></div>
+      </div>
+      <div class="panel">
+        <h3>พลังงานและค่าใช้จ่าย</h3>
+        <div class="energy-grid">
+          <div class="energy-cell"><span>วันนี้</span><b id="e-day-kwh">-</b><small id="e-day-cost">&nbsp;</small></div>
+          <div class="energy-cell"><span>เดือนนี้</span><b id="e-month-kwh">-</b><small id="e-month-cost">&nbsp;</small></div>
+          <div class="energy-cell"><span>คาดการณ์ / วัน</span><b id="e-proj-day">-</b><small id="e-proj-day-cost">&nbsp;</small></div>
+          <div class="energy-cell"><span>คาดการณ์ / เดือน</span><b id="e-proj-month">-</b><small id="e-proj-month-cost">&nbsp;</small></div>
+        </div>
+        <div class="note" id="e-note">ค่าประมาณจาก CPU load ที่วัดได้และ TDP ที่ตั้งไว้ — ไม่ใช่มิเตอร์วัดไฟจริง</div>
+      </div>
+    </div>
+  </section>
+  <section class="block">
+    <div class="block-head"><h2>History</h2>
+      <div class="head-actions">
+        <div class="seg" id="ranges">
+          <button data-range="1h">1h</button>
+          <button data-range="6h">6h</button>
+          <button data-range="24h" class="active">24h</button>
+          <button data-range="7d">7d</button>
+          <button data-range="30d">30d</button>
+        </div>
+        <a class="btn accent" id="export-history" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+          Export CSV
+        </a>
+      </div>
+    </div>
+    <div class="charts">
+      <div class="chart"><h3>TPS</h3><canvas class="chart-canvas" id="c-tps"></canvas></div>
+      <div class="chart"><h3>MSPT (ms)</h3><canvas class="chart-canvas" id="c-mspt"></canvas></div>
+      <div class="chart"><h3>Process CPU % (1 core = 100%)</h3><canvas class="chart-canvas" id="c-cpu"></canvas></div>
+      <div class="chart"><h3>System CPU % (whole host)</h3><canvas class="chart-canvas" id="c-syscpu"></canvas></div>
+      <div class="chart"><h3>Memory (MB)</h3><canvas class="chart-canvas" id="c-mem"></canvas></div>
+      <div class="chart"><h3>Power (W, estimated)</h3><canvas class="chart-canvas" id="c-power"></canvas></div>
+      <div class="chart wide"><h3>Players per world</h3><canvas class="chart-canvas" id="c-worlds"></canvas></div>
+    </div>
+    <div class="note">บันทึกข้อมูลทุก 1 นาที เก็บย้อนหลัง 30 วัน และ<b>แสดงข้อมูลเดิมต่อเนื่องแม้รีสตาร์ทเซิร์ฟเวอร์</b> (อ่านจากไฟล์บนดิสก์ ไม่ได้อยู่ในหน่วยความจำ) ช่วงที่เซิร์ฟเวอร์ปิดจะเห็นเป็นช่องว่าง — วางเมาส์บนกราฟเพื่อดูค่าตรงจุด และปุ่ม Export CSV จะดาวน์โหลดชุดข้อมูลเดียวกับกราฟ (รวมค่าไฟและอุณหภูมิ)</div>
+  </section>
+  <section class="block">
+    <div class="block-head"><h2>Host</h2><span class="muted">machine running the server</span></div>
+    <div class="panel host-grid" id="host-grid"><div class="empty">Waiting for data...</div></div>
+  </section>
+  <section class="block">
+    <div class="block-head"><h2>Resources</h2><span class="muted">JVM threads &amp; host processes</span></div>
+    <div class="cols">
+      <div class="panel"><h3>Thread groups</h3><div id="threads"><div class="empty">Waiting for data...</div></div></div>
+      <div class="panel"><h3>Host processes</h3><div id="processes"><div class="empty">Waiting for data...</div></div></div>
+    </div>
+    <div class="note">
+      Java cannot report RAM per mod or per world at runtime. This page shows the whole JVM plus per-thread CPU
+      and per-world tick/chunk/entity counts as proxies. Use Spark or a heap dump for deeper profiling.
+    </div>
+  </section>
+
+<div class="foot">Time SMP status dashboard &middot; public read-only &middot; admin writes require a token &middot; served by the mod's Java HttpServer</div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

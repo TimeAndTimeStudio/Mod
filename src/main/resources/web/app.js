@@ -1,0 +1,1389 @@
+(function () {
+  "use strict";
+
+  var TOKEN = new URLSearchParams(location.search).get("token") || "";
+  var REFRESH_MS = __REFRESH_MS__;
+  var PAGE = document.body.getAttribute("data-page") || "index";
+  var range = "24h";
+  var salesRange = "24h";
+  var chartRange = "24h";
+  var incomeRange = "24h";
+  var salesChartData = null;
+  var chartItemsSig = "";
+  var historyData = null;
+  var lastStatus = null;
+
+  var LEVEL_COLORS = {
+    Idle: "#3ddc97", Light: "#8fe0c0", Normal: "#5b8cff",
+    Busy: "#f4c44e", Heavy: "#f29d4e", Overloaded: "#ef6b6b", Disabled: "#8b98bf"
+  };
+
+  function withToken(url) {
+    if (!TOKEN) return url;
+    return url + (url.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(TOKEN);
+  }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function setHTML(id, html) { var el = $(id); if (el) el.innerHTML = html; }
+  function setText(id, text) { var el = $(id); if (el) el.textContent = text; }
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    var d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600),
+        m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    if (d) return d + "d " + h + "h";
+    if (h) return h + "h " + m + "m";
+    if (m) return m + "m " + s + "s";
+    return s + "s";
+  }
+  function fmtNum(v, digits) {
+    if (v == null || isNaN(v)) return "-";
+    return Number(v).toFixed(digits == null ? 2 : digits);
+  }
+  function fmtMoney(v, currency) {
+    if (v == null || isNaN(v)) return "-";
+    return Number(v).toFixed(2) + " " + (currency || "");
+  }
+  function fmtTime(ts) {
+    return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  function shortName(id) {
+    if (!id) return "unknown";
+    var i = String(id).indexOf(":");
+    return i >= 0 ? String(id).slice(i + 1) : String(id);
+  }
+  function tagClass(label) {
+    if (label === "lobby") return "world-tag lobby";
+    if (label === "main") return "world-tag main";
+    return "world-tag other";
+  }
+  function levelClass(level) {
+    return "lvl-" + String(level || "disabled").toLowerCase();
+  }
+  function avatarHue(name) {
+    var h = 0;
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+    return h;
+  }
+  function setConn(ok) {
+    var pill = $("live-pill");
+    if (pill) pill.className = "live-pill" + (ok ? " on" : "");
+    setText("conn", ok ? "Live" : "Disconnected");
+  }
+
+  /* ---------------- live status ---------------- */
+
+  function renderHost(h) {
+    if (!h) return;
+    var cells = [
+      ["CPU", h.cpuModel || "-"],
+      ["Cores", h.cores || "-"],
+      ["OS", h.os || "-"],
+      ["Java", h.javaVersion || "-"],
+      ["System CPU", fmtNum(h.systemCpuPercent, 1) + " %"],
+      ["Load 1 / 5 / 15", fmtNum(h.load1, 2) + " / " + fmtNum(h.load5, 2) + " / " + fmtNum(h.load15, 2)],
+      ["CPU temp", fmtNum(h.cpuTempC, 1) + " \u00b0C"],
+      ["RAM", fmtNum(h.ramUsedMb, 0) + " / " + fmtNum(h.ramTotalMb, 0) + " MB"],
+      ["Disk", fmtNum(h.diskUsedGb, 1) + " / " + fmtNum(h.diskTotalGb, 1) + " GB"],
+      ["Host uptime", fmtDur(h.hostUptimeSec)]
+    ];
+    setHTML("host-grid", cells.map(function (c) {
+      return '<div class="host-cell"><span>' + esc(c[0]) + '</span><b title="' + esc(c[1]) + '">' + esc(c[1]) + '</b></div>';
+    }).join(""));
+  }
+
+  function renderPowerLive(p) {
+    if (!p) return;
+    setHTML("p-watts", fmtNum(p.watts, 0) + ' <small>W</small>');
+    var badge = $("p-level");
+    if (badge) {
+      badge.textContent = p.level || "-";
+      badge.className = "load-badge " + levelClass(p.level);
+    }
+    var gauge = $("p-gauge");
+    if (gauge) gauge.style.width = Math.max(2, Math.min(100, (p.watts / 150) * 100)).toFixed(1) + "%";
+    setText("p-cpu", fmtNum(p.cpuWatts, 1) + " W");
+    setText("p-platform", fmtNum(p.platformWatts, 0) + " W");
+    setText("p-psu", fmtNum((p.psuEfficiency || 0) * 100, 0) + " %");
+    setText("p-price", fmtMoney(p.pricePerKwh, p.currency) + " / kWh");
+  }
+
+  function renderStatus(d) {
+    lastStatus = d;
+    setConn(true);
+    var s = d.server || {};
+    var host = d.host || {};
+    var power = d.power || {};
+
+    setText("s-players", s.playersOnline == null ? "-" : s.playersOnline);
+    setText("s-players-sub", (d.players || []).length + " listed");
+    setHTML("s-tps", fmtNum(s.tps, 2));
+    setHTML("s-mspt", fmtNum(s.mspt, 1) + " <small>ms</small>");
+    setHTML("s-cpu", fmtNum(s.cpuPercent, 1) + " <small>%</small>");
+    setHTML("s-mem", fmtNum(s.heapUsedMb, 0) + " <small>/ " + fmtNum(s.heapMaxMb, 0) + " MB</small>");
+    setText("s-mem-sub", "heap used \u00b7 RSS " + fmtNum(s.rssMb, 0) + " MB");
+    setHTML("s-power", fmtNum(power.watts, 0) + " <small>W</small>");
+    setText("s-power-sub", (power.level || "-") + " load");
+    var loadEl = $("s-load");
+    if (loadEl) {
+      loadEl.textContent = power.level || "-";
+      loadEl.style.color = LEVEL_COLORS[power.level] || "var(--text)";
+    }
+    setText("s-load-sub", "system CPU " + fmtNum(host.systemCpuPercent, 1) + "%");
+    setText("s-uptime", fmtDur(s.uptimeSec));
+    setText("updated", "Updated " + new Date(d.ts).toLocaleTimeString());
+
+    renderHost(host);
+    renderPowerLive(power);
+
+    var worlds = d.worlds || [];
+    setText("world-total", worlds.length + " active world(s)");
+    var wcards = worlds.map(function (w) {
+      var pct = Math.max(2, Math.min(100, (w.mspt / 50) * 100));
+      return '<div class="world-card">' +
+        '<div class="wc-head"><span class="' + tagClass(w.label) + '">' + esc(w.label) + '</span>' +
+        '<span class="wc-players">' + w.players + '<small>players</small></span></div>' +
+        '<div class="wc-metrics">' +
+          '<div><span>MSPT</span><b>' + fmtNum(w.mspt, 2) + '</b></div>' +
+          '<div><span>P95</span><b>' + fmtNum(w.msptP95, 2) + '</b></div>' +
+          '<div><span>Chunks</span><b>' + w.chunks + '</b></div>' +
+          '<div><span>Entities</span><b>' + w.entities + '</b></div>' +
+        '</div>' +
+        '<div class="wc-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
+      '</div>';
+    }).join("");
+    setHTML("world-cards", wcards || '<div class="empty">No worlds loaded.</div>');
+
+    var players = d.players || [];
+    var pcards = players.map(function (p) {
+      var hue = avatarHue(p.name);
+      var area = p.area ? ("Claim " + p.area.id + (p.area.owner ? " \u00b7 " + p.area.owner : "")) : "Wilderness";
+      var hp = Math.max(0, Math.min(100, (p.health / 20) * 100));
+      var food = Math.max(0, Math.min(100, (p.food / 20) * 100));
+      var recent = (p.recent || []).map(function (a) {
+        return '<li><b>' + esc(a.type) + '</b> ' + esc(a.detail) + ' \u00b7 ' + a.agoSec + 's ago</li>';
+      }).join("");
+      return '<div class="player-card">' +
+        '<div class="pc-top">' +
+          '<div class="avatar" style="background:linear-gradient(135deg,hsl(' + hue + ' 70% 55%),hsl(' + ((hue + 50) % 360) + ' 70% 45%))">' +
+            esc(p.name.charAt(0).toUpperCase()) + '</div>' +
+          '<div class="pc-id"><div class="pc-name">' + esc(p.name) + '</div>' +
+            '<div class="pc-world"><span class="' + tagClass(p.world) + '">' + esc(p.world) + '</span>' +
+            '<span class="pc-area">' + esc(area) + '</span></div></div>' +
+          '<div class="pc-ping"><b>' + p.pingMs + '</b>ms</div>' +
+        '</div>' +
+        '<div class="pc-doing">' + esc(p.doing) + '</div>' +
+        '<div class="bar-row"><span class="lbl">HP</span><div class="bar hp"><i style="width:' + hp.toFixed(1) + '%"></i></div><b>' + fmtNum(p.health, 1) + '</b></div>' +
+        '<div class="bar-row"><span class="lbl">Food</span><div class="bar food"><i style="width:' + food.toFixed(1) + '%"></i></div><b>' + p.food + '</b></div>' +
+        '<div class="pc-chips">' +
+          '<span class="chip">' + esc(shortName(p.biome)) + '</span>' +
+          '<span class="chip">' + esc(p.gameMode) + '</span>' +
+          '<span class="chip">XP ' + (p.xpLevel == null ? 0 : p.xpLevel) + '</span>' +
+          '<span class="chip">Saturation ' + fmtNum(p.saturation, 1) + '</span>' +
+          '<span class="chip">Online ' + fmtDur(p.onlineSec) + '</span>' +
+          '<span class="chip">AFK ' + fmtDur(p.afkSec) + '</span>' +
+        '</div>' +
+        (recent ? '<ul class="recent">' + recent + '</ul>' : "") +
+      '</div>';
+    }).join("");
+    setHTML("player-cards", pcards || '<div class="empty">No players online.</div>');
+
+    var threads = (d.threads || []).map(function (t) {
+      var pct = Math.max(0, Math.min(100, t.cpuPercent || 0));
+      return '<div class="row"><div class="grow"><div class="name">' + esc(t.group) +
+        ' <span class="state">' + esc(t.state) + '</span></div>' +
+        '<div class="mini-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div></div>' +
+        '<div class="val">' + fmtNum(t.cpuPercent, 2) + '%</div></div>';
+    }).join("");
+    setHTML("threads", threads || '<div class="empty">No thread data.</div>');
+
+    var procs = (d.processes || []).map(function (p) {
+      return '<div class="row"><div class="grow"><div class="name">' + esc(p.name) +
+        ' <span class="state">pid ' + p.pid + '</span></div></div>' +
+        '<div class="val">' + fmtNum(p.cpuPercent, 1) + '%</div>' +
+        '<div class="sub">' + Math.round(p.rssMb) + ' MB</div></div>';
+    }).join("");
+    setHTML("processes", procs || '<div class="empty">Process list disabled or unavailable.</div>');
+  }
+
+  function fetchDiscord() {
+    fetch(withToken("/api/discord"), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderDiscord)
+      .catch(function () {
+        setText("discord-state", "อ่านสถานะไม่ได้");
+        setText("discord-conn", "-");
+      });
+  }
+
+  function renderDiscord(d) {
+    d = d || {};
+    var connected = !!d.connected;
+    var enabled = !!d.enabled;
+    setText("discord-bot", d.botName || "—");
+    setText("discord-conn", connected ? "ออนไลน์" : (enabled ? "ออฟไลน์" : "ปิดอยู่"));
+    setText("discord-linked", d.linkedPlayers || 0);
+    var dirs = [];
+    if (d.gameToDiscord) dirs.push("เกม→Discord");
+    if (d.discordToGame) dirs.push("Discord→เกม");
+    setText("discord-directions", dirs.length ? dirs.join(" / ") : "ปิด");
+    setText("discord-state", d.state || (enabled ? "unknown" : "disabled"));
+    var pill = $("discord-pill");
+    if (pill) pill.className = "live-pill" + (connected ? " on" : "");
+    var meta = d.guildId ? "Guild " + d.guildId : "ยังไม่ได้ตั้ง discordGuildId";
+    if (!d.configured) meta += " • ยังไม่ได้ตั้ง token";
+    setText("discord-meta", meta);
+    var note = $("discord-note");
+    if (note) {
+      if (!enabled) {
+        note.innerHTML = "บอทปิดอยู่ — เปิดด้วย <code>discordEnabled=true</code> พร้อม token, guild และ channel ใน config";
+      } else if (d.lastError) {
+        note.innerHTML = "สถานะล่าสุด: <b>" + esc(d.state || "-") + "</b> — " + esc(d.lastError);
+      } else {
+        note.innerHTML = "บอทเชื่อมต่อปกติ คำสั่งที่ใช้ได้: <code>/sb</code> <code>/time</code> <code>/m</code> <code>/skin</code> <code>/help</code> — ข้อความในเกมและ Discord ส่งถึงกันตามช่องที่ตั้งไว้";
+      }
+    }
+  }
+
+  function fetchStatus() {
+    fetch(withToken("/api/status"), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderStatus)
+      .catch(function () {
+        setConn(false);
+        setText("updated", "No connection");
+      });
+  }
+
+  function fetchPower() {
+    fetch(withToken("/api/power"), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (p) {
+        renderPowerLive(p);
+        setHTML("e-day-kwh", fmtNum(p.dayKwh, 3) + " <small>kWh</small>");
+        setHTML("e-day-cost", fmtMoney(p.dayCost, p.currency));
+        setHTML("e-month-kwh", fmtNum(p.monthKwh, 3) + " <small>kWh</small>");
+        setHTML("e-month-cost", fmtMoney(p.monthCost, p.currency));
+        setHTML("e-proj-day", fmtNum(p.projectedDayKwh, 2) + " <small>kWh</small>");
+        setHTML("e-proj-day-cost", fmtMoney(p.projectedDayCost, p.currency));
+        setHTML("e-proj-month", fmtNum(p.projectedMonthKwh, 2) + " <small>kWh</small>");
+        setHTML("e-proj-month-cost", fmtMoney(p.projectedMonthCost, p.currency));
+        var since = p.trackedSince ? new Date(p.trackedSince).toLocaleString() : "-";
+        setText("e-note", "ค่าประมาณจาก CPU load (ไม่ใช่มิเตอร์วัดไฟ) เริ่มสะสมตั้งแต่ " + since + " และต่อเนื่องหลังรีสตาร์ท");
+      })
+      .catch(function () {});
+  }
+
+  /* ---------------- history + charts ---------------- */
+
+  function fetchHistory() {
+    fetch(withToken("/api/history?range=" + encodeURIComponent(range)), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (d) { historyData = d; drawAll(); })
+      .catch(function () { historyData = null; drawAll(); });
+  }
+
+  function updateExports() {
+    var h = $("export-history");
+    if (h) {
+      h.href = withToken("/api/history.csv?range=" + encodeURIComponent(range));
+      h.setAttribute("download", "timesmp-history-" + range + ".csv");
+    }
+    var p = $("export-players");
+    if (p) {
+      p.href = withToken("/api/players.csv");
+      p.setAttribute("download", "timesmp-players.csv");
+    }
+    var ph = $("export-players-history");
+    if (ph) {
+      ph.href = withToken("/api/players-history.csv?range=" + encodeURIComponent(range));
+      ph.setAttribute("download", "timesmp-players-history-" + range + ".csv");
+    }
+    var s = $("export-sales");
+    if (s) {
+      s.href = withToken("/api/sales.csv?" + salesQuery());
+      s.setAttribute("download", "timesmp-sales-" + salesRange + ".csv");
+    }
+    var w = $("export-warehouse");
+    if (w) {
+      w.href = withToken("/api/warehouse.csv?" + warehouseQuery());
+      w.setAttribute("download", "timesmp-warehouse.csv");
+    }
+    var inc = $("export-income");
+    if (inc) {
+      inc.href = withToken("/api/income.csv?range=" + encodeURIComponent(incomeRange));
+      inc.setAttribute("download", "timesmp-income-" + incomeRange + ".csv");
+    }
+    var pur = $("export-purchases");
+    if (pur) {
+      pur.href = withToken("/api/purchases.csv?" + purchaseQuery());
+      pur.setAttribute("download", "timesmp-purchases-" + purchaseRange + ".csv");
+    }
+  }
+
+  /* ---------------- sales ---------------- */
+
+  function salesQuery() {
+    var q = "range=" + encodeURIComponent(salesRange);
+    var player = $("sales-player") ? $("sales-player").value.trim() : "";
+    var item = $("sales-item") ? $("sales-item").value.trim() : "";
+    if (player) q += "&player=" + encodeURIComponent(player);
+    if (item) q += "&item=" + encodeURIComponent(item);
+    return q;
+  }
+
+  function fmtDateTime(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return "-";
+    return d.toLocaleDateString([], { day: "2-digit", month: "2-digit" }) + " " + fmtTime(ts);
+  }
+
+  function fetchSales() {
+    fetch(withToken("/api/sales?" + salesQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderSales)
+      .catch(function () {
+        setHTML("sales-body", '<tr><td colspan="7" class="muted-cell">โหลดประวัติการขายไม่ได้</td></tr>');
+      });
+    fetch(withToken("/api/sales/items?" + salesQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (d) { renderSalesItems(d); populateChartItems(d.items || []); fetchSalesChart(); })
+      .catch(function () {
+        setHTML("sales-items-body", '<tr><td colspan="4" class="muted-cell">โหลดประวัติการขายไม่ได้</td></tr>');
+      });
+  }
+
+  function renderSales(d) {
+    var cur = d.currency || "";
+    var sum = d.summary || {};
+    setText("s-tx", sum.transactions == null ? "-" : sum.transactions);
+    setText("s-tx-sub", d.matched != null && d.matched > (d.returned || 0)
+      ? "แสดง " + d.returned + " จาก " + d.matched : ("ช่วง " + (d.range || salesRange)));
+    setText("s-items", sum.items == null ? "-" : sum.items);
+    setText("s-items-sub", "ชิ้น");
+    setText("s-coins", fmtMoney(sum.coinsPaid, cur));
+    setText("s-coins-sub", "จ่ายให้ผู้เล่น");
+    setText("s-avg", fmtMoney(sum.avgUnitPrice, cur));
+    setText("s-avg-sub", "ต่อ 1 ชิ้น");
+
+    var rows = d.sales || [];
+    setHTML("sales-body", rows.length ? rows.map(function (r) {
+      return '<tr>' +
+        '<td class="muted-cell">' + esc(fmtDateTime(r.t)) + '</td>' +
+        '<td>' + esc(r.player) + '</td>' +
+        '<td class="item" title="' + esc(r.itemId) + '">' + esc(shortName(r.label || r.itemId)) + '</td>' +
+        '<td class="num">' + esc(r.count) + '</td>' +
+        '<td class="num">' + esc(fmtNum(r.unitPrice, 2)) + '</td>' +
+        '<td class="num">' + esc(fmtNum(r.earned, 2)) + '</td>' +
+        '<td class="muted-cell">' + esc(r.source) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="7" class="muted-cell">ไม่มีรายการขายในช่วงนี้</td></tr>');
+  }
+
+  function renderSalesItems(d) {
+    var rows = d.items || [];
+    setHTML("sales-items-body", rows.length ? rows.slice(0, 60).map(function (it) {
+      return '<tr data-item="' + esc(it.itemId) + '">' +
+        '<td class="item" title="' + esc(it.itemId) + '">' + esc(shortName(it.label || it.itemId)) + '</td>' +
+        '<td class="num">' + esc(it.count == null ? "-" : it.count) + '</td>' +
+        '<td class="num">' + esc(it.transactions == null ? "-" : it.transactions) + '</td>' +
+        '<td class="num">' + esc(fmtNum(it.earned, 2)) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="4" class="muted-cell">ยังไม่มีข้อมูล</td></tr>');
+  }
+
+  /* ---------------- purchases ---------------- */
+
+  var purchaseRange = "24h";
+
+  function purchaseQuery() {
+    var q = "range=" + encodeURIComponent(purchaseRange);
+    var player = $("purchase-player") ? $("purchase-player").value.trim() : "";
+    var item = $("purchase-item") ? $("purchase-item").value.trim() : "";
+    if (player) q += "&player=" + encodeURIComponent(player);
+    if (item) q += "&item=" + encodeURIComponent(item);
+    return q;
+  }
+
+  function fetchPurchases() {
+    fetch(withToken("/api/purchases?" + purchaseQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderPurchases)
+      .catch(function () {
+        setHTML("purchase-body", '<tr><td colspan="8" class="muted-cell">โหลดประวัติการซื้อไม่ได้</td></tr>');
+      });
+    fetch(withToken("/api/purchases/items?" + purchaseQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderPurchaseItems)
+      .catch(function () {
+        setHTML("purchase-items-body", '<tr><td colspan="4" class="muted-cell">โหลดประวัติการซื้อไม่ได้</td></tr>');
+      });
+  }
+
+  function renderPurchases(d) {
+    var cur = d.currency || "";
+    var sum = d.summary || {};
+    setText("p-tx", sum.transactions == null ? "-" : sum.transactions);
+    setText("p-tx-sub", d.matched != null && d.matched > (d.returned || 0)
+      ? "แสดง " + d.returned + " จาก " + d.matched : ("ช่วง " + (d.range || purchaseRange)));
+    setText("p-items", sum.items == null ? "-" : sum.items);
+    setText("p-spent", fmtMoney(sum.coinsSpent, cur));
+    setText("p-avg", fmtMoney(sum.avgUnitPrice, cur));
+
+    var rows = d.purchases || [];
+    setHTML("purchase-body", rows.length ? rows.map(function (r) {
+      return '<tr>' +
+        '<td class="muted-cell">' + esc(fmtDateTime(r.t)) + '</td>' +
+        '<td>' + esc(r.buyer) + '</td>' +
+        '<td class="muted-cell">' + esc(r.seller || "server") + '</td>' +
+        '<td class="item" title="' + esc(r.itemId) + '">' + esc(shortName(r.label || r.itemId)) + '</td>' +
+        '<td class="num">' + esc(r.count) + '</td>' +
+        '<td class="num">' + esc(fmtNum(r.unitPrice, 2)) + '</td>' +
+        '<td class="num">' + esc(fmtNum(r.spent, 2)) + '</td>' +
+        '<td class="muted-cell">' + esc(r.source) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="8" class="muted-cell">ไม่มีรายการซื้อในช่วงนี้</td></tr>');
+
+    var buyers = d.topBuyers || [];
+    setHTML("purchase-buyers-body", buyers.length ? buyers.map(function (b) {
+      return '<tr><td>' + esc(b.player) + '</td>' +
+        '<td class="num">' + esc(b.count == null ? "-" : b.count) + '</td>' +
+        '<td class="num">' + esc(fmtNum(b.spent, 2)) + '</td></tr>';
+    }).join("") : '<tr><td colspan="3" class="muted-cell">ยังไม่มีข้อมูล</td></tr>');
+  }
+
+  function renderPurchaseItems(d) {
+    var rows = d.items || [];
+    setHTML("purchase-items-body", rows.length ? rows.slice(0, 60).map(function (it) {
+      return '<tr data-item="' + esc(it.itemId) + '">' +
+        '<td class="item" title="' + esc(it.itemId) + '">' + esc(shortName(it.label || it.itemId)) + '</td>' +
+        '<td class="num">' + esc(it.count == null ? "-" : it.count) + '</td>' +
+        '<td class="num">' + esc(it.transactions == null ? "-" : it.transactions) + '</td>' +
+        '<td class="num">' + esc(fmtNum(it.spent, 2)) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="4" class="muted-cell">ยังไม่มีข้อมูล</td></tr>');
+  }
+
+  /* ---------------- price / volume / multiplier charts ---------------- */
+
+  function populateChartItems(items) {
+    var sel = $("sales-chart-item");
+    if (!sel) return;
+    var sig = items.map(function (it) { return it.itemId; }).join("|");
+    if (sig === chartItemsSig) return;
+    chartItemsSig = sig;
+    var prev = sel.value;
+    sel.innerHTML = items.map(function (it) {
+      return '<option value="' + esc(it.itemId) + '">' + esc(shortName(it.label || it.itemId)) + '</option>';
+    }).join("");
+    if (prev && items.some(function (it) { return it.itemId === prev; })) sel.value = prev;
+  }
+
+  function fetchSalesChart() {
+    var sel = $("sales-chart-item");
+    var item = sel ? sel.value : "";
+    if (!item) { salesChartData = null; drawSalesCharts(); return; }
+    var q = "item=" + encodeURIComponent(item) + "&range=" + encodeURIComponent(chartRange);
+    fetch(withToken("/api/sales/history?" + q), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (d) { salesChartData = d; drawSalesCharts(); })
+      .catch(function () { salesChartData = null; drawSalesCharts(); });
+  }
+
+  function hasSeriesData(values) {
+    return !!values && values.some(function (v) { return v != null && !isNaN(v); });
+  }
+
+  function drawSalesCharts() {
+    var d = salesChartData;
+    var priceCanvas = $("c-price"), volumeCanvas = $("c-volume"), multCanvas = $("c-mult");
+    if (!priceCanvas || !volumeCanvas || !multCanvas) return;
+    if (!d || !d.t || !d.t.length) {
+      drawChart(priceCanvas, [], [], { empty: "\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e23\u0e32\u0e04\u0e32\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e44\u0e2d\u0e40\u0e17\u0e47\u0e21\u0e19\u0e35\u0e49" });
+      drawChart(volumeCanvas, [], [], { empty: "\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e01\u0e32\u0e23\u0e02\u0e32\u0e22" });
+      drawChart(multCanvas, [], [], { empty: "\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13\u0e23\u0e32\u0e04\u0e32" });
+      return;
+    }
+    // Only plot series that actually have numbers; many items are not
+    // dynamically priced, so the multiplier/adjusted-price lines are empty.
+    var priceSeries = [];
+    if (hasSeriesData(d.price)) {
+      priceSeries.push({ name: "\u0e23\u0e32\u0e04\u0e32\u0e02\u0e32\u0e22 \u0028\u0e2b\u0e25\u0e31\u0e07\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13\u0029", color: "#f4c44e", values: d.price });
+    }
+    if (hasSeriesData(d.unitPrice)) {
+      priceSeries.push({ name: "\u0e23\u0e32\u0e04\u0e32\u0e08\u0e23\u0e34\u0e07\u0e17\u0e35\u0e48\u0e02\u0e32\u0e22\u0e44\u0e14\u0e49", color: "#3ddc97", values: d.unitPrice });
+    }
+    drawChart(priceCanvas, d.t, priceSeries, { empty: "\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e23\u0e32\u0e04\u0e32" });
+    drawChart(volumeCanvas, d.t, [
+      { name: "\u0e0a\u0e34\u0e49\u0e19\u0e17\u0e35\u0e48\u0e02\u0e32\u0e22", color: "#5b8cff", values: d.count }
+    ], { min: 0 });
+    if (hasSeriesData(d.multiplier)) {
+      drawChart(multCanvas, d.t, [
+        { name: "\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13", color: "#b98cff", values: d.multiplier }
+      ], { min: 0, max: 1 });
+    } else {
+      drawChart(multCanvas, [], [], { empty: "\u0e44\u0e2d\u0e40\u0e17\u0e47\u0e21\u0e19\u0e35\u0e49\u0e23\u0e32\u0e04\u0e32\u0e04\u0e07\u0e17\u0e35\u0e48 \u0028\u0e44\u0e21\u0e48\u0e21\u0e35\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13\u0029" });
+    }
+  }
+
+  function warehouseQuery() {
+    var item = $("warehouse-item") ? $("warehouse-item").value.trim() : "";
+    return item ? "item=" + encodeURIComponent(item) : "";
+  }
+
+  function fetchWarehouse() {
+    fetch(withToken("/api/warehouse?" + warehouseQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderWarehouse)
+      .catch(function () {
+        setHTML("warehouse-body", '<tr><td colspan="7" class="muted-cell">โหลดคลังไม่ได้</td></tr>');
+      });
+  }
+
+  function renderWarehouse(d) {
+    setText("w-total", d.totalItems == null ? "-" : d.totalItems);
+    setText("w-total-sub", "ชิ้น");
+    setText("w-distinct", d.distinctItems == null ? "-" : d.distinctItems);
+    setText("w-rows", d.rows == null ? "-" : d.rows);
+    setText("w-rows-sub", "แถว");
+    setText("w-shards", d.shards == null ? "-" : d.shards);
+    var rows = d.items || [];
+    setHTML("warehouse-body", rows.length ? rows.map(function (r) {
+      return '<tr>' +
+        '<td class="item" title="' + esc(r.itemId) + '">' + esc(shortName(r.label || r.itemId)) + '</td>' +
+        '<td class="num">' + esc(r.count) + '</td>' +
+        '<td class="muted-cell">' + (r.variant ? "NBT" : "ปกติ") + '</td>' +
+        '<td class="muted-cell">' + esc(r.source || "-") + '</td>' +
+        '<td class="muted-cell">' + esc(r.fromName || "-") + '</td>' +
+        '<td class="muted-cell">' + esc(r.lastT ? fmtDateTime(r.lastT) : "-") + '</td>' +
+        '<td><button type="button" class="btn-mini" data-key="' + esc(r.key) + '" data-item="' + esc(r.itemId) + '">ใช้</button></td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="7" class="muted-cell">ยังไม่มีของในคลัง</td></tr>');
+  }
+
+  /* ---------------- admin write (server market) ---------------- */
+
+  var ADMIN_TOKEN_KEY = "timesmp_admin_token";
+  var adminToken = sessionStorage.getItem(ADMIN_TOKEN_KEY) || "";
+
+  function adminHeaders() {
+    return {
+      "Content-Type": "application/json",
+      "X-Requested-With": "timesmp",
+      "X-Admin-Token": adminToken
+    };
+  }
+
+  function setAdminMsg(text, kind) {
+    var el = $("admin-msg");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "admin-msg" + (kind ? " " + kind : "");
+  }
+
+  function setAdminStatus(text) { setText("admin-status", text); }
+
+  function saveAdminToken() {
+    var el = $("admin-token");
+    adminToken = el ? el.value.trim() : "";
+    if (adminToken) sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+    else sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+    setAdminStatus(adminToken ? "บันทึกแล้ว (เฉพาะ session นี้)" : "ยังไม่ได้ยืนยัน");
+  }
+
+  function adminPost(path, body) {
+    return fetch(path, {
+      method: "POST", cache: "no-store", headers: adminHeaders(), body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        return { status: r.status, body: d };
+      });
+    });
+  }
+
+  function adminError(d) {
+    if (d.status === 503) return "write ปิดอยู่ — ต้องตั้ง statusWebAdminToken แล้วรีสตาร์ทเซิร์ฟเวอร์";
+    if (d.status === 401) return "token ไม่ถูกต้อง";
+    if (d.status === 403) return "ถูกปฏิเสธ (CSRF/origin)";
+    if (d.status === 415) return "รูปแบบ request ไม่ถูกต้อง";
+    if (d.status === 429) return "เรียกถี่เกินไป กรุณารอสักครู่";
+    if (d.status === 413) return "ข้อมูลใหญ่เกินไป";
+    return (d.body && d.body.message) || ("ผิดพลาด HTTP " + d.status);
+  }
+
+  function doSell() {
+    var key = $("adm-key").value.trim();
+    var qty = parseInt($("adm-qty").value, 10);
+    var price = $("adm-price").value.trim();
+    if (!key || !(qty > 0) || !price) { setAdminMsg("กรอก key, จำนวน และราคาให้ครบ", "err"); return; }
+    setAdminMsg("กำลังลงขาย...", "");
+    adminPost("/api/warehouse/sell", { key: key, qty: qty, price: price }).then(function (d) {
+      if (d.status === 200 && d.body && d.body.ok) {
+        setAdminMsg(d.body.message || "ลงขายแล้ว", "ok");
+        fetchWarehouse(); fetchListings(); fetchActivity();
+      } else { setAdminMsg(adminError(d), "err"); }
+    }).catch(function () { setAdminMsg("เชื่อมต่อไม่สำเร็จ", "err"); });
+  }
+
+  function doAuction() {
+    var key = $("adm-key").value.trim();
+    var qty = parseInt($("adm-qty").value, 10);
+    var startPrice = $("adm-start").value.trim();
+    var buyout = $("adm-buyout").value.trim();
+    var hours = parseInt($("adm-hours").value, 10) || 24;
+    if (!key || !(qty > 0) || !startPrice) { setAdminMsg("กรอก key, จำนวน และราคาเริ่มให้ครบ", "err"); return; }
+    var body = { key: key, qty: qty, startPrice: startPrice, hours: hours };
+    if (buyout) body.buyout = buyout;
+    setAdminMsg("กำลังลงประมูล...", "");
+    adminPost("/api/warehouse/auction", body).then(function (d) {
+      if (d.status === 200 && d.body && d.body.ok) {
+        setAdminMsg(d.body.message || "ลงประมูลแล้ว", "ok");
+        fetchWarehouse(); fetchListings(); fetchActivity();
+      } else { setAdminMsg(adminError(d), "err"); }
+    }).catch(function () { setAdminMsg("เชื่อมต่อไม่สำเร็จ", "err"); });
+  }
+
+  function cancelListing(kind, id) {
+    if (!adminToken) { setAdminMsg("ยืนยัน admin token ก่อน", "err"); return; }
+    if (!window.confirm("ยืนยันยกเลิก " + (kind === "auction" ? "ประมูล" : "รายการขาย") + " นี้?")) return;
+    setAdminMsg("กำลังยกเลิก...", "");
+    adminPost("/api/warehouse/cancel", { kind: kind, id: id }).then(function (d) {
+      if (d.status === 200 && d.body && d.body.ok) {
+        setAdminMsg(d.body.message || "ยกเลิกแล้ว", "ok");
+        fetchWarehouse(); fetchListings(); fetchActivity();
+      } else { setAdminMsg(adminError(d), "err"); }
+    }).catch(function () { setAdminMsg("เชื่อมต่อไม่สำเร็จ", "err"); });
+  }
+
+  function fetchListings() {
+    fetch(withToken("/api/warehouse/listings"), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderListings)
+      .catch(function () {
+        setHTML("listings-body", '<tr><td colspan="7" class="muted-cell">โหลดรายการไม่ได้</td></tr>');
+      });
+  }
+
+  function renderListings(d) {
+    var items = [];
+    (d.listings || []).forEach(function (l) { items.push(l); });
+    (d.auctions || []).forEach(function (a) { items.push(a); });
+    items.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    if (!items.length) {
+      setHTML("listings-body", '<tr><td colspan="7" class="muted-cell">ยังไม่มีรายการ</td></tr>');
+      return;
+    }
+    setHTML("listings-body", items.slice(0, 80).map(function (it) {
+      var isAuction = it.kind === "auction";
+      var price = isAuction ? it.startPrice : it.price;
+      var info;
+      if (isAuction) {
+        info = "ผู้ประมูลสูงสุด: " + (it.highBidderName || "-") + " (" + fmtMoney(it.highBid || 0, d.currency) + ")";
+        if (it.status === "ACTIVE") info += " • จบ " + (it.endsAt ? fmtDateTime(it.endsAt) : "-");
+      } else {
+        info = "ผู้ซื้อ: " + (it.buyerName || "-");
+      }
+      var cancel = it.status === "ACTIVE"
+        ? '<button type="button" class="btn-mini danger" data-cancel="' + (isAuction ? "auction" : "listing") + '" data-id="' + esc(it.id) + '">ยกเลิก</button>'
+        : '<span class="muted-cell">-</span>';
+      return '<tr>' +
+        '<td>' + (isAuction ? "ประมูล" : "ลงขาย") + '</td>' +
+        '<td class="item" title="' + esc(it.itemId) + '">' + esc(shortName(it.label || it.itemId)) + '</td>' +
+        '<td class="num">' + esc(it.count) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(price, d.currency)) + '</td>' +
+        '<td class="muted-cell">' + esc(it.status || "-") + '</td>' +
+        '<td class="muted-cell">' + esc(info) + '</td>' +
+        '<td>' + cancel + '</td>' +
+        '</tr>';
+    }).join(""));
+  }
+
+  /* ---------------- server market activity ---------------- */
+
+  function fetchActivity() {
+    fetch(withToken("/api/market/activity?limit=50"), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderActivity)
+      .catch(function () {
+        setHTML("activity-body", '<tr><td colspan="6" class="muted-cell">โหลดกิจกรรมไม่ได้</td></tr>');
+      });
+  }
+
+  function renderActivity(d) {
+    var rows = d.activity || [];
+    if (!rows.length) {
+      setHTML("activity-body", '<tr><td colspan="6" class="muted-cell">ยังไม่มีกิจกรรม</td></tr>');
+      return;
+    }
+    var labels = {
+      server_sale: "ถูกซื้อ",
+      server_bid: "มีผู้ประมูล"
+    };
+    setHTML("activity-body", rows.map(function (a) {
+      return '<tr>' +
+        '<td class="muted-cell">' + esc(fmtDateTime(a.t)) + '</td>' +
+        '<td>' + esc(labels[a.type] || a.type || "-") + '</td>' +
+        '<td class="item" title="' + esc(a.itemId) + '">' + esc(shortName(a.label || a.itemId)) + '</td>' +
+        '<td class="num">' + esc(a.count) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(a.amount, d.currency)) + '</td>' +
+        '<td class="muted-cell">' + esc(a.fromName || "-") + '</td>' +
+        '</tr>';
+    }).join(""));
+  }
+
+  /* ---------------- modrinth mod updates ---------------- */
+
+  var modsPoll = null;
+
+  function fetchMods(force) {
+    var url = withToken("/api/mods/updates" + (force ? "?refresh=1" : ""));
+    fetch(url, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderMods)
+      .catch(function () {
+        setHTML("mods-body", '<tr><td colspan="5" class="muted-cell">โหลดข้อมูลอัปเดตไม่ได้</td></tr>');
+      });
+  }
+
+  function renderMods(d) {
+    setText("mods-total", d.total == null ? "-" : d.total);
+    setText("mods-found", d.found == null ? "-" : d.found);
+    setText("mods-updates", d.updates == null ? "-" : d.updates);
+    setText("mods-checked", d.checkedAt ? fmtDateTime(d.checkedAt) : "ยังไม่เคย");
+    setText("mods-interval", "ทุก " + (d.intervalHours || 6) + " ชม." + (d.autoCheck === false ? " (ปิดอัตโนมัติ)" : ""));
+    setText("mods-filter", (d.loader || "fabric") + " / " + (d.gameVersion || ""));
+    var meta = "ตรวจล่าสุด: " + (d.checkedAt ? fmtDateTime(d.checkedAt) : "ยังไม่เคย");
+    if (d.refreshing) meta = "กำลังตรวจสอบกับ Modrinth...";
+    else if (d.error) meta = d.error;
+    setText("mods-meta", meta);
+    if (d.enabled === false) {
+      setHTML("mods-body", '<tr><td colspan="5" class="muted-cell">ปิดอยู่ (statusModrinthEnabled=false)</td></tr>');
+      return;
+    }
+    var rows = d.mods || [];
+    if (!rows.length) {
+      setHTML("mods-body", '<tr><td colspan="5" class="muted-cell">' + (d.refreshing ? "กำลังตรวจสอบ..." : "ยังไม่มีข้อมูล") + '</td></tr>');
+    } else {
+      setHTML("mods-body", rows.map(function (m) {
+        var state, cls;
+        if (!m.found) { state = "ไม่พบบน Modrinth"; cls = "muted-cell"; }
+        else if (m.updateAvailable) { state = "มีอัปเดต"; cls = "mod-update"; }
+        else { state = "ล่าสุดแล้ว"; cls = "mod-ok"; }
+        var name = m.pageUrl
+          ? '<a href="' + esc(m.pageUrl) + '" target="_blank" rel="noreferrer noopener">' + esc(m.title || m.file) + '</a>'
+          : esc(m.title || m.file);
+        var latest = m.found ? esc(m.latestVersion || "-") : "-";
+        if (m.updateAvailable && m.latestVersion) latest = '<b>' + esc(m.latestVersion) + '</b>';
+        return '<tr>' +
+          '<td class="item">' + name + '</td>' +
+          '<td class="muted-cell" title="' + esc(m.file) + '">' + esc(m.file) + '</td>' +
+          '<td class="muted-cell">' + esc(m.found ? (m.currentVersion || "-") : "-") + '</td>' +
+          '<td class="muted-cell">' + latest + '</td>' +
+          '<td class="' + cls + '">' + esc(state) + '</td>' +
+          '</tr>';
+      }).join(""));
+    }
+    if (d.refreshing) {
+      if (!modsPoll) modsPoll = setInterval(function () { fetchMods(false); }, 3000);
+    } else if (modsPoll) {
+      clearInterval(modsPoll); modsPoll = null;
+    }
+  }
+
+  /* ---------------- income ---------------- */
+
+  function fetchIncome() {
+    fetch(withToken("/api/income?range=" + encodeURIComponent(incomeRange)), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderIncome)
+      .catch(function () {
+        setHTML("income-groups", '<tr><td colspan="5" class="muted-cell">โหลดรายได้ไม่ได้</td></tr>');
+        drawChart($("c-income"), [], [], { empty: "โหลดรายได้ไม่ได้" });
+      });
+  }
+
+  function renderIncome(d) {
+    var cur = d.currency || "";
+    var s = d.summary || {};
+    setText("inc-inflow", fmtMoney(s.inflow, cur));
+    setText("inc-outflow", fmtMoney(s.outflow, cur));
+    setText("inc-net", fmtMoney(s.net, cur));
+    setText("inc-systemnet", fmtMoney(d.systemNet, cur));
+    var groups = d.groups || [];
+    setHTML("income-groups", groups.length ? groups.map(function (g) {
+      return '<tr>' +
+        '<td>' + esc(g.label) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(g.inflow, cur)) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(g.outflow, cur)) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(g.net, cur)) + '</td>' +
+        '<td class="num">' + esc(g.count) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="5" class="muted-cell">ยังไม่มีข้อมูลในช่วงนี้</td></tr>');
+    drawIncomeChart(d);
+  }
+
+  function drawIncomeChart(d) {
+    var canvas = $("c-income");
+    if (!canvas) return;
+    if (!d || !d.t || !d.t.length) {
+      drawChart(canvas, [], [], { empty: "ยังไม่มีข้อมูลรายได้" });
+      return;
+    }
+    drawChart(canvas, d.t, [
+      { name: "รายรับ", color: "#3ddc97", values: d.inflow },
+      { name: "รายจ่าย", color: "#ef6b6b", values: d.outflow },
+      { name: "สุทธิ", color: "#5b8cff", values: d.net }
+    ], {});
+  }
+
+  var PALETTE = ["#f4c44e", "#3ddc97", "#b98cff", "#5b8cff", "#ef6b6b", "#59d6d6", "#f29d4e"];
+
+  function drawAll() {
+    drawCharts();
+    drawSparks();
+    drawSalesCharts();
+  }
+
+  function drawCharts() {
+    var d = historyData;
+    var ids = ["c-tps", "c-mspt", "c-cpu", "c-syscpu", "c-mem", "c-power", "c-worlds"];
+    if (!d || !d.server || !d.server.ts || !d.server.ts.length) {
+      ids.forEach(function (id) { drawChart($(id), [], [], { empty: "No history yet" }); });
+      return;
+    }
+    var ts = d.server.ts;
+    var s = d.server;
+    drawChart($("c-tps"), ts, [{ name: "TPS", color: "#3ddc97", values: s.tps }], { min: 0, max: 20 });
+    drawChart($("c-mspt"), ts, [{ name: "MSPT", color: "#f4c44e", values: s.mspt }], {});
+    drawChart($("c-cpu"), ts, [{ name: "Process CPU", color: "#5b8cff", values: s.cpuPercent }], { min: 0 });
+    drawChart($("c-syscpu"), ts, [{ name: "System CPU", color: "#59d6d6", values: s.systemCpuPercent || [] }], { min: 0, max: 100 });
+    drawChart($("c-mem"), ts, [
+      { name: "Heap used", color: "#b98cff", values: s.heapUsedMb },
+      { name: "RSS", color: "#3ddc97", values: s.rssMb }
+    ], { min: 0 });
+    drawChart($("c-power"), ts, [{ name: "Power", color: "#f29d4e", values: s.powerW || [] }], { min: 0 });
+
+    var series = [];
+    var i = 0;
+    Object.keys(d.worlds || {}).forEach(function (label) {
+      var values = d.worlds[label].players || [];
+      var any = values.some(function (v) { return v > 0; });
+      if (!any) return;
+      series.push({ name: label, color: PALETTE[i % PALETTE.length], values: values });
+      i++;
+    });
+    drawChart($("c-worlds"), ts, series, { min: 0 });
+  }
+
+  function drawSparks() {
+    var d = historyData;
+    var ids = ["spark-players", "spark-tps", "spark-mspt", "spark-cpu", "spark-mem", "spark-power"];
+    if (!d || !d.server) {
+      ids.forEach(function (id) { drawSpark($(id), [], ""); });
+      return;
+    }
+    var s = d.server;
+    drawSpark($("spark-players"), s.playersOnline, "#3ddc97");
+    drawSpark($("spark-tps"), s.tps, "#3ddc97", { min: 0, max: 20 });
+    drawSpark($("spark-mspt"), s.mspt, "#f4c44e", { min: 0 });
+    drawSpark($("spark-cpu"), s.cpuPercent, "#5b8cff", { min: 0 });
+    drawSpark($("spark-mem"), s.heapUsedMb, "#b98cff", { min: 0 });
+    drawSpark($("spark-power"), s.powerW || [], "#f29d4e", { min: 0 });
+  }
+
+  function drawSpark(canvas, values, color, opts) {
+    if (!canvas) return;
+    opts = opts || {};
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth || 120;
+    var h = canvas.clientHeight || 30;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!values || values.length < 2 || !color) return;
+
+    var min = opts.min != null ? opts.min : Math.min.apply(null, values);
+    var max = opts.max != null ? opts.max : Math.max.apply(null, values);
+    if (max <= min) max = min + 1;
+    var pad = 2;
+    var x = function (i) { return pad + (i / (values.length - 1)) * (w - pad * 2); };
+    var y = function (v) { return h - pad - ((v - min) / (max - min)) * (h - pad * 2); };
+
+    ctx.beginPath();
+    ctx.moveTo(x(0), h);
+    for (var i = 0; i < values.length; i++) ctx.lineTo(x(i), y(values[i]));
+    ctx.lineTo(x(values.length - 1), h);
+    ctx.closePath();
+    var grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, color + "55");
+    grad.addColorStop(1, color + "00");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    for (var j = 0; j < values.length; j++) {
+      var px = x(j), py = y(values[j]);
+      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+
+  function drawChart(canvas, labels, series, opts) {
+    if (!canvas) return;
+    canvas._chart = { labels: labels || [], series: series || [], opts: opts || {}, hover: null };
+    renderChart(canvas);
+  }
+
+  function renderChart(canvas) {
+    var chart = canvas._chart;
+    if (!chart) return;
+    var labels = chart.labels;
+    var series = chart.series;
+    var opts = chart.opts;
+
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth || 320;
+    var h = canvas.clientHeight || 160;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    var legendH = series.length > 1 ? 18 : 0;
+    var padL = 46, padR = 14, padT = 10 + legendH, padB = 22;
+    var pw = w - padL - padR, ph = h - padT - padB;
+
+    ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
+    if (!labels.length || !series.length) {
+      ctx.fillStyle = "#66739a";
+      ctx.textAlign = "center";
+      ctx.fillText(opts.empty || "No data", w / 2, h / 2);
+      return;
+    }
+
+    if (series.length > 1) {
+      var lx = padL;
+      series.forEach(function (s) {
+        ctx.fillStyle = s.color;
+        ctx.fillRect(lx, 3, 8, 8);
+        ctx.fillStyle = "#8b98bf";
+        ctx.textAlign = "left";
+        ctx.fillText(s.name, lx + 12, 11);
+        lx += 16 + ctx.measureText(s.name).width + 14;
+      });
+    }
+
+    var all = [];
+    series.forEach(function (s) {
+      (s.values || []).forEach(function (v) { if (v != null && !isNaN(v)) all.push(v); });
+    });
+    if (!all.length) {
+      ctx.fillStyle = "#66739a";
+      ctx.textAlign = "center";
+      ctx.fillText(opts.empty || "No data", w / 2, h / 2);
+      return;
+    }
+
+    var min = opts.min != null ? opts.min : Math.min.apply(null, all);
+    var max = opts.max != null ? opts.max : Math.max.apply(null, all);
+    if (max <= min) max = min + 1;
+    if (opts.min == null && opts.max == null) {
+      var pad = (max - min) * 0.12;
+      min = Math.max(0, min - pad);
+      max = max + pad;
+    }
+
+    var t0 = labels[0], t1 = labels[labels.length - 1];
+    if (t1 <= t0) t1 = t0 + 1;
+    var x = function (t) { return padL + (t - t0) / (t1 - t0) * pw; };
+    var y = function (v) { return padT + (1 - (v - min) / (max - min)) * ph; };
+
+    ctx.strokeStyle = "rgba(94,116,178,.16)";
+    ctx.lineWidth = 1;
+    ctx.textAlign = "right";
+    for (var g = 0; g <= 4; g++) {
+      var val = min + (max - min) * g / 4;
+      var yy = y(val);
+      ctx.beginPath();
+      ctx.moveTo(padL, yy);
+      ctx.lineTo(padL + pw, yy);
+      ctx.stroke();
+      ctx.fillStyle = "#66739a";
+      ctx.fillText(formatAxis(val), padL - 8, yy + 3);
+    }
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#66739a";
+    var span = t1 - t0;
+    for (var k = 0; k <= 3; k++) {
+      var tt = t0 + span * k / 3;
+      ctx.fillText(fmtAxisTime(tt, span), x(tt), h - 6);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(padL, padT, pw, ph);
+    ctx.clip();
+    series.forEach(function (s) {
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      var started = false;
+      for (var i = 0; i < labels.length; i++) {
+        var v = s.values[i];
+        if (v == null || isNaN(v)) { started = false; continue; }
+        var px = x(labels[i]), py = y(v);
+        if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      if (labels.length <= 60) {
+        for (var j = 0; j < labels.length; j++) {
+          var mv = s.values[j];
+          if (mv == null || isNaN(mv)) continue;
+          ctx.beginPath();
+          ctx.arc(x(labels[j]), y(mv), 2.4, 0, Math.PI * 2);
+          ctx.fillStyle = s.color;
+          ctx.fill();
+        }
+      }
+    });
+    ctx.restore();
+
+    if (chart.hover != null && labels[chart.hover] != null) {
+      var hx = x(labels[chart.hover]);
+      ctx.strokeStyle = "rgba(232,237,251,.28)";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(hx, padT);
+      ctx.lineTo(hx, padT + ph);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      series.forEach(function (s) {
+        var v = s.values[chart.hover];
+        if (v == null || isNaN(v)) return;
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(hx, y(v), 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      var lines = [fmtAxisTime(labels[chart.hover], span)];
+      series.forEach(function (s) {
+        var v = s.values[chart.hover];
+        lines.push(s.name + ": " + (v == null || isNaN(v) ? "-" : formatAxis(v)));
+      });
+      var boxW = 0;
+      lines.forEach(function (line) { boxW = Math.max(boxW, ctx.measureText(line).width); });
+      boxW += 20;
+      var boxH = 12 + lines.length * 14;
+      var bx = hx + 10;
+      if (bx + boxW > w - 4) bx = hx - boxW - 10;
+      if (bx < 4) bx = 4;
+      var by = padT + 2;
+      roundRect(ctx, bx, by, boxW, boxH, 8);
+      ctx.fillStyle = "rgba(7,11,22,.94)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(94,116,178,.4)";
+      ctx.stroke();
+      ctx.textAlign = "left";
+      lines.forEach(function (line, idx) {
+        ctx.fillStyle = idx === 0 ? "#e8edfb" : "#8b98bf";
+        ctx.fillText(line, bx + 10, by + 16 + idx * 14);
+      });
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function fmtAxisTime(ts, span) {
+    var d = new Date(ts);
+    if (span > 86400000) return (d.getMonth() + 1) + "/" + d.getDate() + " " + fmtTime(ts);
+    return fmtTime(ts);
+  }
+
+  function formatAxis(v) {
+    var a = Math.abs(v);
+    if (a >= 1000) return (v / 1000).toFixed(1) + "k";
+    if (a >= 100) return v.toFixed(0);
+    if (a >= 10) return v.toFixed(1);
+    return v.toFixed(2);
+  }
+
+  function attachHover(canvas) {
+    if (!canvas || canvas._hoverBound) return;
+    canvas._hoverBound = true;
+    canvas.addEventListener("mousemove", function (e) {
+      var chart = canvas._chart;
+      if (!chart || !chart.labels.length) return;
+      var rect = canvas.getBoundingClientRect();
+      var mx = e.clientX - rect.left;
+      var w = canvas.clientWidth || 320;
+      var padL = 46, padR = 14;
+      var pw = w - padL - padR;
+      var t0 = chart.labels[0], t1 = chart.labels[chart.labels.length - 1];
+      if (t1 <= t0) t1 = t0 + 1;
+      var frac = Math.max(0, Math.min(1, (mx - padL) / pw));
+      var target = t0 + frac * (t1 - t0);
+      var best = 0, bestD = Infinity;
+      for (var i = 0; i < chart.labels.length; i++) {
+        var dd = Math.abs(chart.labels[i] - target);
+        if (dd < bestD) { bestD = dd; best = i; }
+      }
+      chart.hover = best;
+      renderChart(canvas);
+    });
+    canvas.addEventListener("mouseleave", function () {
+      var chart = canvas._chart;
+      if (!chart) return;
+      chart.hover = null;
+      renderChart(canvas);
+    });
+  }
+
+  /* ---------------- wiring ---------------- */
+
+  var ranges = $("ranges");
+  if (ranges) {
+    ranges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-range]");
+      if (!btn) return;
+      range = btn.getAttribute("data-range");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      updateExports();
+      fetchHistory();
+    });
+  }
+
+  ["c-tps", "c-mspt", "c-cpu", "c-syscpu", "c-mem", "c-power", "c-worlds"].forEach(function (id) {
+    attachHover($(id));
+  });
+  ["c-price", "c-volume", "c-mult"].forEach(function (id) {
+    attachHover($(id));
+  });
+
+  var salesRanges = $("sales-ranges");
+  if (salesRanges) {
+    salesRanges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-srange]");
+      if (!btn) return;
+      salesRange = btn.getAttribute("data-srange");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      updateExports();
+      fetchSales();
+    });
+  }
+  var salesApply = $("sales-apply");
+  if (salesApply) salesApply.addEventListener("click", function () { updateExports(); fetchSales(); });
+  ["sales-player", "sales-item"].forEach(function (id) {
+    var el = $(id);
+    if (el) el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { updateExports(); fetchSales(); }
+    });
+  });
+
+  var purchaseRanges = $("purchase-ranges");
+  if (purchaseRanges) {
+    purchaseRanges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-prange]");
+      if (!btn) return;
+      purchaseRange = btn.getAttribute("data-prange");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      updateExports();
+      fetchPurchases();
+    });
+  }
+  var purchaseApply = $("purchase-apply");
+  if (purchaseApply) purchaseApply.addEventListener("click", function () { updateExports(); fetchPurchases(); });
+  ["purchase-player", "purchase-item"].forEach(function (id) {
+    var el = $(id);
+    if (el) el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { updateExports(); fetchPurchases(); }
+    });
+  });
+  var purchaseItemsBody = $("purchase-items-body");
+  if (purchaseItemsBody) {
+    purchaseItemsBody.addEventListener("click", function (e) {
+      var tr = e.target.closest("tr[data-item]");
+      if (!tr) return;
+      var itemEl = $("purchase-item");
+      if (itemEl) itemEl.value = tr.getAttribute("data-item");
+      updateExports();
+      fetchPurchases();
+    });
+  }
+
+  var chartRanges = $("chart-ranges");
+  if (chartRanges) {
+    chartRanges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-crange]");
+      if (!btn) return;
+      chartRange = btn.getAttribute("data-crange");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      fetchSalesChart();
+    });
+  }
+  var chartItem = $("sales-chart-item");
+  if (chartItem) chartItem.addEventListener("change", fetchSalesChart);
+  var salesItemsBody = $("sales-items-body");
+  if (salesItemsBody) {
+    salesItemsBody.addEventListener("click", function (e) {
+      var tr = e.target.closest("tr[data-item]");
+      if (!tr) return;
+      var sel = $("sales-chart-item");
+      if (sel) sel.value = tr.getAttribute("data-item");
+      fetchSalesChart();
+      var sect = $("sales-chart");
+      if (sect && sect.scrollIntoView) sect.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }
+
+  var warehouseApply = $("warehouse-apply");
+  if (warehouseApply) warehouseApply.addEventListener("click", function () { updateExports(); fetchWarehouse(); });
+  var warehouseItem = $("warehouse-item");
+  if (warehouseItem) warehouseItem.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { updateExports(); fetchWarehouse(); }
+  });
+
+  /* admin write wiring */
+  var adminTokenInput = $("admin-token");
+  if (adminTokenInput && adminToken) {
+    adminTokenInput.value = adminToken;
+    setAdminStatus("มี token ใน session นี้");
+  }
+  var adminTokenSave = $("admin-token-save");
+  if (adminTokenSave) adminTokenSave.addEventListener("click", saveAdminToken);
+  if (adminTokenInput) adminTokenInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") saveAdminToken();
+  });
+  var admSell = $("adm-sell");
+  if (admSell) admSell.addEventListener("click", doSell);
+  var admAuction = $("adm-auction");
+  if (admAuction) admAuction.addEventListener("click", doAuction);
+  var admRefresh = $("adm-refresh");
+  if (admRefresh) admRefresh.addEventListener("click", fetchListings);
+  var modsCheck = $("mods-check");
+  if (modsCheck) modsCheck.addEventListener("click", function () { fetchMods(true); });
+
+  var whBody = $("warehouse-body");
+  if (whBody) whBody.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-key]");
+    if (!btn) return;
+    var keyEl = $("adm-key"), qtyEl = $("adm-qty");
+    if (keyEl) keyEl.value = btn.getAttribute("data-key");
+    if (qtyEl) qtyEl.value = "1";
+    setAdminMsg("เลือก " + btn.getAttribute("data-item") + " แล้ว — ใส่จำนวน/ราคา", "");
+  });
+  var listingsBody = $("listings-body");
+  if (listingsBody) listingsBody.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-cancel]");
+    if (!btn) return;
+    cancelListing(btn.getAttribute("data-cancel"), btn.getAttribute("data-id"));
+  });
+
+  var incomeRanges = $("income-ranges");
+  if (incomeRanges) {
+    incomeRanges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-irange]");
+      if (!btn) return;
+      incomeRange = btn.getAttribute("data-irange");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      updateExports();
+      fetchIncome();
+    });
+  }
+
+  /* ---------------- pages & navigation ---------------- */
+
+  var PAGES = [
+    { id: "index", href: "index.html", label: "ภาพรวม" },
+    { id: "economy", href: "economy.html", label: "เศรษฐกิจ" },
+    { id: "market", href: "market.html", label: "ร้านค้าเซิร์ฟเวอร์" },
+    { id: "integrations", href: "integrations.html", label: "Discord & ม็อด" },
+    { id: "about", href: "about.html", label: "เกี่ยวกับ" }
+  ];
+
+  function renderTopbar() {
+    var host = $("topbar");
+    if (!host) return;
+    var nav = PAGES.map(function (p) {
+      return '<a class="btn navlink' + (p.id === PAGE ? " active" : "") + '" href="'
+        + esc(withToken(p.href)) + '">' + esc(p.label) + '</a>';
+    }).join("");
+    var status = PAGE === "index"
+      ? '<span class="live-pill" id="live-pill"><span class="dot" id="dot"></span><span id="conn">Connecting...</span></span>'
+        + '<span class="updated" id="updated">-</span>'
+      : "";
+    host.innerHTML =
+      '<div class="brand">'
+      + '<div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round">'
+      + '<path d="M12 2.6 20 7v10l-8 4.4L4 17V7z"/><path d="M4 7l8 4.4L20 7M12 11.4V21.4"/></svg></div>'
+      + '<div><h1>Time SMP</h1><div class="tagline">Live server status</div></div>'
+      + '</div>'
+      + '<div class="top-right">' + status + '<nav class="nav">' + nav + '</nav></div>';
+  }
+
+  function boot() {
+    renderTopbar();
+    updateExports();
+    window.addEventListener("resize", drawAll);
+    window.addEventListener("orientationchange", drawAll);
+
+    if (PAGE === "index") {
+      fetchStatus();
+      fetchPower();
+      fetchHistory();
+      setInterval(fetchStatus, REFRESH_MS);
+      setInterval(fetchPower, 60000);
+      setInterval(fetchHistory, 60000);
+    } else if (PAGE === "economy") {
+      fetchSales();
+      fetchPurchases();
+      fetchIncome();
+      setInterval(fetchSales, 60000);
+      setInterval(fetchPurchases, 60000);
+      setInterval(fetchIncome, 60000);
+    } else if (PAGE === "market") {
+      fetchWarehouse();
+      fetchListings();
+      fetchActivity();
+      setInterval(fetchWarehouse, 60000);
+      setInterval(fetchListings, 60000);
+      setInterval(fetchActivity, 60000);
+    } else if (PAGE === "integrations") {
+      fetchDiscord();
+      fetchMods();
+      setInterval(fetchDiscord, 15000);
+      setInterval(function () { fetchMods(false); }, 300000);
+    }
+  }
+
+  boot();
+})();

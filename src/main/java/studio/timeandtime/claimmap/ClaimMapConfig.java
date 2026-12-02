@@ -68,6 +68,8 @@ public final class ClaimMapConfig {
 	public int auctionAntiSnipeSeconds = 60;
 	/** Maximum simultaneous fixed-price listings per player in the player market. */
 	public int marketMaxActivePerPlayer = 10;
+	/** Commission taken from the seller when a player-market listing is bought (0 = no fee). */
+	public int marketFeePercent = 5;
 	/** Folder (relative to the server root) containing independent world saves. */
 	public String worldDirectory = "worlds";
 	/** How often the worlds folder is rescanned while the server runs. */
@@ -143,7 +145,7 @@ public final class ClaimMapConfig {
 	public boolean statusHostProcesses = true;
 	public boolean statusHistoryEnabled = true;
 	public int statusHistorySeconds = 60;
-	public int statusHistoryDays = 7;
+	public int statusHistoryDays = 30;
 	/** Maximum sales.jsonl lines scanned per read-only sales API request. */
 	public int statusSalesMaxScan = 20000;
 	/** Maximum purchases.jsonl lines scanned per read-only purchases API request. */
@@ -333,6 +335,7 @@ public final class ClaimMapConfig {
 		auctionMinIncrementPercent = getInt("auctionMinIncrementPercent", auctionMinIncrementPercent, 1, 1000);
 		auctionAntiSnipeSeconds = getInt("auctionAntiSnipeSeconds", auctionAntiSnipeSeconds, 0, 3600);
 		marketMaxActivePerPlayer = getInt("marketMaxActivePerPlayer", marketMaxActivePerPlayer, 1, 1000);
+		marketFeePercent = getInt("marketFeePercent", marketFeePercent, 0, 100);
 		worldDirectory = props.getProperty("worldDirectory", worldDirectory).trim();
 		if (worldDirectory.isEmpty()) worldDirectory = "worlds";
 		worldScanSeconds = getInt("worldScanSeconds", worldScanSeconds, 5, 86_400);
@@ -454,7 +457,7 @@ public final class ClaimMapConfig {
 				"buyPercent", "blockedItems", "shopMaxQtyPerTx", "shopDailyBuyQty", "mailboxMaxEntries",
 				"auctionMaxActivePerPlayer", "auctionDefaultHours", "auctionMaxHours", "auctionFeePercent",
 				"auctionListFeePercent", "auctionMinIncrementPercent", "auctionAntiSnipeSeconds",
-				"marketMaxActivePerPlayer", "worldDirectory", "worldScanSeconds", "worldIdleUnloadSeconds",
+				"marketMaxActivePerPlayer", "marketFeePercent", "worldDirectory", "worldScanSeconds", "worldIdleUnloadSeconds",
 				"worldPlayerCommands", "lobbyRealTime", "lobbyTimeZone", "lobbyTimeUrl", "lobbyTimeFallbackUrl",
 				"lobbyTimeSyncSeconds", "lobbyWeather", "lobbyWeatherLatitude", "lobbyWeatherLongitude",
 				"lobbyWeatherUrl", "lobbyWeatherSyncSeconds",
@@ -504,6 +507,7 @@ public final class ClaimMapConfig {
 					case "auctionMinIncrementPercent" -> Integer.toString(auctionMinIncrementPercent);
 					case "auctionAntiSnipeSeconds" -> Integer.toString(auctionAntiSnipeSeconds);
 					case "marketMaxActivePerPlayer" -> Integer.toString(marketMaxActivePerPlayer);
+					case "marketFeePercent" -> Integer.toString(marketFeePercent);
 					case "worldDirectory" -> worldDirectory;
 					case "worldScanSeconds" -> Integer.toString(worldScanSeconds);
 					case "worldIdleUnloadSeconds" -> Integer.toString(worldIdleUnloadSeconds);
@@ -619,6 +623,7 @@ public final class ClaimMapConfig {
 		props.setProperty("auctionMinIncrementPercent", Integer.toString(auctionMinIncrementPercent));
 		props.setProperty("auctionAntiSnipeSeconds", Integer.toString(auctionAntiSnipeSeconds));
 		props.setProperty("marketMaxActivePerPlayer", Integer.toString(marketMaxActivePerPlayer));
+		props.setProperty("marketFeePercent", Integer.toString(marketFeePercent));
 		props.setProperty("worldDirectory", worldDirectory);
 		props.setProperty("worldScanSeconds", Integer.toString(worldScanSeconds));
 		props.setProperty("worldIdleUnloadSeconds", Integer.toString(worldIdleUnloadSeconds));

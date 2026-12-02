@@ -67,10 +67,24 @@ class PlayerMarketTest {
 
 		assertEquals(PlayerMarket.Result.OK, market.buy(bob, "Bob", id));
 		assertEquals(bobBefore - 250, econ.balance(bob));
-		assertEquals(aliceBefore + 250, econ.balance(alice));
+		// 5% commission (floor 12.5 -> 12) is taken from the seller.
+		assertEquals(aliceBefore + 238, econ.balance(alice));
 		assertEquals(1, mailbox.count(bob));
 		assertEquals(PlayerMarket.SOLD, market.find(id).status);
 		assertTrue(market.find(id).itemDelivered);
+	}
+
+	@Test
+	void sellingInThePlayerMarketTakesFivePercentFromTheSeller() {
+		long aliceBefore = econ.balance(alice);
+		long bobBefore = econ.balance(bob);
+		long systemBefore = econ.systemNet();
+		String id = list(alice, 1000);
+
+		assertEquals(PlayerMarket.Result.OK, market.buy(bob, "Bob", id));
+		assertEquals(bobBefore - 1000, econ.balance(bob), "buyer pays the full price");
+		assertEquals(aliceBefore + 950, econ.balance(alice), "seller receives price minus 5%");
+		assertEquals(systemBefore + 50, econ.systemNet(), "5% goes to the server");
 	}
 
 	@Test

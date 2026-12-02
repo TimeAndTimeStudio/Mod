@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Time SMP - เศรษฐกิจ</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="economy">
+<div class="wrap">
+
+<header class="topbar" id="topbar"></header>
+  <section class="block anchor" id="sales">
+    <div class="block-head"><h2>การขาย &amp; ราคา</h2><span class="muted">ประวัติการขายจริง (sales.jsonl) — อ่านอย่างเดียว</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="seg" id="sales-ranges">
+          <button type="button" data-srange="24h" class="active">24 ชม.</button>
+          <button type="button" data-srange="7d">7 วัน</button>
+          <button type="button" data-srange="30d">30 วัน</button>
+          <button type="button" data-srange="all">ทั้งหมด</button>
+        </div>
+        <div class="sales-filters">
+          <input id="sales-player" type="search" placeholder="ผู้เล่น (เว้นว่าง = ทั้งหมด)" autocomplete="off">
+          <input id="sales-item" type="search" placeholder="ไอเท็ม" autocomplete="off">
+          <button type="button" class="btn" id="sales-apply">กรอง</button>
+          <a class="btn" id="export-sales" download>Export CSV</a>
+        </div>
+      </div>
+
+      <div class="sales-kpis" id="sales-kpis">
+        <div class="sales-kpi"><span>รายการขาย</span><b id="s-tx">-</b><small id="s-tx-sub">&nbsp;</small></div>
+        <div class="sales-kpi"><span>ชิ้นที่ขาย</span><b id="s-items">-</b><small id="s-items-sub">&nbsp;</small></div>
+        <div class="sales-kpi"><span>เงินที่จ่ายให้ผู้เล่น</span><b id="s-coins">-</b><small id="s-coins-sub">&nbsp;</small></div>
+        <div class="sales-kpi"><span>ราคาเฉลี่ย / ชิ้น</span><b id="s-avg">-</b><small id="s-avg-sub">&nbsp;</small></div>
+      </div>
+
+      <div class="sales-grid">
+        <div>
+          <h3>ขายล่าสุด</h3>
+          <div class="tbl-wrap">
+            <table class="tbl" id="sales-table">
+              <thead><tr><th>เวลา</th><th>ผู้เล่น</th><th>ไอเท็ม</th><th class="num">จํานวน</th><th class="num">/ชิ้น</th><th class="num">รวม</th><th>ที่มา</th></tr></thead>
+              <tbody id="sales-body"><tr><td colspan="7" class="muted-cell">Waiting for data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>ไอเท็มที่สร้างรายได้สูงสุด</h3>
+          <div class="tbl-wrap">
+            <table class="tbl" id="sales-items-table">
+              <thead><tr><th>ไอเท็ม</th><th class="num">ชิ้น</th><th class="num">ครั้ง</th><th class="num">เงินรวม</th></tr></thead>
+              <tbody id="sales-items-body"><tr><td colspan="4" class="muted-cell">Waiting for data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="sales-chart-head" id="sales-chart">
+        <h3>กราฟราคา &amp; ปริมาณ (เลือกไอเท็ม)</h3>
+        <div class="sales-filters">
+          <select id="sales-chart-item" aria-label="เลือกไอเท็ม"></select>
+          <div class="seg" id="chart-ranges">
+            <button type="button" data-crange="1h">1 ชม.</button>
+            <button type="button" data-crange="24h" class="active">24 ชม.</button>
+            <button type="button" data-crange="7d">7 วัน</button><button type="button" data-crange="30d">30 วัน</button>
+          </div>
+        </div>
+      </div>
+      <div class="charts">
+        <div class="chart wide"><h3>ราคาขายต่อชิ้น (หลังตัวคูณ vs ราคาที่ขายได้จริง)</h3><canvas id="c-price" class="chart-canvas"></canvas></div>
+        <div class="chart"><h3>ปริมาณที่ขายได้ (ชิ้น)</h3><canvas id="c-volume" class="chart-canvas"></canvas></div>
+        <div class="chart"><h3>ตัวคูณราคา (ต่ำ = ราคาถูกลง)</h3><canvas id="c-mult" class="chart-canvas"></canvas></div>
+      </div>
+      <div class="note">
+        ตัวเลขทั้งหมดอ่านจาก <code>sales.jsonl</code> ที่บันทึกทุกครั้งที่ผู้เล่นขายของให้เซิร์ฟเวอร์ (กระเป๋า / กล่อง / GUI)
+        เงินแสดงเป็นทศนิยม 2 ตําแหน่งตามสกุลเงินของเซิร์ฟเวอร์ — ไม่แสดงพิกัดหรือข้อมูลตําแหน่งของผู้เล่น
+      </div>
+    </div>
+  </section>
+  <section class="block anchor" id="purchases">
+    <div class="block-head"><h2>การซื้อ</h2><span class="muted">ประวัติการซื้อจริง (purchases.jsonl) — ฝั่งผู้ซื้อ, อ่านอย่างเดียว</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="seg" id="purchase-ranges">
+          <button type="button" data-prange="24h" class="active">24 ชม.</button>
+          <button type="button" data-prange="7d">7 วัน</button>
+          <button type="button" data-prange="30d">30 วัน</button>
+          <button type="button" data-prange="all">ทั้งหมด</button>
+        </div>
+        <div class="sales-filters">
+          <input id="purchase-player" type="search" placeholder="ผู้ซื้อ (เว้นว่าง = ทั้งหมด)" autocomplete="off">
+          <input id="purchase-item" type="search" placeholder="ไอเท็ม" autocomplete="off">
+          <button type="button" class="btn" id="purchase-apply">กรอง</button>
+          <a class="btn" id="export-purchases" download>Export CSV</a>
+        </div>
+      </div>
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>รายการซื้อ</span><b id="p-tx">-</b><small id="p-tx-sub">&nbsp;</small></div>
+        <div class="sales-kpi"><span>ชิ้นที่ซื้อ</span><b id="p-items">-</b><small>ชิ้น</small></div>
+        <div class="sales-kpi"><span>เงินที่จ่าย</span><b id="p-spent">-</b><small>รวมทุกครั้ง</small></div>
+        <div class="sales-kpi"><span>ราคาเฉลี่ย / ชิ้น</span><b id="p-avg">-</b><small>ต่อ 1 ชิ้น</small></div>
+      </div>
+      <div class="sales-grid">
+        <div>
+          <h3>ซื้อล่าสุด</h3>
+          <div class="tbl-wrap">
+            <table class="tbl" id="purchase-table">
+              <thead><tr><th>เวลา</th><th>ผู้ซื้อ</th><th>ผู้ขาย</th><th>ไอเท็ม</th><th class="num">จํานวน</th><th class="num">/ชิ้น</th><th class="num">รวม</th><th>ที่มา</th></tr></thead>
+              <tbody id="purchase-body"><tr><td colspan="8" class="muted-cell">Waiting for data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3>ไอเท็มที่ถูกซื้อมากสุด</h3>
+          <div class="tbl-wrap">
+            <table class="tbl" id="purchase-items-table">
+              <thead><tr><th>ไอเท็ม</th><th class="num">ชิ้น</th><th class="num">ครั้ง</th><th class="num">เงินรวม</th></tr></thead>
+              <tbody id="purchase-items-body"><tr><td colspan="4" class="muted-cell">Waiting for data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <h3>ผู้ซื้อมากสุด</h3>
+        <div class="tbl-wrap" style="max-height:300px">
+          <table class="tbl" id="purchase-buyers-table">
+            <thead><tr><th>ผู้ซื้อ</th><th class="num">ชิ้น</th><th class="num">เงินที่จ่าย</th></tr></thead>
+            <tbody id="purchase-buyers-body"><tr><td colspan="3" class="muted-cell">Waiting for data...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="note">อ่านจาก <code>purchases.jsonl</code> — บันทึกหลังจ่ายเงินสําเร็จทุกครั้ง (ตลาดผู้เล่น / ร้านเซิร์ฟเวอร์ / ประมูล) ไม่นับการโอนเงินระหว่างผู้เล่น</div>
+    </div>
+  </section>
+  <section class="block anchor" id="income">
+    <div class="block-head"><h2>รายได้เซิร์ฟเวอร์</h2><span class="muted">อ่านจาก ledger.jsonl — เงินเข้า/ออกของบัญชี SYSTEM (ไม่นับการโอนระหว่างผู้เล่น)</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="seg" id="income-ranges">
+          <button type="button" data-irange="1h">1 ชม.</button>
+          <button type="button" data-irange="24h" class="active">24 ชม.</button>
+          <button type="button" data-irange="7d">7 วัน</button>
+          <button type="button" data-irange="30d">30 วัน</button>
+          <button type="button" data-irange="all">ทั้งหมด</button>
+        </div>
+        <div class="sales-filters">
+          <a class="btn" id="export-income" download>Export CSV</a>
+        </div>
+      </div>
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>รายรับ (ช่วงที่เลือก)</span><b id="inc-inflow">-</b><small>เงินเข้า SYSTEM</small></div>
+        <div class="sales-kpi"><span>รายจ่าย (ช่วงที่เลือก)</span><b id="inc-outflow">-</b><small>เงินออกจาก SYSTEM</small></div>
+        <div class="sales-kpi"><span>สุทธิช่วงที่เลือก</span><b id="inc-net">-</b><small>รายรับ − รายจ่าย</small></div>
+        <div class="sales-kpi"><span>systemNet สะสม</span><b id="inc-systemnet">-</b><small>คงเหลือของระบบทั้งหมด</small></div>
+      </div>
+      <div class="sales-grid">
+        <div>
+          <h3>รายรับ / รายจ่าย ตามช่วงเวลา</h3>
+          <canvas id="c-income" height="220"></canvas>
+        </div>
+        <div>
+          <h3>แยกตามหมวด</h3>
+          <div class="tbl-wrap" style="max-height:360px">
+            <table class="tbl" id="income-table">
+              <thead><tr><th>หมวด</th><th class="num">รายรับ</th><th class="num">รายจ่าย</th><th class="num">สุทธิ</th><th class="num">รายการ</th></tr></thead>
+              <tbody id="income-groups"><tr><td colspan="5" class="muted-cell">Waiting for data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="note">
+        <b>รายรับ</b> = เงินที่ไหลเข้าบัญชี SYSTEM เช่น ค่าธรรมเนียมประมูล ยอดขายร้าน และยอดขายของเซิร์ฟเวอร์
+        <b>รายจ่าย</b> = เงินที่ SYSTEM จ่ายออก เช่น รับซื้อของจากผู้เล่นหรือแจกเงินผ่านแอดมิน
+        <b>สุทธิ</b> = รายรับ − รายจ่าย; <b>systemNet</b> คือยอดสะสมทั้งหมดของระบบตั้งแต่เริ่มเซิร์ฟเวอร์
+        การโอนระหว่างผู้เล่นด้วยกัน (เช่น ตลาดผู้เล่น) ไม่นับเป็นรายได้เซิร์ฟเวอร์
+      </div>
+    </div>
+  </section>
+
+<div class="foot">Time SMP status dashboard &middot; public read-only &middot; admin writes require a token &middot; served by the mod's Java HttpServer</div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

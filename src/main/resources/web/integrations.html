@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Time SMP - Discord และม็อด</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="integrations">
+<div class="wrap">
+
+<header class="topbar" id="topbar"></header>
+  <section class="block anchor" id="discord">
+    <div class="block-head"><h2>Discord Bot</h2><span class="muted">สถานะแบบอ่านอย่างเดียว — ไม่มี token ถูกส่งออกมาที่หน้าเว็บ</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="muted" id="discord-meta">ยังไม่มีข้อมูล</div>
+        <span class="live-pill" id="discord-pill"><span class="dot"></span><span id="discord-state">-</span></span>
+      </div>
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>บอท</span><b id="discord-bot">-</b><small>ชื่อบัญชีบอท</small></div>
+        <div class="sales-kpi"><span>การเชื่อมต่อ</span><b id="discord-conn">-</b><small>Gateway</small></div>
+        <div class="sales-kpi"><span>ผูกบัญชีแล้ว</span><b id="discord-linked">-</b><small>คนใน discordPlayerLinks</small></div>
+        <div class="sales-kpi"><span>ทิศทางแชท</span><b id="discord-directions">-</b><small>เกม ↔ Discord</small></div>
+      </div>
+      <div class="note" id="discord-note">
+        บอททำงานเฉพาะตอนเซิร์ฟเวอร์เปิด และปิดเป็นค่าเริ่มต้นจนกว่าจะตั้ง
+        <code>discordEnabled=true</code>, <code>discordBotToken</code>, <code>discordGuildId</code>
+        และ <code>discordChatChannelId</code> ใน config
+      </div>
+    </div>
+  </section>
+  <section class="block anchor" id="mods">
+    <div class="block-head"><h2>อัปเดตม็อด (Modrinth)</h2><span class="muted">เซิร์ฟเวอร์เป็นคนถาม Modrinth เอง — เบราว์เซอร์ไม่ต่อออกนอก</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="muted" id="mods-meta">ยังไม่ได้ตรวจสอบ</div>
+        <div class="sales-filters">
+          <button type="button" class="btn" id="mods-check">ตรวจสอบเดี๋ยวนี้</button>
+        </div>
+      </div>
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>ม็อดที่ติดตั้ง</span><b id="mods-total">-</b><small>ไฟล์ .jar ใน mods/</small></div>
+        <div class="sales-kpi"><span>รู้จักบน Modrinth</span><b id="mods-found">-</b><small>จับคู่ SHA-1 ได้</small></div>
+        <div class="sales-kpi"><span>มีอัปเดต</span><b id="mods-updates">-</b><small>ใหม่กว่าที่ติดตั้ง</small></div>
+        <div class="sales-kpi"><span>ตรวจล่าสุด</span><b id="mods-checked">-</b><small id="mods-interval">&nbsp;</small></div>
+      </div>
+      <div class="tbl-wrap" style="max-height:460px">
+        <table class="tbl" id="mods-table">
+          <thead><tr><th>ม็อด</th><th>ไฟล์</th><th>ที่ติดตั้ง</th><th>ล่าสุด</th><th>สถานะ</th></tr></thead>
+          <tbody id="mods-body"><tr><td colspan="5" class="muted-cell">กด "ตรวจสอบเดี๋ยวนี้" เพื่อเริ่ม</td></tr></tbody>
+        </table>
+      </div>
+      <div class="note">เทียบ SHA-1 ของไฟล์ใน <code>mods/</code> กับ Modrinth แล้วถามรุ่นล่าสุดที่ตรงกับ <span id="mods-filter">-</span> — ไม่ดาวน์โหลดหรือแทนที่ไฟล์อัตโนมัติ</div>
+    </div>
+  </section>
+
+<div class="foot">Time SMP status dashboard &middot; public read-only &middot; admin writes require a token &middot; served by the mod's Java HttpServer</div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

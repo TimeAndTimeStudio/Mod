@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Time SMP - เกี่ยวกับ</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="about">
+<div class="wrap">
+
+<header class="topbar" id="topbar"></header>
+<section class="block anchor" id="glossary">
+    <div class="block-head"><h2>ค่าต่างๆ หมายถึงอะไร</h2><span class="muted">อธิบายแบบภาษาไทย</span></div>
+    <div class="glossary">
+      <div class="gloss-card">
+        <h3>เซิร์ฟเวอร์</h3>
+        <dl>
+          <div class="gloss-item"><dt>Players</dt><dd>จํานวนผู้เล่นที่ออนไลน์ตอนนี้ (รวมทุกโลก)</dd></div>
+          <div class="gloss-item"><dt>TPS (ticks per second)</dt><dd>ความเร็วการประมวลผลของเกม ปกติอยู่ที่ <b>20</b> ถ้าตํ่ากว่า ~19.5 แปลว่าเริ่มหน่วง/แลค ยิ่งใกล้ 20 ยิ่งลื่น</dd></div>
+          <div class="gloss-item"><dt>MSPT (ms per tick)</dt><dd>เวลาเฉลี่ยที่ใช้ต่อ 1 tick ของเซิร์ฟเวอร์ ที่ 20 TPS มีงบประมาณ <b>50&nbsp;ms</b> ต่อ tick ยิ่งน้อยยิ่งดี</dd></div>
+          <div class="gloss-item"><dt>P95 tick time</dt><dd>95% ของ tick ใช้เวลาน้อยกว่าค่านี้ ใช้ดูอาการกระตุกช่วงแย่ที่สุดที่ค่าเฉลี่ยมองไม่เห็น</dd></div>
+          <div class="gloss-item"><dt>Uptime</dt><dd>เวลาที่เซิร์ฟเวอร์ทํางานต่อเนื่องตั้งแต่เริ่ม process นี้ (รีสตาร์ทแล้วจะเริ่มนับใหม่)</dd></div>
+        </dl>
+      </div>
+
+      <div class="gloss-card">
+        <h3>เครื่องโฮสต์ &amp; ค่าไฟ</h3>
+        <dl>
+          <div class="gloss-item"><dt>Process CPU</dt><dd>CPU ที่ตัวเกม (JVM) ใช้คนเดียว <b>100% = เต็ม 1 คอร์</b> เครื่อง 4 คอร์จึงขึ้นได้ถึง 400%</dd></div>
+          <div class="gloss-item"><dt>System CPU</dt><dd>CPU ที่ทั้งเครื่องใช้ (เกม + ระบบปฏิบัติการ + อย่างอื่น) อ่านจาก <code>/proc/stat</code></dd></div>
+          <div class="gloss-item"><dt>Load average (1 / 5 / 15 นาที)</dt><dd>จํานวนโปรเซสที่รอ CPU เทียบกับจํานวนคอร์ เช่น 4 คอร์ ค่าใกล้ 4.0 คือเต็มกําลัง</dd></div>
+          <div class="gloss-item"><dt>CPU temp</dt><dd>อุณหภูมิ CPU สูงสุดที่เซนเซอร์ฮาร์ดแวร์ (coretemp) อ่านได้</dd></div>
+          <div class="gloss-item"><dt>Heap</dt><dd>หน่วยความจํา Java ที่ใช้อยู่ เทียบกับเพดานสูงสุด (พื้นที่ที่เกมและม็อดจองไว้)</dd></div>
+          <div class="gloss-item"><dt>RSS</dt><dd>RAM จริงทั้งหมดที่ process Java ใช้ (heap + native + JIT) มักสูงกว่า heap</dd></div>
+          <div class="gloss-item"><dt>RAM / Disk</dt><dd>หน่วยความจําและพื้นที่ดิสก์ที่ใช้ไป เทียบกับทั้งหมดของเครื่อง</dd></div>
+          <div class="gloss-item"><dt>Power (W, ประมาณ)</dt><dd>กําลังไฟที่คาดว่าดึงจากปลั๊ก <b>ไม่ใช่วัดจากมิเตอร์จริง</b> สูตร: <code>cpuW = idle + (TDP - idle) × CPU%</code> แล้ว <code>wallW = (cpuW + platformW) / PSU efficiency</code></dd></div>
+          <div class="gloss-item"><dt>Load level</dt><dd>ระดับภาระ Idle &rarr; Light &rarr; Normal &rarr; Busy &rarr; Heavy &rarr; Overloaded คํานวณจาก System CPU, TPS และ MSPT ยิ่งสูง = เครื่องทํางานหนักขึ้น</dd></div>
+          <div class="gloss-item"><dt>Energy วันนี้ / เดือนนี้</dt><dd>หน่วยไฟ (kWh) ที่สะสม <b>เฉพาะช่วงที่เซิร์ฟเวอร์เปิดอยู่</b> ไม่นับเวลาที่ปิดเซิร์ฟเวอร์ และบันทึกต่อเนื่องหลังรีสตาร์ท</dd></div>
+          <div class="gloss-item"><dt>Projected / วัน, / เดือน</dt><dd>คาดการณ์การใช้ไฟหากกินไฟเท่าปัจจุบันตลอด 24 ชั่วโมง หรือตลอด 30 วัน</dd></div>
+          <div class="gloss-item"><dt>Cost</dt><dd>ค่าไฟโดยประมาณ = หน่วยไฟ &times; ราคาต่อหน่วย (ค่าเริ่มต้น 4.00 บาท/kWh)</dd></div>
+        </dl>
+      </div>
+
+      <div class="gloss-card">
+        <h3>โลก (Worlds)</h3>
+        <dl>
+          <div class="gloss-item"><dt>Active worlds</dt><dd>แสดง <b>lobby</b> และ <b>main</b> เสมอ และโลกอื่น (เช่น <b>find</b>) เฉพาะตอนที่มีผู้เล่นอยู่ข้างใน โลกที่ปิด/ว่างจะถูกซ่อน</dd></div>
+          <div class="gloss-item"><dt>Players</dt><dd>ผู้เล่นที่อยู่ในโลกนั้นตอนนี้</dd></div>
+          <div class="gloss-item"><dt>MSPT / P95</dt><dd>เวลาเฉลี่ยและค่าที่ 95% ของ tick ใช้ในโลกนั้น ค่าสูงบอกว่าโลกนั้นเป็นตัวทําให้แลค</dd></div>
+          <div class="gloss-item"><dt>Chunks</dt><dd>จํานวน chunk ที่โหลดอยู่ในโลกนั้น</dd></div>
+          <div class="gloss-item"><dt>Entities</dt><dd>จํานวน entity ที่โหลดอยู่ (นับสูงสุด 20,000) ของเยอะมักทําให้ MSPT สูง</dd></div>
+        </dl>
+      </div>
+
+      <div class="gloss-card">
+        <h3>ตลาด / ราคา / รายได้</h3>
+        <dl>
+          <div class="gloss-item"><dt>ราคาต่อชิ้น (unit price)</dt><dd>เงินที่ได้หารจํานวนชิ้นของรายการขายนั้น</dd></div>
+          <div class="gloss-item"><dt>ตัวคูณราคา (multiplier)</dt><dd>ค่า 0–1 ที่ลดราคารับซื้อเมื่อขายไอเท็มเดิมซ้ํา ๆ มาก ๆ ยิ่งต่ํา = ขายได้เงินต่อชิ้นน้อยลง</dd></div>
+          <div class="gloss-item"><dt>price-history</dt><dd>บันทึกราคาและตัวคูณรายวัน เก็บ 30 วัน กราฟแสดงได้สูงสุด 30 วัน</dd></div>
+          <div class="gloss-item"><dt>คลังเซิร์ฟเวอร์</dt><dd>ของที่ผู้เล่นขายให้เซิร์ฟเวอร์ผ่าน <code>/sell</code> ถูกเก็บไว้ ไม่ทิ้งของ ไอเท็มธรรมดารวมยอดต่อชนิด</dd></div>
+          <div class="gloss-item"><dt>ลงขาย (ราคาคงที่)</dt><dd>แอดมินตั้งราคาและจํานวนจากหน้าเว็บ ใครซื้อก่อนได้ (finite stock) เงินเข้าระบบเซิร์ฟเวอร์เต็มจํานวน ไม่หักค่าธรรมเนียม</dd></div>
+          <div class="gloss-item"><dt>ลงประมูล (เซิร์ฟเวอร์)</dt><dd>ตัดของจากคลังไปเปิดประมูลในเกม ผู้เล่นประมูลแข่งกันได้ หรือกดซื้อทันที (buyout)</dd></div>
+          <div class="gloss-item"><dt>รายรับ / รายจ่าย (Income)</dt><dd>เงินเข้า/ออกของบัญชี SYSTEM จาก <code>ledger.jsonl</code>; การโอนระหว่างผู้เล่นไม่นับเป็นรายได้เซิร์ฟเวอร์</dd></div>
+          <div class="gloss-item"><dt>systemNet</dt><dd>ยอดเงินสะสมทั้งหมดที่ระบบถืออยู่ (รายรับ − รายจ่าย สะสมทุกช่วง) ใช้ตรวจความถูกต้องของเศรษฐกิจ</dd></div>
+        </dl>
+      </div>
+
+      <div class="gloss-card">
+        <h3>Discord Bot</h3>
+        <dl>
+          <div class="gloss-item"><dt>สถานะบอท</dt><dd>แสดงเฉพาะตอนเซิร์ฟเวอร์เปิด — <b>connected</b> = Gateway ต่ออยู่, <b>disabled</b> = ปิดใน config, <b>fatal</b> = token ผิดหรือ intent ไม่พอ</dd></div>
+          <div class="gloss-item"><dt>เกม → Discord</dt><dd>ข้อความแชทสาธารณะในเกมถูกส่งเข้าห้อง Discord ที่ตั้งไว้ (ไม่ส่งคำสั่ง/ข้อความส่วนตัว)</dd></div>
+          <div class="gloss-item"><dt>Discord → เกม</dt><dd>ข้อความในห้องที่ตั้งไว้ถูกส่งเข้าแชทเกม ต้องเปิด privileged intent <code>MESSAGE_CONTENT</code> ใน Discord Developer Portal</dd></div>
+          <div class="gloss-item"><dt>ผูกบัญชี (discordPlayerLinks)</dt><dd>รูปแบบ <code>discordId=ชื่อในเกม</code> คั่นด้วย comma ใช้กำหนดว่าใครใช้ <code>/skin</code> ได้และเปลี่ยนสกินของชื่อไหน</dd></div>
+          <div class="gloss-item"><dt>/sb</dt><dd>กระดานคะแนน 4 หน้าใน Discord: deaths, money, walked, sales (นับจำนวนชิ้น ไม่นับเงิน)</dd></div>
+          <div class="gloss-item"><dt>/time</dt><dd>เวลาในเกมและเวลาจริงของแต่ละโลก ไม่แสดงพิกัดหรือจุดเกิด</dd></div>
+          <div class="gloss-item"><dt>/m</dt><dd>ดูยอดเงินในเกมของบัญชี Discord ที่ผูกไว้ (ยังไม่ผูกต้องเพิ่มใน <code>discordPlayerLinks</code>)</dd></div>
+          <div class="gloss-item"><dt>/help</dt><dd>คู่มือคําสั่งทั้งหมดทั้งใน Discord และในเกม หรือ <code>/help &lt;คําสั่ง&gt;</code> เพื่อดูรายละเอียด</dd></div>
+          <div class="gloss-item"><dt>/skin url</dt><dd>เปลี่ยนสกินจากลิงก์ PNG (https, 64×64 หรือ 64×32) เฉพาะบัญชีที่ผูกไว้ มีคูลดาวน์และ audit log</dd></div>
+        </dl>
+      </div>
+
+      <div class="gloss-card">
+        <h3>ผู้เล่น</h3>
+        <dl>
+          <div class="gloss-item"><dt>World / Area / Biome</dt><dd>อยู่โลกไหน พื้นที่เขตอะไร (ถ้ามี) และไบโอมอะไร — <b>ไม่แสดงพิกัด</b></dd></div>
+          <div class="gloss-item"><dt>HP</dt><dd>เลือด เต็ม 20 (10 หัวใจ)</dd></div>
+          <div class="gloss-item"><dt>Food</dt><dd>แถบความหิว เต็ม 20</dd></div>
+          <div class="gloss-item"><dt>Saturation</dt><dd>ค่าอิ่มตัวที่ซ่อนอยู่ จะลดก่อนแถบความหิว</dd></div>
+          <div class="gloss-item"><dt>XP level</dt><dd>เลเวลประสบการณ์ของผู้เล่น</dd></div>
+          <div class="gloss-item"><dt>Ping</dt><dd>ความหน่วงเครือข่าย (มิลลิวินาที) ยิ่งน้อยยิ่งดี</dd></div>
+          <div class="gloss-item"><dt>Online / AFK</dt><dd>ระยะเวลาที่ออนไลน์ และเวลาที่ไม่ได้ขยับ/ทําอะไร</dd></div>
+          <div class="gloss-item"><dt>Activity</dt><dd>กิจกรรมล่าสุดของผู้เล่น (เดิน, ขุด, สร้าง, สู้ ฯลฯ)</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="gloss-note">
+      ค่าไฟและพลังงานเป็น <b>ค่าประมาณ</b> จาก CPU load ที่วัดได้ บวกค่าคงที่ที่ตั้งไว้ ไม่ได้อ่านจากมิเตอร์วัดไฟจริง
+      ปรับได้ที่ <code>config/timesmp/timesmp.properties</code> หมวด <code>statusPower*</code>
+    </div>
+  </section>
+  <section class="block anchor" id="how">
+    <div class="block-head"><h2>หลักการทำงานของระบบ</h2><span class="muted">ข้อมูลไหลจากเกม → ไฟล์ → หน้าเว็บ</span></div>
+    <div class="panel">
+      <ol class="steps">
+        <li><b>เก็บข้อมูลทุก tick</b> — ม็อดฟัง event ของเกม วัดเวลา tick ต่อโลก (MSPT), ผู้เล่น, chunk, entity แล้วสร้าง snapshot ใหม่ทุก ~1 วินาทีบนเธรดของเซิร์ฟเวอร์</li>
+        <li><b>อ่านค่าเครื่อง</b> — ทุก ~5 วินาที อ่าน CPU/RAM/อุณหภูมิ/ดิสก์จาก <code>/proc</code> และ <code>/sys</code> แล้วคํานวณกําลังไฟโดยประมาณจาก CPU load</li>
+        <li><b>ให้บริการผ่าน HTTP</b> — Java <code>com.sun.net.httpserver</code> เปิดพอร์ต <span class="mono">8010</span> เสิร์ฟหน้าเว็บและ API (<code>/api/status</code>, <code>/api/power</code>, <code>/api/history</code>, ไฟล์ CSV) โดยอ่านจาก snapshot ล่าสุดเท่านั้น ไม่แตะสถานะเกม</li>
+        <li><b>เก็บประวัติลงดิสก์</b> — เขียน 1 จุดต่อนาทีลง <code>status/history-YYYY-MM-DD.jsonl</code> เก็บ 30 วัน หน้าเว็บอ่านไฟล์นี้มาวาดกราฟ <b>ข้อมูลเดิมจึงยังอยู่หลังรีสตาร์ท</b></li>
+        <li><b>สะสมหน่วยไฟ</b> — บวก kWh ตามเวลาจริงที่เซิร์ฟเวอร์เปิดอยู่ และบันทึกลง <code>status/energy.json</code> ทุก 60 วินาที (โหลดกลับมาตอนเปิดเซิร์ฟเวอร์ใหม่)</li>
+        <li><b>หน้าเว็บอัปเดตเอง</b> — เบราว์เซอร์ดึง <code>/api/status</code> ทุก 2 วินาที, ดึงกราฟ/ประวัติทุก 60 วินาที ไม่ต้องรีเฟรชหน้า</li>
+      </ol>
+      <div class="gloss-note">
+        ข้อมูลสถานะเป็นแบบ <b>read-only</b> และไม่เปิดเผยพิกัดของผู้เล่น — แสดงเพียงโลก พื้นที่เขต และไบโอม
+        ส่วนการลงขาย/ประมูลของเซิร์ฟเวอร์ต้องยืนยันด้วย <b>admin token</b> (ปิดโดยค่าเริ่มต้น)
+      </div>
+    </div>
+  </section>
+
+<div class="foot">Time SMP status dashboard &middot; public read-only &middot; admin writes require a token &middot; served by the mod's Java HttpServer</div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

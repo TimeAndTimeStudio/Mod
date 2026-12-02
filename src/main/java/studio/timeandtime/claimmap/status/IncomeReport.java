@@ -256,7 +256,7 @@ public final class IncomeReport {
 	private static String classify(String reason) {
 		String base = reason == null ? "" : reason.split(":", 2)[0];
 		return switch (base) {
-			case "auction.fee", "auction.listfee" -> "fee";
+			case "auction.fee", "auction.listfee", "market.fee" -> "fee";
 			case "shop.buy" -> "shop";
 			case "auction.server_sale", "market.server_sale" -> "server";
 			case "shop.sell", "admin.give", "signup" -> "expense";

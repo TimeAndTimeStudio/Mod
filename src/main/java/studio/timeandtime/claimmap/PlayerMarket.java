@@ -270,9 +270,19 @@ public final class PlayerMarket {
 			economy.ensureAccount(seller);
 			if (!mailbox.hasCapacity(buyer, 1)) return Result.IO_ERROR;
 
+			long fee = cfg.marketFeePercent <= 0 ? 0L : Money.percentFloor(l.price, cfg.marketFeePercent);
+			long net = l.price - fee;
+			List<Move> moves = new ArrayList<>();
+			if (net > 0) {
+				moves.add(new Move(Acct.player(buyer), Acct.player(seller), net,
+						"market.sale:" + l.id, l.id));
+			}
+			if (fee > 0) {
+				moves.add(new Move(Acct.player(buyer), Acct.SYSTEM, fee,
+						"market.fee:" + l.id, l.id));
+			}
 			// Seller may be frozen but must still be paid for a sale that started.
-			TxResult r = economy.apply(List.of(new Move(Acct.player(buyer), Acct.player(seller),
-					l.price, "market.buy:" + l.id, l.id)), true);
+			TxResult r = economy.apply(moves, true);
 			if (r == TxResult.INSUFFICIENT) return Result.INSUFFICIENT;
 			if (r == TxResult.NO_ACCOUNT) return Result.NOT_FOUND;
 			if (r != TxResult.OK) return Result.IO_ERROR;
@@ -285,7 +295,7 @@ public final class PlayerMarket {
 			deliver(l, buyer);
 			save();
 			MarketNotifier n = notifier;
-			if (n != null) n.marketSale(l.seller, l.itemId, l.label, l.count, l.price, buyerName, l.id);
+			if (n != null) n.marketSale(l.seller, l.itemId, l.label, l.count, net, buyerName, l.id);
 			PurchaseTracker p = purchases;
 			if (p != null) {
 				p.record(buyer, buyerName,

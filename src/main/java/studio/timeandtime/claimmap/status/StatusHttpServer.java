@@ -30,6 +30,8 @@ public final class StatusHttpServer {
 	private static final String HTML = "text/html; charset=utf-8";
 	private static final String TEXT = "text/plain; charset=utf-8";
 	private static final String CSV = "text/csv; charset=utf-8";
+	private static final String CSS = "text/css; charset=utf-8";
+	private static final String JS = "application/javascript; charset=utf-8";
 	private static final int MAX_REQ_PER_SECOND = 20;
 
 	private final ClaimMapConfig config;
@@ -41,7 +43,9 @@ public final class StatusHttpServer {
 	private final WarehouseWriteApi warehouseWrite;
 	private final IncomeReport income;
 	private final ModrinthUpdater modrinth;
-	private final byte[] html;
+	private final byte[] css;
+	private final byte[] js;
+	private final Map<String, byte[]> pages = new HashMap<>();
 	private final Map<String, long[]> rate = new ConcurrentHashMap<>();
 
 	private HttpServer http;
@@ -75,7 +79,13 @@ public final class StatusHttpServer {
 		this.income = income;
 		this.modrinth = modrinth;
 		this.writeAuth = new WriteAuth(config, System::currentTimeMillis);
-		this.html = loadHtml(config.statusRefreshMs);
+		this.css = loadAsset("app.css", 0);
+		this.js = loadAsset("app.js", config.statusRefreshMs);
+		pages.put("index", loadAsset("index.html", 0));
+		pages.put("economy", loadAsset("economy.html", 0));
+		pages.put("market", loadAsset("market.html", 0));
+		pages.put("integrations", loadAsset("integrations.html", 0));
+		pages.put("about", loadAsset("about.html", 0));
 	}
 
 	public void start() {
@@ -143,6 +153,18 @@ public final class StatusHttpServer {
 				return;
 			}
 
+			// Shared static assets carry no secrets, so they must load even when
+			// the dashboard itself requires a token: a browser <link>/<script>
+			// request cannot append ?token=... on its own.
+			if ("/app.css".equals(path)) {
+				send(exchange, 200, CSS, css);
+				return;
+			}
+			if ("/app.js".equals(path)) {
+				send(exchange, 200, JS, js);
+				return;
+			}
+
 			if (!authorized(exchange)) {
 				send(exchange, 401, TEXT, "unauthorized");
 				return;
@@ -153,7 +175,12 @@ public final class StatusHttpServer {
 			}
 
 			switch (path) {
-				case "/", "/index.html" -> send(exchange, 200, HTML, html);
+				case "/", "/index.html", "/status.html" ->
+						send(exchange, 200, HTML, page("index"));
+				case "/economy", "/economy.html" -> send(exchange, 200, HTML, page("economy"));
+				case "/market", "/market.html" -> send(exchange, 200, HTML, page("market"));
+				case "/integrations", "/integrations.html" -> send(exchange, 200, HTML, page("integrations"));
+				case "/about", "/about.html" -> send(exchange, 200, HTML, page("about"));
 				case "/api/status" -> send(exchange, 200, JSON, collector.statusJson());
 				case "/api/power" -> send(exchange, 200, JSON, collector.powerJson());
 				case "/api/history" -> {
@@ -166,6 +193,12 @@ public final class StatusHttpServer {
 					String range = safeRange(query.get("range"));
 					sendCsv(exchange, "timesmp-history-" + range + ".csv",
 							history.historyCsv(range, parseStep(query.get("step"))));
+				}
+				case "/api/players-history.csv" -> {
+					Map<String, String> query = query(exchange);
+					String range = safeRange(query.get("range"));
+					sendCsv(exchange, "timesmp-players-history-" + range + ".csv",
+							history.playersCsv(range, parseStep(query.get("step"))));
 				}
 				case "/api/players.csv" -> sendCsv(exchange, "timesmp-players.csv",
 						StatusCsv.players(collector.snapshot()));
@@ -461,7 +494,7 @@ public final class StatusHttpServer {
 	private static String safeRange(String raw) {
 		if (raw == null) return "24h";
 		return switch (raw) {
-			case "1h", "6h", "24h", "7d" -> raw;
+			case "1h", "6h", "24h", "7d", "30d" -> raw;
 			default -> "24h";
 		};
 	}
@@ -509,7 +542,7 @@ public final class StatusHttpServer {
 		headers.set("X-Frame-Options", "DENY");
 		headers.set("Permissions-Policy", "geolocation=(), microphone=(), camera=(), payment=()");
 		headers.set("Content-Security-Policy",
-				"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+				"default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
 						+ "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
 						+ "frame-ancestors 'none'");
 		exchange.sendResponseHeaders(status, body.length);
@@ -518,18 +551,27 @@ public final class StatusHttpServer {
 		}
 	}
 
-	private static byte[] loadHtml(int refreshMs) {
-		try (InputStream in = StatusHttpServer.class.getResourceAsStream("/web/status.html")) {
+	private byte[] page(String name) {
+		byte[] body = pages.get(name);
+		return body != null ? body : MISSING_PAGE;
+	}
+
+	private static final byte[] MISSING_PAGE = ("<!doctype html><html><body><h1>Time SMP</h1>"
+			+ "<p>This page is missing from the mod jar.</p></body></html>")
+			.getBytes(StandardCharsets.UTF_8);
+
+	private static byte[] loadAsset(String name, int refreshMs) {
+		try (InputStream in = StatusHttpServer.class.getResourceAsStream("/web/" + name)) {
 			if (in != null) {
-				String html = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-				html = html.replace("__REFRESH_MS__", Integer.toString(Math.max(500, refreshMs)));
-				return html.getBytes(StandardCharsets.UTF_8);
+				String body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+				if (refreshMs > 0) {
+					body = body.replace("__REFRESH_MS__", Integer.toString(Math.max(500, refreshMs)));
+				}
+				return body.getBytes(StandardCharsets.UTF_8);
 			}
 		} catch (IOException e) {
-			ClaimMap.LOGGER.warn("[status] Could not read /web/status.html: {}", e.getMessage());
+			ClaimMap.LOGGER.warn("[status] Could not read /web/{}: {}", name, e.getMessage());
 		}
-		return "<!doctype html><html><body><h1>Time SMP</h1>"
-				.concat("<p>status.html is missing from the mod jar.</p></body></html>")
-				.getBytes(StandardCharsets.UTF_8);
+		return ("/* " + name + " is missing from the mod jar */").getBytes(StandardCharsets.UTF_8);
 	}
 }

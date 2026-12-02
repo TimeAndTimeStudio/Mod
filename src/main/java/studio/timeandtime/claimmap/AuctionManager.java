@@ -629,7 +629,7 @@ public final class AuctionManager {
 			save();
 			MarketNotifier n = notifier;
 			if (n != null) {
-				n.auctionSold(a.seller, a.serverOwned, a.itemId, a.label, a.count, price, buyerName, a.id);
+				n.auctionSold(a.seller, a.serverOwned, a.itemId, a.label, a.count, price - fee, buyerName, a.id);
 				n.auctionWon(buyer.toString(), a.itemId, a.label, a.count, price, a.id);
 			}
 			PurchaseTracker p = purchases;
@@ -727,8 +727,8 @@ public final class AuctionManager {
 		if (a.highBidder != null) {
 			a.winner = a.highBidder;
 			a.finalPrice = a.highBid;
+			long fee = a.serverOwned ? 0L : feeOf(a.highBid);
 			if (!a.paidOut) {
-				long fee = feeOf(a.highBid);
 				List<Move> payout = new ArrayList<>(a.serverOwned
 						? List.of(new Move(Acct.escrow(a.id), Acct.SYSTEM, a.highBid,
 								"auction.server_sale:" + a.id, a.id))
@@ -755,7 +755,7 @@ public final class AuctionManager {
 			save();
 			MarketNotifier notice = notifier;
 			if (notice != null) {
-				notice.auctionSold(a.seller, a.serverOwned, a.itemId, a.label, a.count, a.highBid,
+				notice.auctionSold(a.seller, a.serverOwned, a.itemId, a.label, a.count, a.highBid - fee,
 						a.highBidderName, a.id);
 				notice.auctionWon(a.highBidder, a.itemId, a.label, a.count, a.highBid, a.id);
 			}
