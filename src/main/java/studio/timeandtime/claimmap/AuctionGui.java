@@ -340,6 +340,19 @@ public final class AuctionGui {
 				container.setItem(16, b4);
 			}
 
+			if (a.buyout != null) {
+				ItemStack buyoutBtn = GuiButtons.button(
+						GuiButtons.COIN,
+						Component.literal("§6[ซื้อทันที " + Money.format(a.buyout) + " " + currency + "]"),
+						List.of(
+								Component.literal("§7กดซื้อทันทีในราคา §6" + Money.format(a.buyout) + " " + currency),
+								Component.literal("§7ไม่ต้องรอให้การประมูลจบ"),
+								Component.literal("§7ถ้ามีผู้เสนอราคาอยู่ เงินของเขาจะถูกคืนทันที")
+						)
+				);
+				container.setItem(11, buyoutBtn);
+			}
+
 			if (adminViewer) {
 				ItemStack adminClose = GuiButtons.button(
 						GuiButtons.GAVEL,
@@ -401,6 +414,16 @@ public final class AuctionGui {
 							} else {
 								sp.sendSystemMessage(Component.literal("§cไม่สามารถยกเลิกการประมูลได้: " + res));
 							}
+						}
+					} else if (!isOwner && slotIndex == 11 && a.buyout != null) {
+						AuctionManager.Result res = auctions.buyout(sp.getUUID(), sp.getGameProfile().name(), a.id);
+						if (res == AuctionManager.Result.OK) {
+							sp.sendSystemMessage(Component.literal("§aซื้อทันทีสําเร็จ! §f" + a.label
+									+ " §7ในราคา §6" + Money.format(a.buyout) + " " + currency
+									+ " §7ของจะอยู่ในกล่อง พิมพ์ /mail"));
+							open(sp, auctions, economy, currency, returnPage, returnMode);
+						} else {
+							sp.sendSystemMessage(Component.literal("§cซื้อทันทีไม่ได้: " + auctionError(res)));
 						}
 					} else if (!isOwner && slotIndex == 15 && adminViewer) {
 						AuctionManager.Result res = auctions.closeNow(a.id);

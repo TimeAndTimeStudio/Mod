@@ -226,6 +226,10 @@ public final class ClaimCommands {
 											.executes(ctx -> runAhBid(ctx.getSource(),
 													StringArgumentType.getString(ctx, "id"),
 													StringArgumentType.getString(ctx, "amount"))))))
+					.then(Commands.literal("buyout")
+							.then(Commands.argument("id", StringArgumentType.word())
+									.executes(ctx -> runAhBuyout(ctx.getSource(),
+											StringArgumentType.getString(ctx, "id")))))
 					.then(Commands.literal("cancel")
 							.then(Commands.argument("id", StringArgumentType.word())
 									.executes(ctx -> runAhCancel(ctx.getSource(),
@@ -1168,6 +1172,18 @@ public final class ClaimCommands {
 			player.sendSystemMessage(Component.literal("ต้องประมูลอย่างน้อย " + Money.format(o.minBid()) + " " + config.currencyName));
 		} else {
 			player.sendSystemMessage(Component.literal("ประมูลไม่ได้: " + auctionErrorText(o.result())));
+		}
+		return 1;
+	}
+
+	private int runAhBuyout(CommandSourceStack src, String id) {
+		ServerPlayer player = src.getPlayer();
+		if (player == null) return 0;
+		AuctionManager.Result r = auctions.buyout(player.getUUID(), player.getGameProfile().name(), id);
+		if (r == AuctionManager.Result.OK) {
+			player.sendSystemMessage(Component.literal("ซื้อทันทีสําเร็จ! ของจะอยู่ในกล่องของ พิมพ์ /mail"));
+		} else {
+			player.sendSystemMessage(Component.literal("ซื้อทันทีไม่ได้: " + auctionErrorText(r)));
 		}
 		return 1;
 	}
