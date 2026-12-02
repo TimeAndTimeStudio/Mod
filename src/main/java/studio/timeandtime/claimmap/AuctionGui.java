@@ -17,8 +17,7 @@ public final class AuctionGui {
 	public enum ViewMode {
 		ALL,
 		ITEMS,
-		CELLS,
-		SERVER
+		CELLS
 	}
 
 	private AuctionGui() {
@@ -40,7 +39,6 @@ public final class AuctionGui {
 					case ALL -> true;
 					case ITEMS -> !a.isCellAuction();
 					case CELLS -> a.isCellAuction();
-					case SERVER -> a.serverOwned;
 				})
 				.toList();
 
@@ -137,13 +135,6 @@ public final class AuctionGui {
 		);
 		container.setItem(50, allBtn);
 
-		ItemStack serverAuctionBtn = GuiButtons.button(
-				GuiButtons.SERVER_AUCTION,
-				Component.literal((mode == ViewMode.SERVER ? "§a" : "§f") + "ประมูลของเซิร์ฟเวอร์"),
-				List.of(Component.literal("§7คลิกเพื่อกรองดูเฉพาะรายการที่เซิร์ฟเวอร์ตั้งประมูล"))
-		);
-		container.setItem(52, serverAuctionBtn);
-
 		// Slot 51: Next page
 		if (curPage < maxPages - 1) {
 			ItemStack next = GuiButtons.button(
@@ -179,7 +170,6 @@ public final class AuctionGui {
 			case ALL -> "§0ตลาดประมูล (หน้า " + (curPage + 1) + "/" + maxPages + ")";
 			case ITEMS -> "§0ไอเท็มประมูล (หน้า " + (curPage + 1) + "/" + maxPages + ")";
 			case CELLS -> "§0ประมูลที่ดิน (หน้า " + (curPage + 1) + "/" + maxPages + ")";
-			case SERVER -> "§0ประมูลของเซิร์ฟเวอร์ (หน้า " + (curPage + 1) + "/" + maxPages + ")";
 		};
 
 		VirtualChestMenu.open(
@@ -208,8 +198,6 @@ public final class AuctionGui {
 						open(sp, auctions, economy, currency, curPage, mode);
 					} else if (slotIndex == 50) {
 						open(sp, auctions, economy, currency, 0, ViewMode.ALL);
-					} else if (slotIndex == 52) {
-						open(sp, auctions, economy, currency, 0, ViewMode.SERVER);
 					}
 				},
 				null
