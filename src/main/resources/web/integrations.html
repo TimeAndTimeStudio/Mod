@@ -52,7 +52,23 @@
           <tbody id="mods-body"><tr><td colspan="5" class="muted-cell">กด "ตรวจสอบเดี๋ยวนี้" เพื่อเริ่ม</td></tr></tbody>
         </table>
       </div>
-      <div class="note">เทียบ SHA-1 ของไฟล์ใน <code>mods/</code> กับ Modrinth แล้วถามรุ่นล่าสุดที่ตรงกับ <span id="mods-filter">-</span> — ไม่ดาวน์โหลดหรือแทนที่ไฟล์อัตโนมัติ</div>
+      <div class="note">เทียบ SHA-1 ของไฟล์ใน <code>mods/</code> กับ Modrinth แล้วถามรุ่นล่าสุดที่ตรงกับ <span id="mods-filter">-</span> — การตรวจสอบไม่ดาวน์โหลดหรือแทนที่ไฟล์</div>
+      <div class="update-box">
+        <div class="update-box-head">
+          <div>
+            <b>อัปเดตม็อด + ปิดเซิร์ฟเวอร์</b>
+            <div class="muted">ดาวน์โหลด <code>timesmp.jar</code> จากต้นทางที่ตั้งไว้ แทนที่ใน <code>mods/</code> (สํารองไฟล์เดิม) แล้วสั่งปิดเซิร์ฟเวอร์ให้บันทึกโลกก่อน — เจ้าของต้องสั่งเปิดใหม่เอง</div>
+          </div>
+          <button type="button" class="btn danger" id="mods-update">อัปเดต + ปิดเซิร์ฟเวอร์</button>
+        </div>
+        <div class="update-box-row">
+          <label class="update-token">โทเคนอัปเดต (ถ้าตั้ง <code>statusModUpdateToken</code>)
+            <input type="password" id="mods-update-token" autocomplete="off" placeholder="เว้นว่างได้เมื่อเข้าจาก LAN/localhost">
+          </label>
+          <div class="muted" id="mods-update-src">-</div>
+        </div>
+        <div class="admin-msg" id="mods-update-msg"></div>
+      </div>
     </div>
   </section>
 

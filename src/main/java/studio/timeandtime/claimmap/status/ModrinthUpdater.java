@@ -133,6 +133,12 @@ public final class ModrinthUpdater {
 		root.addProperty("gameVersion", gameVersion);
 		root.addProperty("loader", loader);
 		root.addProperty("error", error == null ? "" : error);
+		// "Update mod + stop server" button: the browser only needs to know
+		// where the server will download from and whether a token is required.
+		root.addProperty("updateEnabled", config.statusModUpdateEnabled);
+		root.addProperty("updateUrl", config.statusModUpdateUrl == null ? "" : config.statusModUpdateUrl);
+		root.addProperty("updateTokenRequired",
+				config.statusModUpdateToken != null && !config.statusModUpdateToken.isBlank());
 
 		JsonArray arr = new JsonArray();
 		int found = 0;

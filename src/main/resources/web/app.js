@@ -584,11 +584,15 @@
     };
   }
 
-  function setAdminMsg(text, kind) {
-    var el = $("admin-msg");
+  function setMsg(id, text, kind) {
+    var el = $(id);
     if (!el) return;
     el.textContent = text || "";
     el.className = "admin-msg" + (kind ? " " + kind : "");
+  }
+
+  function setAdminMsg(text, kind) {
+    setMsg("admin-msg", text, kind);
   }
 
   function adminPost(path, body) {
@@ -765,6 +769,17 @@
     setText("mods-checked", d.checkedAt ? fmtDateTime(d.checkedAt) : "ยังไม่เคย");
     setText("mods-interval", "ทุก " + (d.intervalHours || 6) + " ชม." + (d.autoCheck === false ? " (ปิดอัตโนมัติ)" : ""));
     setText("mods-filter", (d.loader || "fabric") + " / " + (d.gameVersion || ""));
+    var updateBtn = $("mods-update");
+    if (d.updateEnabled === false) {
+      if (updateBtn) { updateBtn.disabled = true; updateBtn.title = "ปิดใน config"; }
+      setText("mods-update-src", "ปิดปุ่มอัปเดต (statusModUpdateEnabled=false)");
+    } else if (updateBtn) {
+      updateBtn.disabled = false;
+      updateBtn.title = "";
+      setText("mods-update-src", d.updateUrl
+        ? "ต้นทาง: " + d.updateUrl + (d.updateTokenRequired ? " · ต้องใช้โทเคน" : "")
+        : "-");
+    }
     var meta = "ตรวจล่าสุด: " + (d.checkedAt ? fmtDateTime(d.checkedAt) : "ยังไม่เคย");
     if (d.refreshing) meta = "กำลังตรวจสอบกับ Modrinth...";
     else if (d.error) meta = d.error;
@@ -801,6 +816,50 @@
     } else if (modsPoll) {
       clearInterval(modsPoll); modsPoll = null;
     }
+  }
+
+  /* ---------------- mod update + stop ---------------- */
+
+  var MOD_UPDATE_TOKEN_KEY = "timesmpModUpdateToken";
+
+  function loadModsUpdateToken() {
+    var el = $("mods-update-token");
+    if (!el || el.value) return;
+    try { el.value = localStorage.getItem(MOD_UPDATE_TOKEN_KEY) || ""; } catch (e) {}
+  }
+
+  function currentModsUpdateToken() {
+    var el = $("mods-update-token");
+    var v = el ? el.value.trim() : "";
+    try {
+      if (v) localStorage.setItem(MOD_UPDATE_TOKEN_KEY, v);
+      else v = localStorage.getItem(MOD_UPDATE_TOKEN_KEY) || "";
+    } catch (e) {}
+    return v;
+  }
+
+  function doModUpdate() {
+    if (!window.confirm("อัปเดต timesmp.jar แล้วปิดเซิร์ฟเวอร์?\n\n"
+      + "- ดาวน์โหลดไฟล์ใหม่และแทนที่ mods/timesmp.jar (สํารองไฟล์เดิม)\n"
+      + "- เซิร์ฟเวอร์จะบันทึกโลกแล้วปิด ผู้เล่นจะหลุด\n"
+      + "- ต้องสั่งเปิดเซิร์ฟเวอร์ใหม่เองด้วย ./run.sh")) return;
+    var btn = $("mods-update");
+    var oldLabel = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "กําลังอัปเดต..."; }
+    setMsg("mods-update-msg", "กําลังดาวน์โหลดและตรวจสอบไฟล์...", "");
+    adminPost("/api/mods/update", { confirm: "update-and-stop", token: currentModsUpdateToken() }).then(function (d) {
+      if (d.status === 200 && d.body && d.body.ok) {
+        var kb = Math.round((d.body.bytes || 0) / 1024);
+        setMsg("mods-update-msg", (d.body.message || "อัปเดตแล้ว") + " (ไฟล์ " + kb + " KB)", "ok");
+        if (btn) btn.textContent = "กําลังปิดเซิร์ฟเวอร์...";
+      } else {
+        setMsg("mods-update-msg", adminError(d) + (d.body && d.body.message ? " — " + d.body.message : ""), "err");
+        if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
+      }
+    }).catch(function () {
+      setMsg("mods-update-msg", "เชื่อมต่อไม่สําเร็จ", "err");
+      if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
+    });
   }
 
   /* ---------------- income ---------------- */
@@ -1376,6 +1435,8 @@
   if (admRefresh) admRefresh.addEventListener("click", fetchListings);
   var modsCheck = $("mods-check");
   if (modsCheck) modsCheck.addEventListener("click", function () { fetchMods(true); });
+  var modsUpdate = $("mods-update");
+  if (modsUpdate) modsUpdate.addEventListener("click", doModUpdate);
 
   var whBody = $("warehouse-body");
   if (whBody) whBody.addEventListener("click", function (e) {
@@ -1487,6 +1548,7 @@
     } else if (PAGE === "integrations") {
       fetchDiscord();
       fetchMods();
+      loadModsUpdateToken();
       setInterval(fetchDiscord, 15000);
       setInterval(function () { fetchMods(false); }, 300000);
     }

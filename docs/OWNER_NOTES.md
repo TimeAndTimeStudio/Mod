@@ -56,3 +56,24 @@
 - **การจัดเก็บข้อมูลแบบ JSON:** ข้อมูลทั้งหมด (บัญชี, โฉนด, เศรษฐกิจ, ตลาดประมูล, กล่องพัสดุ) ถูกจัดเก็บในโฟลเดอร์ `config/timesmp/` ในรูปแบบไฟล์ JSON ที่สามารถสำรองข้อมูลได้อย่างง่ายดาย
 - **รหัสผ่าน PBKDF2:** รหัสผ่านผู้เล่นผ่านการแฮชแบบ PBKDF2 ป้องกันการรั่วไหล
 - **การสั่งรีโหลดข้อมูล:** ผู้ดูแลระบบสามารถใช้คำสั่ง `/timesmp reload` เพื่อโหลดข้อมูลการตั้งค่าและโฉนดที่ดินใหม่โดยไม่ต้องรีสตาร์ทเซิร์ฟเวอร์
+
+---
+
+## 5. Performance, `run.sh` และการอัปเดตม็อด
+
+### Heap / JVM
+- `run.sh` ใช้ `XMS=4G XMX=5G` (ค่าเริ่มต้น) พร้อม Aikar G1 flags — แยก heap ให้ OS เหลือ headroom
+- แก้ได้ด้วย `XMS=6G XMX=6G ./run.sh` หรือแก้ค่าในไฟล์
+- อย่าใช้ `-Xms` เท่ากับ `-Xmx` บนเครื่อง RAM 8GB เพราะเคยทําให้ kernel OOM-kill ตัวเซิร์ฟเวอร์
+- หลังบิลด์ควรสั่ง `./gradlew --stop` เพื่อคืนแรมของ Gradle daemon (หรือใช้ `deploy.sh` ที่ใช้ `--no-daemon`)
+
+### I/O และโลก
+- `server.properties`: `sync-chunk-writes=false`
+- `timesmp.properties`: `worldIdleUnloadSeconds=300`, `worldScanSeconds=30`
+- โลก `lobby` ถูกข้ามจากการ unload อัตโนมัติเสมอ
+
+### อัปเดตม็อด + ปิดเซิร์ฟเวอร์จากหน้าเว็บ
+- หน้า `/integrations` → ปุ่ม "อัปเดต + ปิดเซิร์ฟเวอร์"
+- ดาวน์โหลดจาก `statusModUpdateUrl` (ค่าเริ่มต้น = GitHub release `latest/timesmp.jar`), ตรวจ `fabric.mod.json` ว่าเป็น Time SMP, สํารองเป็น `timesmp.jar.bak-update-<เวลา>`, แทนที่แบบ atomic แล้วสั่งปิดเซิร์ฟเวอร์ (บันทึกโลกก่อน)
+- ตั้ง `statusModUpdateToken` เมื่อเปิดเว็บสาธารณะ; ถ้าไม่ตั้ง ปุ่มรับเฉพาะ localhost/LAN
+- หลังเซิร์ฟเวอร์ปิด ให้สั่ง `./run.sh` (หรือ `tmux new-session -d -s mc './run.sh'`) เพื่อโหลดม็อดใหม่

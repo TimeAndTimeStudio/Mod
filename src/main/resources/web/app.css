@@ -121,6 +121,9 @@
     box-shadow: 0 6px 18px rgba(91,140,255,.30);
   }
   .btn.accent:hover { filter: brightness(1.08); }
+  .btn.danger { color: #ffd7d7; border-color: rgba(239,107,107,.55); background: rgba(239,107,107,.12); }
+  .btn.danger:hover { color: #fff; border-color: #ef6b6b; background: rgba(239,107,107,.20); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
   .seg {
     display: inline-flex; gap: 2px; padding: 3px;
     background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
@@ -320,6 +323,24 @@
   .admin-msg.err { color: var(--bad, #ef6b6b); }
   .mod-ok { color: var(--good, #3ddc97); }
   .mod-update { color: var(--warn, #f4c44e); font-weight: 600; }
+  .update-box {
+    margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .update-box-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap;
+  }
+  .update-box-head b { font-size: 13px; }
+  .update-box-row {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap;
+  }
+  .update-token { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+  .update-token input {
+    font: inherit; font-size: 12px; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line-strong); border-radius: 8px; padding: 7px 10px; min-width: 240px;
+  }
   .btn-mini { padding: 3px 9px; font-size: 11px; border-radius: 8px; cursor: pointer; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); }
   .btn-mini:hover { border-color: var(--accent); }
   .btn-mini.danger { color: #ef6b6b; }

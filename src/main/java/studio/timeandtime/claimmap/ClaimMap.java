@@ -13,6 +13,7 @@ import studio.timeandtime.claimmap.status.MarketWebApi;
 import studio.timeandtime.claimmap.status.WarehouseWriteApi;
 import studio.timeandtime.claimmap.status.IncomeReport;
 import studio.timeandtime.claimmap.status.ModrinthUpdater;
+import studio.timeandtime.claimmap.status.ModUpdateService;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -152,6 +153,7 @@ public class ClaimMap implements ModInitializer {
 	private StatusCollector statusCollector;
 	private StatusHttpServer statusHttpServer;
 	private ModrinthUpdater modrinthUpdater;
+	private ModUpdateService modUpdateService;
 	private AuthGate authGate;
 	private ScheduledExecutorService backupExecutor;
 	private ScheduledExecutorService priceExecutor;
@@ -292,11 +294,19 @@ public class ClaimMap implements ModInitializer {
 				net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("mods"),
 				config.dataDir().resolve("status"), config,
 				config.statusModrinthGameVersion, config.statusModrinthLoader);
+		modUpdateService = new ModUpdateService(config,
+				net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("mods"),
+				() -> {
+					MinecraftServer running = server;
+					if (running != null) {
+						running.executeIfPossible(() -> running.halt(false));
+					}
+				});
 		statusHttpServer = new StatusHttpServer(config, statusCollector, statusHistory,
 				new MarketWebApi(config, salesTracker, priceHistory, warehouse, serverMarket, auctions, noticeStore, purchasesTracker), audit,
 				new WarehouseWriteApi(warehouseAdmin, config),
 				new IncomeReport(config.dataDir(), config, System::currentTimeMillis, economy::systemNet),
-				modrinthUpdater);
+				modrinthUpdater, modUpdateService);
 
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			this.server = server;

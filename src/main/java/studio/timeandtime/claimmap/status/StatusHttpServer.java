@@ -43,6 +43,7 @@ public final class StatusHttpServer {
 	private final WarehouseWriteApi warehouseWrite;
 	private final IncomeReport income;
 	private final ModrinthUpdater modrinth;
+	private final ModUpdateService modUpdate;
 	private final byte[] css;
 	private final byte[] js;
 	private final Map<String, byte[]> pages = new HashMap<>();
@@ -70,6 +71,12 @@ public final class StatusHttpServer {
 	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
 	                        MarketWebApi market, AuditLog audit, WarehouseWriteApi warehouseWrite,
 	                        IncomeReport income, ModrinthUpdater modrinth) {
+		this(config, collector, history, market, audit, warehouseWrite, income, modrinth, null);
+	}
+
+	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
+	                        MarketWebApi market, AuditLog audit, WarehouseWriteApi warehouseWrite,
+	                        IncomeReport income, ModrinthUpdater modrinth, ModUpdateService modUpdate) {
 		this.config = config;
 		this.collector = collector;
 		this.history = history;
@@ -78,6 +85,7 @@ public final class StatusHttpServer {
 		this.warehouseWrite = warehouseWrite;
 		this.income = income;
 		this.modrinth = modrinth;
+		this.modUpdate = modUpdate;
 		this.writeAuth = new WriteAuth(config, System::currentTimeMillis);
 		this.css = loadAsset("app.css", 0);
 		this.js = loadAsset("app.js", config.statusRefreshMs);
@@ -374,6 +382,19 @@ public final class StatusHttpServer {
 				send(exchange, 200, JSON, "{\"ok\":true,\"actor\":\"" + jsonEscape(actor)
 						+ "\",\"at\":" + System.currentTimeMillis() + "}");
 			}
+			case "/api/mods/update" -> {
+				ModUpdateService service = modUpdate;
+				if (service == null) {
+					auditWrite(action, path, ip, false, "mod updater disabled");
+					send(exchange, 503, JSON, "{\"ok\":false,\"message\":\"mod updater disabled\"}");
+					break;
+				}
+				ModUpdateService.Reply reply = service.handle(body, ip);
+				boolean ok = reply.status() / 100 == 2;
+				auditWrite(action, path, ip, ok, ok ? null : "mod update failed");
+				send(exchange, reply.status(), JSON, reply.json());
+				break;
+			}
 			default -> {
 				WarehouseWriteApi api = warehouseWrite;
 				WarehouseWriteApi.Reply reply = api == null ? null : api.handle(path, body, actor, ip);
@@ -442,6 +463,7 @@ public final class StatusHttpServer {
 
 	private static String writeAction(String path) {
 		if ("/api/admin/ping".equals(path)) return "web.ping";
+		if ("/api/mods/update".equals(path)) return "web.mods.update";
 		if (path.startsWith("/api/warehouse/")) {
 			String tail = path.substring("/api/warehouse/".length()).replaceAll("[^A-Za-z0-9_-]", "");
 			return "web.warehouse." + (tail.isEmpty() ? "unknown" : tail);

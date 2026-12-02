@@ -28,7 +28,9 @@
 ./gradlew build -Pminecraft_version=26.2 -Pfabric_api_version=0.161.0+26.2
 ```
 
-ไฟล์ Jar ที่ได้จะอยู่ที่ `build/libs/timesmp-mc<version>-1.0.0.jar`
+ไฟล์ Jar ที่ได้จะอยู่ที่ `build/libs/timesmp.jar`
+
+ดีพลอยขึ้นเซิร์ฟเวอร์ที่รันอยู่ในเครื่องนี้ด้วย `./deploy.sh` (บิลด์ → หยุดเซิร์ฟเวอร์ → สํารอง jar เดิม → วางไฟล์ใหม่ → เปิดใหม่ → รอ `/healthz`) ใช้ `SKIP_BUILD=1 ./deploy.sh` เมื่อต้องการใช้ไฟล์ที่บิลด์ไว้แล้ว
 
 ---
 
@@ -36,7 +38,8 @@
 
 1. นำไฟล์ `timesmp.jar` ไปวางในโฟลเดอร์ `mods/` ของเซิร์ฟเวอร์ Fabric
 2. เริ่มต้นรันเซิร์ฟเวอร์เพื่อสร้างการตั้งค่าเริ่มต้นที่ `config/timesmp/timesmp.properties`
-3. Resource Pack (ฟอนต์ภาษาไทย/ไอคอนปุ่ม) ส่งผ่าน HTTPS จาก GitHub Release `latest` — ตั้งค่าใน `server.properties` ด้วย `resource-pack=` (หรือใช้ `setup.sh` ซึ่งจัดการให้อัตโนมัติ) ม็อดไม่เปิดพอร์ตเว็บใด ๆ
+3. Resource Pack (ฟอนต์ภาษาไทย/ไอคอนปุ่ม) ส่งผ่าน HTTPS จาก GitHub Release `latest` — ตั้งค่าใน `server.properties` ด้วย `resource-pack=` (หรือใช้ `setup.sh` ซึ่งจัดการให้อัตโนมัติ)
+4. ม็อดเปิดเว็บสถานะ read-only ที่ `0.0.0.0:8010` ด้วย Java `com.sun.net.httpserver` ในตัว (ไม่มี nginx/Node) — ปิดได้ด้วย `statusWebEnabled=false`
 
 ### `setup.sh` จัดการให้อัตโนมัติ
 
@@ -44,7 +47,28 @@
 - โหลดม็อดสร้างโลกสำหรับโลกหลัก (lithostitched + tectonic) สำหรับ 26.3
 - โหลดม็อดเสริม (sit + otterlib) สำหรับ 26.3
 - โหลดโลก `lobby` จาก `world-lobby-2026-11-17.zip` ไปวางที่ `worlds/lobby` และล้างข้อมูลผู้เล่นทั้งหมด (player data / advancements / stats)
-- สร้าง `run.sh` ให้เลือกแรมได้
+- สร้าง `run.sh` พร้อม Aikar G1 flags และแยก heap (`Xms` ~2/3 ของ `Xmx`) ให้เหลือแรมให้ OS
+- เขียน `server.properties` ด้วย `sync-chunk-writes=false` (ลด I/O stall) และค่าอื่นของ Time SMP
+- ใช้ Java 25+ (ตรงกับ `build.gradle` release = 25) และติดตั้งให้อัตโนมัติผ่าน dnf เมื่อยังไม่มี
+
+### อัปเดตม็อดจากหน้าเว็บ (ไม่ต้อง SSH)
+
+หน้า `/integrations` → "อัปเดตม็อด + ปิดเซิร์ฟเวอร์" จะให้เซิร์ฟเวอร์ดาวน์โหลด `timesmp.jar` จากต้นทางที่ตั้งไว้ ตรวจว่าเป็นม็อด Time SMP จริง สํารองไฟล์เดิม แล้วแทนที่ `mods/timesmp.jar` จากนั้นสั่งปิดเซิร์ฟเวอร์ (บันทึกโลกก่อน) — เจ้าของสั่งเปิดใหม่เองด้วย `./run.sh`
+
+| ตัวแปร | ค่ามาตรฐาน | คําอธิบาย |
+| :--- | :--- | :--- |
+| `statusModUpdateEnabled` | `true` | เปิด/ปิดปุ่มอัปเดต |
+| `statusModUpdateUrl` | `.../releases/download/latest/timesmp.jar` | ต้นทาง รองรับ `https://` หรือ `file:/path` (เช่นไฟล์จาก `build/libs/timesmp.jar`) |
+| `statusModUpdateToken` | ว่าง | ถ้าตั้ง ต้องกรอกโทเคนในหน้าเว็บ; แนะนําตั้งเมื่อเปิดเว็บสาธารณะ |
+| `statusModUpdateTimeoutSeconds` | `60` | เวลาดาวน์โหลดสูงสุด |
+
+> ถ้าไม่ได้ตั้งโทเคน ปุ่มจะรับเฉพาะคำขอจาก localhost/LAN เท่านั้น เพื่อกันคนนอกสั่งปิดเซิร์ฟเวอร์
+
+### ค่า performance ที่สําคัญ
+
+- `run.sh`: `-Xms4G -Xmx5G` + Aikar G1 flags (ปรับได้ด้วย `XMS=`/`XMX=`)
+- `server.properties`: `sync-chunk-writes=false`
+- `config/timesmp/timesmp.properties`: `worldIdleUnloadSeconds=300` (โลกที่ไม่ใช่ lobby จะถูก unload เมื่อว่าง 5 นาที), `worldScanSeconds=30`
 
 ### PvP ในเขตที่ดิน
 

@@ -74,7 +74,7 @@ public final class ClaimMapConfig {
 	/** How often the worlds folder is rescanned while the server runs. */
 	public int worldScanSeconds = 30;
 	/** Idle time before an empty loaded world is unloaded; 0 keeps it loaded. */
-	public int worldIdleUnloadSeconds = 0;
+	public int worldIdleUnloadSeconds = 300;
 	/** Expose one short command per discovered world, e.g. /adventure. */
 	public boolean worldPlayerCommands = true;
 	/** Drive the lobby clock from an external web time source instead of the host clock. */
@@ -161,6 +161,20 @@ public final class ClaimMapConfig {
 	public String statusModrinthLoader = "fabric";
 	/** Per-request timeout for Modrinth calls. */
 	public int statusModrinthTimeoutSeconds = 20;
+
+	/**
+	 * Dashboard "update mod + stop server" button. The server downloads
+	 * {@link #statusModUpdateUrl} (an {@code https://} URL or a
+	 * {@code file:/absolute/path}), verifies that it is a Time SMP Fabric jar,
+	 * backs up the old jar, replaces {@code mods/timesmp.jar}, then stops the
+	 * server so the owner can start it again and load the new build.
+	 */
+	public boolean statusModUpdateEnabled = true;
+	public String statusModUpdateUrl = "https://github.com/TimeAndTimeStudio/Mod/releases/download/latest/timesmp.jar";
+	/** When set, {@code POST /api/mods/update} must send this token (needed on a public dashboard). */
+	public String statusModUpdateToken = "";
+	/** Download timeout for the update source. */
+	public int statusModUpdateTimeoutSeconds = 60;
 
 	/** Discord bridge (off by default: token + guild + channel must be set). */
 	public boolean discordEnabled = false;
@@ -406,6 +420,10 @@ public final class ClaimMapConfig {
 		statusModrinthLoader = props.getProperty("statusModrinthLoader", statusModrinthLoader).trim();
 		if (statusModrinthLoader.isEmpty()) statusModrinthLoader = "fabric";
 		statusModrinthTimeoutSeconds = getInt("statusModrinthTimeoutSeconds", statusModrinthTimeoutSeconds, 3, 120);
+		statusModUpdateEnabled = getBool("statusModUpdateEnabled", statusModUpdateEnabled);
+		statusModUpdateUrl = props.getProperty("statusModUpdateUrl", statusModUpdateUrl).trim();
+		statusModUpdateToken = props.getProperty("statusModUpdateToken", statusModUpdateToken).trim();
+		statusModUpdateTimeoutSeconds = getInt("statusModUpdateTimeoutSeconds", statusModUpdateTimeoutSeconds, 10, 600);
 		discordEnabled = getBool("discordEnabled", discordEnabled);
 		discordBotToken = props.getProperty("discordBotToken", discordBotToken).trim();
 		discordGuildId = props.getProperty("discordGuildId", discordGuildId).trim();
@@ -480,6 +498,8 @@ public final class ClaimMapConfig {
 				"statusMarketHistoryDays",
 				"statusModrinthEnabled", "statusModrinthCheckHours", "statusModrinthAutoCheck",
 				"statusModrinthGameVersion", "statusModrinthLoader", "statusModrinthTimeoutSeconds",
+				"statusModUpdateEnabled", "statusModUpdateUrl", "statusModUpdateToken",
+				"statusModUpdateTimeoutSeconds",
 				"warehouseAggregatePlain", "warehouseShardMaxEntries",
 				"chatNotifyMarket", "chatNotifyOutbid", "webNotifyServerSales",
 				"chatNotifyThrottleSeconds", "marketNoticeKeepDays",
@@ -564,6 +584,10 @@ public final class ClaimMapConfig {
 					case "statusModrinthGameVersion" -> statusModrinthGameVersion;
 					case "statusModrinthLoader" -> statusModrinthLoader;
 					case "statusModrinthTimeoutSeconds" -> Integer.toString(statusModrinthTimeoutSeconds);
+					case "statusModUpdateEnabled" -> Boolean.toString(statusModUpdateEnabled);
+					case "statusModUpdateUrl" -> statusModUpdateUrl;
+					case "statusModUpdateToken" -> statusModUpdateToken;
+					case "statusModUpdateTimeoutSeconds" -> Integer.toString(statusModUpdateTimeoutSeconds);
 					case "warehouseAggregatePlain" -> Boolean.toString(warehouseAggregatePlain);
 					case "warehouseShardMaxEntries" -> Integer.toString(warehouseShardMaxEntries);
 					case "chatNotifyMarket" -> Boolean.toString(chatNotifyMarket);
@@ -674,6 +698,10 @@ public final class ClaimMapConfig {
 		props.setProperty("statusModrinthGameVersion", statusModrinthGameVersion);
 		props.setProperty("statusModrinthLoader", statusModrinthLoader);
 		props.setProperty("statusModrinthTimeoutSeconds", Integer.toString(statusModrinthTimeoutSeconds));
+		props.setProperty("statusModUpdateEnabled", Boolean.toString(statusModUpdateEnabled));
+		props.setProperty("statusModUpdateUrl", statusModUpdateUrl);
+		props.setProperty("statusModUpdateToken", statusModUpdateToken);
+		props.setProperty("statusModUpdateTimeoutSeconds", Integer.toString(statusModUpdateTimeoutSeconds));
 		props.setProperty("discordEnabled", Boolean.toString(discordEnabled));
 		props.setProperty("discordBotToken", discordBotToken);
 		props.setProperty("discordGuildId", discordGuildId);
