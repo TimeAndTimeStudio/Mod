@@ -182,6 +182,11 @@ public final class ClaimMapConfig {
 	public int discordSkinCooldownSeconds = 30;
 	public int discordSkinMaxBytes = 23_552;
 	public String discordSkinAllowedHosts = "";
+	/** When true, game chat is mirrored through per-player webhooks so each
+	 * message shows the player's name and skin instead of the bot. */
+	public boolean discordWebhookChat = true;
+	/** Prefix used to name the per-player webhooks in the channel. */
+	public String discordWebhookNamePrefix = "TimeSMP";
 
 	/** Aggregate plain (no-NBT) warehouse items per itemId (option A). */
 	public boolean warehouseAggregatePlain = true;
@@ -412,6 +417,8 @@ public final class ClaimMapConfig {
 		discordSkinCooldownSeconds = getInt("discordSkinCooldownSeconds", discordSkinCooldownSeconds, 0, 86_400);
 		discordSkinMaxBytes = getInt("discordSkinMaxBytes", discordSkinMaxBytes, 1_024, 1_048_576);
 		discordSkinAllowedHosts = props.getProperty("discordSkinAllowedHosts", discordSkinAllowedHosts).trim();
+		discordWebhookChat = getBool("discordWebhookChat", discordWebhookChat);
+		discordWebhookNamePrefix = props.getProperty("discordWebhookNamePrefix", discordWebhookNamePrefix).trim();
 		warehouseAggregatePlain = getBool("warehouseAggregatePlain", warehouseAggregatePlain);
 		warehouseShardMaxEntries = getInt("warehouseShardMaxEntries", warehouseShardMaxEntries, 1_000, 10_000_000);
 		chatNotifyMarket = getBool("chatNotifyMarket", chatNotifyMarket);
@@ -679,6 +686,8 @@ public final class ClaimMapConfig {
 		props.setProperty("discordSkinCooldownSeconds", Integer.toString(discordSkinCooldownSeconds));
 		props.setProperty("discordSkinMaxBytes", Integer.toString(discordSkinMaxBytes));
 		props.setProperty("discordSkinAllowedHosts", discordSkinAllowedHosts);
+		props.setProperty("discordWebhookChat", Boolean.toString(discordWebhookChat));
+		props.setProperty("discordWebhookNamePrefix", discordWebhookNamePrefix);
 		props.setProperty("warehouseAggregatePlain", Boolean.toString(warehouseAggregatePlain));
 		props.setProperty("warehouseShardMaxEntries", Integer.toString(warehouseShardMaxEntries));
 		props.setProperty("chatNotifyMarket", Boolean.toString(chatNotifyMarket));

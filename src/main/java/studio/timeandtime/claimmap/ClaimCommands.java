@@ -130,6 +130,12 @@ public final class ClaimCommands {
 			dispatcher.register(Commands.literal("bal").requires(src -> src.getPlayer() != null)
 					.executes(ctx -> runBal(ctx.getSource())));
 
+			dispatcher.register(Commands.literal("m").requires(src -> src.getPlayer() != null)
+					.executes(ctx -> runMoney(ctx.getSource(), null))
+					.then(Commands.argument("player", StringArgumentType.word())
+							.executes(ctx -> runMoney(ctx.getSource(),
+									StringArgumentType.getString(ctx, "player")))));
+
 			dispatcher.register(Commands.literal("sb")
 					.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_DEATHS))
 					.then(Commands.literal("deaths")
@@ -583,6 +589,33 @@ public final class ClaimCommands {
 		economy.ensureAccount(player.getUUID());
 		player.sendSystemMessage(Component.literal("ยอดเงิน: " + Money.format(economy.balance(player.getUUID()))
 				+ " " + config.currencyName));
+		return 1;
+	}
+
+	/**
+	 * {@code /m} — show the balance of the player who ran it, or of another
+	 * named player. Mirrors the money page of {@code /sb} in chat form.
+	 */
+	private int runMoney(CommandSourceStack src, String target) {
+		ServerPlayer player = src.getPlayer();
+		if (player == null) return 0;
+		if (economy.isDisabled()) {
+			player.sendSystemMessage(Component.literal("ระบบเงินถูกปิดชั่วคราว กรุณาแจ้งแอดมิน"));
+			return 0;
+		}
+		if (target == null || target.isBlank()) {
+			economy.ensureAccount(player.getUUID());
+			player.sendSystemMessage(Component.literal("ยอดเงินของคุณ: "
+					+ Money.format(economy.balance(player.getUUID())) + " " + config.currencyName));
+			return 1;
+		}
+		Optional<UUID> uuid = accounts.anyUuidOf(target);
+		if (uuid.isEmpty()) {
+			player.sendSystemMessage(Component.literal("ไม่พบผู้เล่นชื่อ " + target));
+			return 0;
+		}
+		player.sendSystemMessage(Component.literal("ยอดเงินของ " + target + ": "
+				+ Money.format(economy.balance(uuid.get())) + " " + config.currencyName));
 		return 1;
 	}
 

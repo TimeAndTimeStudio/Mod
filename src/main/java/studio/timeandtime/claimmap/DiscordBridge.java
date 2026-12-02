@@ -8,8 +8,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import studio.timeandtime.claimmap.skin.SkinAvatarRenderer;
 import studio.timeandtime.claimmap.skin.SkinRestorerService;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -17,8 +20,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -43,8 +49,10 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 	private final DiscordGateway gateway;
 	private final SkinUrlGuard skinGuard;
 	private final ScheduledExecutorService worker;
-	private final ArrayBlockingQueue<String> outbound;
+	private final ArrayBlockingQueue<ChatMessage> outbound;
 	private final Map<String, Long> skinCooldowns = new ConcurrentHashMap<>();
+	private final Map<String, CompletableFuture<Webhook>> webhookCache = new ConcurrentHashMap<>();
+	private final Map<String, Long> avatarStamps = new ConcurrentHashMap<>();
 
 	private volatile String state = "disabled";
 	private volatile String lastError = "";
@@ -82,14 +90,21 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 	) {
 	}
 
+	/** A chat line that came from a player in game. */
+	public record ChatMessage(String player, String text) {
+	}
+
+	/** A channel webhook bound to one player (name + skin avatar). */
+	private record Webhook(String id, String token) {
+	}
+
 	public void register() {
 		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {
 			if (sender == null || !config.discordEnabled || !config.discordBridgeGameToDiscord) return;
 			if (message == null || message.signedContent() == null) return;
 			String text = message.signedContent();
 			if (text.isBlank()) return;
-			String name = sender.getScoreboardName();
-			enqueue("**" + escape(name) + "** › " + escape(text));
+			enqueue(new ChatMessage(sender.getScoreboardName(), text));
 		});
 	}
 
@@ -126,7 +141,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 				config.discordLinksById().size());
 	}
 
-	private void enqueue(String message) {
+	private void enqueue(ChatMessage message) {
 		if (!outbound.offer(message)) {
 			outbound.poll();
 			outbound.offer(message);
@@ -136,12 +151,131 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 	private void pumpOutbound() {
 		try {
 			if (!"connected".equals(state)) return;
-			String message = outbound.poll();
+			ChatMessage message = outbound.poll();
 			if (message == null) return;
-			rest.sendMessage(config.discordChatChannelId, message);
+			deliver(message);
 		} catch (RuntimeException e) {
 			ClaimMap.LOGGER.warn("[timesmp] Discord outbound pump failed: {}", e.getMessage());
 		}
+	}
+
+	/**
+	 * Mirrors one in-game chat line. With webhooks enabled each player gets
+	 * their own webhook so the message appears under the player's name and
+	 * skin; otherwise it falls back to an ordinary bot message.
+	 */
+	private void deliver(ChatMessage message) {
+		if (!config.discordWebhookChat || config.discordChatChannelId.isBlank()) {
+			sendAsBot(message);
+			return;
+		}
+		ensureWebhook(message.player()).thenCompose(webhook -> {
+			if (webhook == null) {
+				return sendAsBot(message);
+			}
+			JsonObject payload = new JsonObject();
+			payload.addProperty("content", message.text());
+			payload.addProperty("username", webhookUsername(message.player()));
+			JsonObject mentions = new JsonObject();
+			mentions.add("parse", new JsonArray());
+			payload.add("allowed_mentions", mentions);
+			return rest.executeWebhook(webhook.id(), webhook.token(), payload);
+		});
+	}
+
+	private CompletableFuture<JsonObject> sendAsBot(ChatMessage message) {
+		return rest.sendMessage(config.discordChatChannelId,
+				"**" + escape(message.player()) + "** › " + escape(message.text()));
+	}
+
+	private CompletableFuture<Webhook> ensureWebhook(String player) {
+		if (player == null || player.isBlank()) return CompletableFuture.completedFuture(null);
+		String key = player.toLowerCase(Locale.ROOT);
+		CompletableFuture<Webhook> cached = webhookCache.get(key);
+		if (cached != null && !(cached.isDone() && cached.getNow(null) == null)) return cached;
+		CompletableFuture<Webhook> future = resolveWebhook(key, player);
+		webhookCache.put(key, future);
+		future.whenComplete((webhook, error) -> {
+			if (webhook == null) webhookCache.remove(key, future);
+		});
+		return future;
+	}
+
+	private CompletableFuture<Webhook> resolveWebhook(String key, String player) {
+		String channelId = config.discordChatChannelId;
+		String wanted = webhookName(player);
+		return rest.listChannelWebhooks(channelId).thenCompose(list -> {
+			if (list != null) {
+				for (JsonElement element : list) {
+					if (!element.isJsonObject()) continue;
+					JsonObject hook = element.getAsJsonObject();
+					if (!wanted.equals(string(hook, "name"))) continue;
+					String id = string(hook, "id");
+					String token = string(hook, "token");
+					if (id.isBlank() || token.isBlank()) continue;
+					Webhook existing = new Webhook(id, token);
+					return refreshAvatar(key, player, existing).thenApply(unused -> existing);
+				}
+			}
+			return rest.createChannelWebhook(channelId, wanted).thenCompose(created -> {
+				if (created == null) return CompletableFuture.completedFuture(null);
+				String id = string(created, "id");
+				String token = string(created, "token");
+				if (id.isBlank() || token.isBlank()) return CompletableFuture.completedFuture(null);
+				Webhook fresh = new Webhook(id, token);
+				return refreshAvatar(key, player, fresh).thenApply(unused -> fresh);
+			});
+		}).exceptionally(error -> {
+			ClaimMap.LOGGER.warn("[timesmp] Discord webhook setup for {} failed: {}", player, error.getMessage());
+			return null;
+		});
+	}
+
+	/**
+	 * Uploads the player's local skin as the webhook avatar when it changes and
+	 * completes only once Discord has accepted it, so the first mirrored message
+	 * already carries the right picture.
+	 */
+	private CompletableFuture<JsonObject> refreshAvatar(String key, String player, Webhook webhook) {
+		Path skin = SkinRestorerService.getSkinsDir().resolve(player.toLowerCase(Locale.ROOT) + ".png");
+		long stamp = lastModified(skin);
+		if (stamp < 0) return CompletableFuture.completedFuture(null);
+		Long previous = avatarStamps.get(key);
+		if (previous != null && previous == stamp) return CompletableFuture.completedFuture(null);
+		String dataUri = SkinAvatarRenderer.faceDataUri(skin);
+		if (dataUri == null) return CompletableFuture.completedFuture(null);
+		avatarStamps.put(key, stamp);
+		return rest.modifyWebhookAvatar(webhook.id(), dataUri).thenApply(result -> {
+			if (result == null) {
+				avatarStamps.remove(key);
+				ClaimMap.LOGGER.warn("[timesmp] Discord webhook avatar for {} failed", player);
+			} else {
+				ClaimMap.LOGGER.info("[timesmp] Discord webhook avatar for {} -> ok", player);
+			}
+			return result;
+		});
+	}
+
+	private static long lastModified(Path path) {
+		try {
+			return Files.getLastModifiedTime(path).toMillis();
+		} catch (Exception e) {
+			return -1L;
+		}
+	}
+
+	private String webhookName(String player) {
+		String prefix = config.discordWebhookNamePrefix == null ? "" : config.discordWebhookNamePrefix.trim();
+		String name = prefix.isEmpty() ? player : prefix + ": " + player;
+		if (name.length() > 80) name = name.substring(0, 80);
+		return name;
+	}
+
+	/** The name shown on the message itself (without the channel-unique prefix). */
+	private static String webhookUsername(String player) {
+		String name = player == null ? "" : player.trim();
+		if (name.isEmpty()) name = "Player";
+		return name.length() > 80 ? name.substring(0, 80) : name;
 	}
 
 	@Override
@@ -217,10 +351,15 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		JsonObject data = event.has("data") && event.get("data").isJsonObject()
 				? event.getAsJsonObject("data") : new JsonObject();
 		String name = string(data, "name");
+		ClaimMap.LOGGER.info("[timesmp] Discord interaction '{}' guild={} channel={} eventAppId={} "
+						+ "restAppId={} tokenLen={}", name, guildId, channelId,
+				string(event, "application_id"), rest.applicationId(), string(event, "token").length());
 		switch (name) {
 			case "sb" -> handleScoreboard(event, data);
 			case "time" -> handleTime(event, data);
 			case "skin" -> handleSkin(event, data);
+			case "m" -> handleMoney(event, data);
+			case "help" -> handleHelp(event, data);
 			default -> respondEphemeral(event, "ไม่รู้จักคำสั่งนี้");
 		}
 	}
@@ -228,8 +367,8 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 	private void handleScoreboard(JsonObject event, JsonObject data) {
 		int page = DiscordCommands.scoreboardPage(DiscordCommands.stringOption(data, "page"));
 		int limit = Math.max(5, Math.min(25, DiscordCommands.intOption(data, "limit", 10)));
-		boolean hidden = DiscordCommands.boolOption(data, "hidden", false);
-		defer(event, hidden);
+		// Replies are always ephemeral: only the player who ran the command sees them.
+		defer(event, true);
 		MinecraftServer server = ClaimMap.getServer();
 		if (server == null) {
 			editOriginal(event, "เซิร์ฟเวอร์ยังไม่พร้อม", null);
@@ -270,7 +409,8 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 
 	private void handleTime(JsonObject event, JsonObject data) {
 		String filter = DiscordCommands.stringOption(data, "world").trim().toLowerCase(Locale.ROOT);
-		defer(event, false);
+		// Ephemeral: /time output stays visible only to the asking player.
+		defer(event, true);
 		MinecraftServer server = ClaimMap.getServer();
 		if (server == null) {
 			editOriginal(event, "เซิร์ฟเวอร์ยังไม่พร้อม", null);
@@ -315,6 +455,143 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			embeds.add(embed);
 			editOriginal(event, "", embeds);
 		});
+	}
+
+	private void handleMoney(JsonObject event, JsonObject data) {
+		String linked = linkedPlayer(event);
+		if (linked == null || linked.isBlank()) {
+			respondEphemeral(event, "บัญชีนี้ยังไม่ได้ผูกกับชื่อในเกม ให้แอดมินเพิ่มใน `discordPlayerLinks`");
+			return;
+		}
+		defer(event, true);
+		MinecraftServer server = ClaimMap.getServer();
+		if (server == null) {
+			editOriginal(event, "เซิร์ฟเวอร์ยังไม่พร้อม", null);
+			return;
+		}
+		server.execute(() -> {
+			if (economy.isDisabled()) {
+				editOriginal(event, "ระบบเงินถูกปิดชั่วคราว", null);
+				return;
+			}
+			Optional<UUID> uuid = accounts.anyUuidOf(linked);
+			if (uuid.isEmpty()) {
+				editOriginal(event, "ไม่พบบัญชีในเกมของ **" + linked + "**", null);
+				return;
+			}
+			editOriginal(event, "ยอดเงินของ **" + linked + "**: "
+					+ Money.format(economy.balance(uuid.get())) + " " + config.currencyName, null);
+		});
+	}
+
+	private void handleHelp(JsonObject event, JsonObject data) {
+		String query = DiscordCommands.stringOption(data, "command").trim().toLowerCase(Locale.ROOT);
+		if (query.startsWith("/")) query = query.substring(1);
+		int space = query.indexOf(' ');
+		if (space >= 0) query = query.substring(0, space);
+		if (!query.isBlank()) {
+			replyHelpDetail(event, query);
+			return;
+		}
+		respondEphemeralEmbed(event, "คู่มือคําสั่ง Time SMP", buildHelpListing(), 0x5B8CFF,
+				"เห็นเฉพาะคุณ • ใช้ /help <คําสั่ง> เพื่อดูรายละเอียด");
+	}
+
+	private void replyHelpDetail(JsonObject event, String query) {
+		String[] discord = discordCommandHelp(query);
+		if (discord != null) {
+			respondEphemeralEmbed(event, "Discord " + discord[0], discord[1], 0x5B8CFF, null);
+			return;
+		}
+		HelpGui.CommandInfo info = HelpGui.describe(query, config);
+		if (info == null) {
+			respondEphemeral(event, "ไม่รู้จักคําสั่ง `" + query
+					+ "` — ใช้ `/help` เพื่อดูรายการทั้งหมด");
+			return;
+		}
+		StringBuilder body = new StringBuilder();
+		body.append("**หมวด:** ").append(info.category()).append('\n');
+		body.append("**รูปแบบ:**\n");
+		for (String syntax : info.syntax()) {
+			body.append("• `").append(syntax).append("`\n");
+		}
+		body.append("**คําอธิบาย:** ").append(info.description()).append('\n');
+		if (info.cost() != null && !info.cost().isBlank()) {
+			body.append("**ค่าใช้จ่าย:** ").append(info.cost()).append('\n');
+		}
+		if (info.cooldown() != null && !info.cooldown().isBlank()) {
+			body.append("**คูลดาวน์:** ").append(info.cooldown()).append('\n');
+		}
+		if (info.example() != null && !info.example().isBlank()) {
+			body.append("**ตัวอย่าง:** `").append(info.example()).append("`\n");
+		}
+		if (info.related() != null && !info.related().isEmpty()) {
+			body.append("**ที่เกี่ยวข้อง:** ").append(String.join(", ", info.related()));
+		}
+		respondEphemeralEmbed(event, "ในเกม /" + query, body.toString(), 0x3DDC97, null);
+	}
+
+	/** Discord-side command cards for {@code /help <command>}. */
+	private static String[] discordCommandHelp(String name) {
+		return switch (name) {
+			case "sb" -> new String[]{"/sb", """
+					ดูกระดานคะแนน 4 หน้า
+					• `page` — deaths, money, walked, sales (ค่าเริ่มต้น deaths)
+					• `limit` — จํานวนอันดับ 5-25 (ค่าเริ่มต้น 10)
+					ตัวอย่าง: `/sb page:money limit:10`"""};
+			case "time" -> new String[]{"/time", """
+					เวลาในเกมและเวลาจริงของแต่ละโลก
+					• `world` — กรองชื่อโลก (เว้นว่าง = ทุกโลก)
+					ตัวอย่าง: `/time world:main`"""};
+			case "m" -> new String[]{"/m", "ยอดเงินในเกมของบัญชี Discord ที่ผูกไว้\n"
+					+ "ถ้ายังไม่ผูก ให้แอดมินเพิ่มใน `discordPlayerLinks`"};
+			case "skin" -> new String[]{"/skin", """
+					• `/skin url <ลิงก์ PNG> [steve|alex]` — เปลี่ยนสกินจากลิงก์ (ต้องมี role ที่อนุญาต)
+					• `/skin whoami` — ดูชื่อในเกมที่ผูกกับบัญชีนี้"""};
+			case "help" -> new String[]{"/help", "คู่มือคําสั่งทั้งหมด หรือ `/help <คําสั่ง>` เพื่อดูรายละเอียด"};
+			default -> null;
+		};
+	}
+
+	private String buildHelpListing() {
+		StringBuilder out = new StringBuilder();
+		out.append("**คําสั่งใน Discord**\n");
+		out.append("• `/sb [page] [limit]` — กระดานคะแนน deaths/money/walked/sales\n");
+		out.append("• `/time [world]` — เวลาในเกมและเวลาจริงของแต่ละโลก\n");
+		out.append("• `/m` — ยอดเงินในเกมของบัญชีที่ผูกไว้\n");
+		out.append("• `/skin url <ลิงก์ PNG> [steve|alex]` — เปลี่ยนสกินจากลิงก์\n");
+		out.append("• `/skin whoami` — ดูชื่อในเกมที่ผูกกับบัญชีนี้\n");
+		out.append("• `/help [คําสั่ง]` — คู่มือนี้\n\n");
+		out.append("**คําสั่งในเกม**\n");
+		for (String name : HelpGui.names()) {
+			HelpGui.CommandInfo info = HelpGui.describe(name, config);
+			if (info == null) continue;
+			String syntax = info.syntax().isEmpty() ? "/" + name : info.syntax().get(0);
+			out.append("• `").append(syntax).append("` — ").append(info.description()).append('\n');
+		}
+		return out.toString();
+	}
+
+	private void respondEphemeralEmbed(JsonObject event, String title, String description, int color,
+			String footer) {
+		JsonObject embed = new JsonObject();
+		embed.addProperty("title", title);
+		embed.addProperty("description", trim(description, 4_000));
+		embed.addProperty("color", color);
+		if (footer != null && !footer.isBlank()) {
+			JsonObject footerObject = new JsonObject();
+			footerObject.addProperty("text", footer);
+			embed.add("footer", footerObject);
+		}
+		JsonArray embeds = new JsonArray();
+		embeds.add(embed);
+		JsonObject data = new JsonObject();
+		data.add("embeds", embeds);
+		data.addProperty("flags", 64);
+		JsonObject payload = new JsonObject();
+		payload.addProperty("type", 4);
+		payload.add("data", data);
+		rest.interactionCallback(string(event, "id"), string(event, "token"), payload);
 	}
 
 	private void handleSkin(JsonObject event, JsonObject data) {
@@ -450,7 +727,10 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		JsonObject payload = new JsonObject();
 		payload.addProperty("type", 5);
 		payload.add("data", data);
-		rest.interactionCallback(string(event, "id"), string(event, "token"), payload);
+		String id = string(event, "id");
+		rest.interactionCallback(id, string(event, "token"), payload)
+				.thenAccept(result -> ClaimMap.LOGGER.info("[timesmp] Discord defer {} -> {}",
+						id, result == null ? "failed" : "ok"));
 	}
 
 	private void respondEphemeral(JsonObject event, String content) {
@@ -469,7 +749,10 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		JsonObject payload = new JsonObject();
 		if (content != null && !content.isBlank()) payload.addProperty("content", content);
 		if (embeds != null) payload.add("embeds", embeds);
-		rest.editOriginal(appId, string(event, "token"), payload);
+		String id = string(event, "id");
+		rest.editOriginal(appId, string(event, "token"), payload)
+				.thenAccept(result -> ClaimMap.LOGGER.info("[timesmp] Discord editOriginal {} -> {}",
+						id, result == null ? "failed" : "ok"));
 	}
 
 	private static String displayName(JsonObject author) {

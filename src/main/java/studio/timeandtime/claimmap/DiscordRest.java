@@ -70,7 +70,45 @@ public final class DiscordRest {
 				payload);
 	}
 
+	/** Lists the webhooks of a channel; {@code null} when the call fails. */
+	public CompletableFuture<JsonArray> listChannelWebhooks(String channelId) {
+		return request("GET", "/channels/" + channelId + "/webhooks", null).thenApply(result -> {
+			if (result == null) return null;
+			if (result.has("raw")) {
+				try {
+					return JsonParser.parseString(result.get("raw").getAsString()).getAsJsonArray();
+				} catch (RuntimeException e) {
+					return null;
+				}
+			}
+			return null;
+		});
+	}
+
+	/** Creates a channel webhook owned by the bot. */
+	public CompletableFuture<JsonObject> createChannelWebhook(String channelId, String name) {
+		JsonObject body = new JsonObject();
+		body.addProperty("name", name);
+		return request("POST", "/channels/" + channelId + "/webhooks", body);
+	}
+
+	/** Sets a webhook's default avatar from a {@code data:image/png;base64,...} URI. */
+	public CompletableFuture<JsonObject> modifyWebhookAvatar(String webhookId, String dataUri) {
+		JsonObject body = new JsonObject();
+		body.addProperty("avatar", dataUri);
+		return request("PATCH", "/webhooks/" + webhookId, body);
+	}
+
+	/** Executes a webhook; the token in the path is the only credential needed. */
+	public CompletableFuture<JsonObject> executeWebhook(String webhookId, String webhookToken, JsonObject payload) {
+		return request("POST", "/webhooks/" + webhookId + "/" + webhookToken, payload, false);
+	}
+
 	private CompletableFuture<JsonObject> request(String method, String path, Object body) {
+		return request(method, path, body, true);
+	}
+
+	private CompletableFuture<JsonObject> request(String method, String path, Object body, boolean auth) {
 		if (!configured()) return CompletableFuture.completedFuture(null);
 		String resolved = path;
 		if (path.startsWith("/applications/{app}/")) {
@@ -80,9 +118,9 @@ public final class DiscordRest {
 		HttpRequest.Builder builder = HttpRequest.newBuilder()
 				.uri(URI.create(API + target))
 				.timeout(Duration.ofSeconds(20))
-				.header("Authorization", "Bot " + token)
 				.header("User-Agent", "TimeSMP-Server/1.0")
 				.header("Content-Type", "application/json");
+		if (auth) builder.header("Authorization", "Bot " + token);
 		String json = body == null ? "" : GSON.toJson(body);
 		builder.method(method, body == null
 				? HttpRequest.BodyPublishers.noBody()

@@ -34,7 +34,7 @@ public final class HelpGui {
 
 	private static final List<String> NAMES = List.of(
 			"help", "wo", "main",
-			"bal", "pay", "price", "sell", "buy", "ah",
+			"bal", "m", "pay", "price", "sell", "buy", "ah",
 			"map", "claim", "home", "sethome", "delhome",
 			"mail", "tpa", "sb", "skin",
 			"worlds", "twhite", "timesmp");
@@ -82,6 +82,10 @@ public final class HelpGui {
 					List.of("/bal", "/balance"),
 					"เช็คยอดเงินคงเหลือในกระเป๋าของคุณ",
 					"ฟรี", "ไม่มี", "/bal", List.of("pay"));
+			case "m" -> new CommandInfo("m", "เศรษฐกิจ",
+					List.of("/m", "/m <ชื่อผู้เล่น>"),
+					"ดูยอดเงินของตนเอง หรือของผู้เล่นคนอื่นตามชื่อ",
+					"ฟรี", "ไม่มี", "/m Steve", List.of("bal", "pay"));
 			case "pay" -> new CommandInfo("pay", "เศรษฐกิจ",
 					List.of("/pay <ชื่อผู้เล่น> <จำนวน>"),
 					"โอนเงินให้ผู้เล่นคนอื่น (ใส่ทศนิยมได้ 2 ตำแหน่ง)",

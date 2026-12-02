@@ -41,12 +41,6 @@ public final class DiscordCommands {
 		limit.addProperty("max_value", 25);
 		sbOptions.add(limit);
 
-		JsonObject hidden = new JsonObject();
-		hidden.addProperty("type", 5); // BOOLEAN
-		hidden.addProperty("name", "hidden");
-		hidden.addProperty("description", "แสดงผลเฉพาะคุณ (ephemeral)");
-		hidden.addProperty("required", false);
-		sbOptions.add(hidden);
 		sb.add("options", sbOptions);
 		commands.add(sb);
 
@@ -100,6 +94,24 @@ public final class DiscordCommands {
 
 		skin.add("options", skinOptions);
 		commands.add(skin);
+
+		JsonObject money = new JsonObject();
+		money.addProperty("name", "m");
+		money.addProperty("description", "ดูยอดเงินในเกมของบัญชีที่ผูกไว้");
+		commands.add(money);
+
+		JsonObject help = new JsonObject();
+		help.addProperty("name", "help");
+		help.addProperty("description", "คู่มือคําสั่งทั้งหมด ทั้งใน Discord และในเกม");
+		JsonArray helpOptions = new JsonArray();
+		JsonObject command = new JsonObject();
+		command.addProperty("type", 3); // STRING
+		command.addProperty("name", "command");
+		command.addProperty("description", "ดูรายละเอียดของคําสั่งเดียว (เว้นว่าง = ดูทั้งหมด)");
+		command.addProperty("required", false);
+		helpOptions.add(command);
+		help.add("options", helpOptions);
+		commands.add(help);
 		return commands;
 	}
 
