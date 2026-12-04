@@ -44,8 +44,8 @@ public final class WarehouseShop {
 	}
 
 	private static final Gson GSON = new GsonBuilder().create();
-	/** Surge decays ~2% of the accumulated pressure per minute (same idea as PriceService). */
-	private static final double DECAY_PER_MINUTE = 0.02;
+	/** Surge pressure moves 5% per price-adjustment tick (same idea as PriceService). */
+	private static final double DECAY_PER_TICK = 0.05;
 
 	private final ServerWarehouse warehouse;
 	private final PriceService prices;
@@ -212,9 +212,11 @@ public final class WarehouseShop {
 		if (nowMs <= last) return false;
 		long elapsedMinutes = (nowMs - last) / 60_000L;
 		// Surge only drops once per priceAdjustIntervalMinutes (2 hours by
-		// default); the whole 2%-per-minute decay is applied at that point.
-		if (elapsedMinutes < Math.max(1, cfg.priceAdjustIntervalMinutes)) return false;
-		int decay = (int) Math.max(1, Math.ceil(current * DECAY_PER_MINUTE * elapsedMinutes));
+		// default), by 5% per missed tick.
+		long steps = elapsedMinutes / Math.max(1, cfg.priceAdjustIntervalMinutes);
+		if (steps < 1) return false;
+		int decay = (int) Math.max(1,
+				Math.round(current * (1.0 - Math.pow(1.0 - DECAY_PER_TICK, steps))));
 		int next = Math.max(0, current - decay);
 		if (next == 0) {
 			pressure.remove(id);

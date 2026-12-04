@@ -431,12 +431,13 @@ public final class PriceService {
 		long last = lastDecayTimes.getOrDefault(id, nowMs);
 		if (nowMs <= last) return false;
 		long elapsedMinutes = (nowMs - last) / 60_000L;
-		// Recovery only runs once per priceAdjustIntervalMinutes (2 hours by
-		// default), so prices hold steady inside the window. When the window
-		// ends the full 2%-per-minute recovery is applied in one step.
-		if (elapsedMinutes < Math.max(1, cfg.priceAdjustIntervalMinutes)) return false;
+		// Prices hold steady inside the window, then move by 5% once every
+		// priceAdjustIntervalMinutes (2 hours by default). Applying it per
+		// missed step keeps the same curve after server downtime.
+		long steps = elapsedMinutes / Math.max(1, cfg.priceAdjustIntervalMinutes);
+		if (steps < 1) return false;
 
-		int decay = (int) Math.max(1, Math.ceil(current * 0.02 * elapsedMinutes));
+		int decay = (int) Math.max(1, Math.round(current * (1.0 - Math.pow(0.95, steps))));
 		int next = Math.max(0, current - decay);
 		soldUnits.put(id, next);
 		lastDecayTimes.put(id, nowMs);

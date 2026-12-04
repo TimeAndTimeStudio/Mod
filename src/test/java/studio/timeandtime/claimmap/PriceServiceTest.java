@@ -188,8 +188,14 @@ class PriceServiceTest {
 				"Prices must only adjust every 2 hours");
 		assertEquals(100, prices.getSoldUnits("minecraft:diamond"));
 
-		// At the 2-hour mark the whole accumulated recovery is applied at once.
+		// At the 2-hour mark the pressure drops 5% (100 -> 95).
 		clock[0] += 110 * 60_000L;
+		assertEquals(95, prices.getSoldUnits("minecraft:diamond"));
+		assertTrue(prices.multiplier("minecraft:diamond") > dipped,
+				"a lower pressure means the price recovers");
+
+		// Long silence keeps recovering until the price is back at its base.
+		clock[0] += 400 * 60 * 60_000L;
 		assertEquals(1.0, prices.multiplier("minecraft:diamond"), "Should fully recover to 1.0");
 		assertEquals(0, prices.getSoldUnits("minecraft:diamond"));
 	}

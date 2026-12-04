@@ -68,7 +68,12 @@ class WarehouseShopPriceTest {
 		assertEquals(surged, shop.unitPrice("minecraft:stone"),
 				"surge must only adjust every 2 hours");
 
+		// 2h tick: 64 units of pressure lose 5% (64 -> 61), so the price drops.
 		clock[0] += 110 * 60_000L;
+		assertEquals(61, shop.pressure("minecraft:stone"));
+		assertEquals(77_700L, shop.unitPrice("minecraft:stone"), "35000 * 222%");
+
+		clock[0] += 400 * 60 * 60_000L;
 		assertEquals(0, shop.pressure("minecraft:stone"));
 		assertEquals(35_000L, shop.unitPrice("minecraft:stone"));
 	}
@@ -107,8 +112,8 @@ class WarehouseShopPriceTest {
 		List<PriceHistoryStore.Point> decayed = history.read("minecraft:stone",
 				clock[0] - 1_000, clock[0] + 1_000);
 		assertEquals(1, decayed.size());
-		assertEquals(350.0, decayed.get(0).shop(), 0.001,
-				"after the 2-hour tick the surge is gone and the base price is back");
+		assertEquals(378.0, decayed.get(0).shop(), 0.001,
+				"after the 2-hour tick the surge drops 5% (5 -> 4 units)");
 	}
 
 	@Test
