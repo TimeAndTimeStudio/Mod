@@ -567,185 +567,12 @@
         '<td class="item" title="' + esc(r.itemId) + '">' + esc(shortName(r.label || r.itemId)) + '</td>' +
         '<td class="num">' + esc(r.count) + '</td>' +
         '<td class="muted-cell">' + (r.variant ? "NBT" : "ปกติ") + '</td>' +
+        '<td class="num">' + esc(fmtMoney(r.shopPrice || 0, d.currency)) + '</td>' +
         '<td class="muted-cell">' + esc(r.source || "-") + '</td>' +
         '<td class="muted-cell">' + esc(r.fromName || "-") + '</td>' +
         '<td class="muted-cell">' + esc(r.lastT ? fmtDateTime(r.lastT) : "-") + '</td>' +
-        '<td><button type="button" class="btn-mini" data-key="' + esc(r.key) + '" data-item="' + esc(r.itemId) + '">ใช้</button></td>' +
         '</tr>';
     }).join("") : '<tr><td colspan="7" class="muted-cell">ยังไม่มีของในคลัง</td></tr>');
-  }
-
-  /* ---------------- admin write (server market) ---------------- */
-
-  function adminHeaders() {
-    return {
-      "Content-Type": "application/json",
-      "X-Requested-With": "timesmp"
-    };
-  }
-
-  function setMsg(id, text, kind) {
-    var el = $(id);
-    if (!el) return;
-    el.textContent = text || "";
-    el.className = "admin-msg" + (kind ? " " + kind : "");
-  }
-
-  function setAdminMsg(text, kind) {
-    setMsg("admin-msg", text, kind);
-  }
-
-  function adminPost(path, body) {
-    return fetch(path, {
-      method: "POST", cache: "no-store", headers: adminHeaders(), body: JSON.stringify(body)
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        return { status: r.status, body: d };
-      });
-    });
-  }
-
-  function adminError(d) {
-    if (d.status === 403) return "ถูกปฏิเสธ (CSRF/origin)";
-    if (d.status === 415) return "รูปแบบ request ไม่ถูกต้อง";
-    if (d.status === 429) return "เรียกถี่เกินไป กรุณารอสักครู่";
-    if (d.status === 413) return "ข้อมูลใหญ่เกินไป";
-    return (d.body && d.body.message) || ("ผิดพลาด HTTP " + d.status);
-  }
-
-  function doSell() {
-    var key = $("adm-key").value.trim();
-    var qty = parseInt($("adm-qty").value, 10);
-    var price = $("adm-price").value.trim();
-    if (!key || !(qty > 0) || !price) { setAdminMsg("กรอก key, จำนวน และราคาให้ครบ", "err"); return; }
-    setAdminMsg("กำลังลงขาย...", "");
-    adminPost("/api/warehouse/sell", { key: key, qty: qty, price: price }).then(function (d) {
-      if (d.status === 200 && d.body && d.body.ok) {
-        setAdminMsg(d.body.message || "ลงขายแล้ว", "ok");
-        fetchWarehouse(); fetchListings(); fetchActivity();
-      } else { setAdminMsg(adminError(d), "err"); }
-    }).catch(function () { setAdminMsg("เชื่อมต่อไม่สำเร็จ", "err"); });
-  }
-
-  function doAuction() {
-    var key = $("adm-key").value.trim();
-    var qty = parseInt($("adm-qty").value, 10);
-    var startPrice = $("adm-start").value.trim();
-    var hours = parseInt($("adm-hours").value, 10) || 24;
-    if (!key || !(qty > 0) || !startPrice) { setAdminMsg("กรอก key, จำนวน และราคาเริ่มให้ครบ", "err"); return; }
-    var body = { key: key, qty: qty, startPrice: startPrice, hours: hours };
-    setAdminMsg("กำลังลงประมูล...", "");
-    adminPost("/api/warehouse/auction", body).then(function (d) {
-      if (d.status === 200 && d.body && d.body.ok) {
-        setAdminMsg(d.body.message || "ลงประมูลแล้ว", "ok");
-        fetchWarehouse(); fetchListings(); fetchActivity();
-      } else { setAdminMsg(adminError(d), "err"); }
-    }).catch(function () { setAdminMsg("เชื่อมต่อไม่สำเร็จ", "err"); });
-  }
-
-  function cancelListing(kind, id) {
-    if (!window.confirm("ยืนยันยกเลิก " + (kind === "auction" ? "ประมูล" : "รายการขาย") + " นี้?")) return;
-    setAdminMsg("กำลังยกเลิก...", "");
-    adminPost("/api/warehouse/cancel", { kind: kind, id: id }).then(function (d) {
-      if (d.status === 200 && d.body && d.body.ok) {
-        setAdminMsg(d.body.message || "ยกเลิกแล้ว", "ok");
-        fetchWarehouse(); fetchListings(); fetchActivity();
-      } else { setAdminMsg(adminError(d), "err"); }
-    }).catch(function () { setAdminMsg("เชื่อมต่อไม่สำเร็จ", "err"); });
-  }
-
-  function closeAuction(id) {
-    if (!window.confirm("ปิดประมูลนี้ทันที? ถ้ามีคนประมูลอยู่ ผู้ประมูลสูงสุดจะได้ไอเท็มไป ถ้าไม่มี ของจะกลับเข้าคลัง")) return;
-    setAdminMsg("กําลังปิดประมูล...", "");
-    adminPost("/api/warehouse/close", { id: id }).then(function (d) {
-      if (d.status === 200 && d.body && d.body.ok) {
-        setAdminMsg(d.body.message || "ปิดประมูลแล้ว", "ok");
-        fetchWarehouse(); fetchListings(); fetchActivity();
-      } else { setAdminMsg(adminError(d), "err"); }
-    }).catch(function () { setAdminMsg("เชื่อมต่อไม่สําเร็จ", "err"); });
-  }
-
-  function fetchListings() {
-    fetch(withToken("/api/warehouse/listings"), { cache: "no-store" })
-      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-      .then(renderListings)
-      .catch(function () {
-        setHTML("listings-body", '<tr><td colspan="7" class="muted-cell">โหลดรายการไม่ได้</td></tr>');
-      });
-  }
-
-  function renderListings(d) {
-    var items = [];
-    (d.listings || []).forEach(function (l) { items.push(l); });
-    (d.auctions || []).forEach(function (a) { items.push(a); });
-    items.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-    if (!items.length) {
-      setHTML("listings-body", '<tr><td colspan="7" class="muted-cell">ยังไม่มีรายการ</td></tr>');
-      return;
-    }
-    setHTML("listings-body", items.slice(0, 80).map(function (it) {
-      var isAuction = it.kind === "auction";
-      var price = isAuction ? it.startPrice : it.price;
-      var info;
-      if (isAuction) {
-        info = "ผู้ประมูลสูงสุด: " + (it.highBidderName || "-") + " (" + fmtMoney(it.highBid || 0, d.currency) + ")";
-        if (it.status === "ACTIVE") info += " • จบ " + (it.endsAt ? fmtDateTime(it.endsAt) : "-");
-      } else {
-        info = "ผู้ซื้อ: " + (it.buyerName || "-");
-      }
-      var actions;
-      if (it.status === "ACTIVE") {
-        actions = "";
-        if (isAuction) {
-          actions += '<button type="button" class="btn-mini" data-close="' + esc(it.id) + '">ปิดประมูล</button> ';
-        }
-        actions += '<button type="button" class="btn-mini danger" data-cancel="' + (isAuction ? "auction" : "listing") + '" data-id="' + esc(it.id) + '">ยกเลิก</button>';
-      } else {
-        actions = '<span class="muted-cell">-</span>';
-      }
-      return '<tr>' +
-        '<td>' + (isAuction ? "ประมูล" : "ลงขาย") + '</td>' +
-        '<td class="item" title="' + esc(it.itemId) + '">' + esc(shortName(it.label || it.itemId)) + '</td>' +
-        '<td class="num">' + esc(it.count) + '</td>' +
-        '<td class="num">' + esc(fmtMoney(price, d.currency)) + '</td>' +
-        '<td class="muted-cell">' + esc(it.status || "-") + '</td>' +
-        '<td class="muted-cell">' + esc(info) + '</td>' +
-        '<td>' + actions + '</td>' +
-        '</tr>';
-    }).join(""));
-  }
-
-  /* ---------------- server market activity ---------------- */
-
-  function fetchActivity() {
-    fetch(withToken("/api/market/activity?limit=50"), { cache: "no-store" })
-      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-      .then(renderActivity)
-      .catch(function () {
-        setHTML("activity-body", '<tr><td colspan="6" class="muted-cell">โหลดกิจกรรมไม่ได้</td></tr>');
-      });
-  }
-
-  function renderActivity(d) {
-    var rows = d.activity || [];
-    if (!rows.length) {
-      setHTML("activity-body", '<tr><td colspan="6" class="muted-cell">ยังไม่มีกิจกรรม</td></tr>');
-      return;
-    }
-    var labels = {
-      server_sale: "ถูกซื้อ",
-      server_bid: "มีผู้ประมูล"
-    };
-    setHTML("activity-body", rows.map(function (a) {
-      return '<tr>' +
-        '<td class="muted-cell">' + esc(fmtDateTime(a.t)) + '</td>' +
-        '<td>' + esc(labels[a.type] || a.type || "-") + '</td>' +
-        '<td class="item" title="' + esc(a.itemId) + '">' + esc(shortName(a.label || a.itemId)) + '</td>' +
-        '<td class="num">' + esc(a.count) + '</td>' +
-        '<td class="num">' + esc(fmtMoney(a.amount, d.currency)) + '</td>' +
-        '<td class="muted-cell">' + esc(a.fromName || "-") + '</td>' +
-        '</tr>';
-    }).join(""));
   }
 
   /* ---------------- modrinth mod updates ---------------- */
@@ -817,6 +644,33 @@
   }
 
   /* ---------------- mod update ---------------- */
+
+  function setMsg(id, text, kind) {
+    var el = $(id);
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "admin-msg" + (kind ? " " + kind : "");
+  }
+
+  function adminPost(path, body) {
+    return fetch(path, {
+      method: "POST", cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-Requested-With": "timesmp" },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        return { status: r.status, body: d };
+      });
+    });
+  }
+
+  function adminError(d) {
+    if (d.status === 403) return "ถูกปฏิเสธ (CSRF/origin)";
+    if (d.status === 415) return "รูปแบบ request ไม่ถูกต้อง";
+    if (d.status === 429) return "เรียกถี่เกินไป กรุณารอสักครู่";
+    if (d.status === 413) return "ข้อมูลใหญ่เกินไป";
+    return (d.body && d.body.message) || ("ผิดพลาด HTTP " + d.status);
+  }
 
   function doModUpdate() {
     if (!window.confirm("อัปเดต timesmp.jar?\n\n"
@@ -1405,36 +1259,6 @@
     if (e.key === "Enter") { updateExports(); fetchWarehouse(); }
   });
 
-  /* admin write wiring */
-  var admSell = $("adm-sell");
-  if (admSell) admSell.addEventListener("click", doSell);
-  var admAuction = $("adm-auction");
-  if (admAuction) admAuction.addEventListener("click", doAuction);
-  var admRefresh = $("adm-refresh");
-  if (admRefresh) admRefresh.addEventListener("click", fetchListings);
-  var modsCheck = $("mods-check");
-  if (modsCheck) modsCheck.addEventListener("click", function () { fetchMods(true); });
-  var modsUpdate = $("mods-update");
-  if (modsUpdate) modsUpdate.addEventListener("click", doModUpdate);
-
-  var whBody = $("warehouse-body");
-  if (whBody) whBody.addEventListener("click", function (e) {
-    var btn = e.target.closest("button[data-key]");
-    if (!btn) return;
-    var keyEl = $("adm-key"), qtyEl = $("adm-qty");
-    if (keyEl) keyEl.value = btn.getAttribute("data-key");
-    if (qtyEl) qtyEl.value = "1";
-    setAdminMsg("เลือก " + btn.getAttribute("data-item") + " แล้ว — ใส่จำนวน/ราคา", "");
-  });
-  var listingsBody = $("listings-body");
-  if (listingsBody) listingsBody.addEventListener("click", function (e) {
-    var closeBtn = e.target.closest("button[data-close]");
-    if (closeBtn) { closeAuction(closeBtn.getAttribute("data-close")); return; }
-    var btn = e.target.closest("button[data-cancel]");
-    if (!btn) return;
-    cancelListing(btn.getAttribute("data-cancel"), btn.getAttribute("data-id"));
-  });
-
   var incomeRanges = $("income-ranges");
   if (incomeRanges) {
     incomeRanges.addEventListener("click", function (e) {
@@ -1519,11 +1343,7 @@
       setInterval(fetchFees, 60000);
     } else if (PAGE === "market") {
       fetchWarehouse();
-      fetchListings();
-      fetchActivity();
       setInterval(fetchWarehouse, 60000);
-      setInterval(fetchListings, 60000);
-      setInterval(fetchActivity, 60000);
     } else if (PAGE === "integrations") {
       fetchDiscord();
       fetchMods();

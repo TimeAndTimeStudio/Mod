@@ -59,4 +59,25 @@ class PriceMathTest {
 		assertTrue(PriceMath.sellPrice(0, SELL) == 0);
 		assertTrue(PriceMath.sellPrice(-5, SELL) == 0);
 	}
+
+	@Test
+	void warehousePriceIsFiveTimesTheBuyPriceAndRoundsUp() {
+		assertTrue(PriceMath.warehouseUnitPrice(0, 5, 0) == 0);
+		assertTrue(PriceMath.warehouseUnitPrice(7_000, 5, 0) == 35_000);
+		assertTrue(PriceMath.warehouseUnitPrice(7_000, 5, 64) == 57_400);
+		assertTrue(PriceMath.warehouseUnitPrice(7_000, 5, 300) == 140_000);
+		// 1 * 5 * 1.01 = 5.05 -> 6 (ceil), never below the 5x base
+		assertTrue(PriceMath.warehouseUnitPrice(1, 5, 1) == 6);
+	}
+
+	@Test
+	void warehousePriceIsAlwaysAboveTheBuyPrice() {
+		Random rnd = new Random(20261204L);
+		for (int i = 0; i < 10_000; i++) {
+			long sell = 1 + (long) (rnd.nextDouble() * 1_000_000);
+			int surge = rnd.nextInt(301);
+			long price = PriceMath.warehouseUnitPrice(sell, 5, surge);
+			assertTrue(price > sell, "sell=" + sell + " price=" + price + " surge=" + surge);
+		}
+	}
 }

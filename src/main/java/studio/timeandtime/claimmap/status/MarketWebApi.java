@@ -3,7 +3,6 @@ package studio.timeandtime.claimmap.status;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
-import studio.timeandtime.claimmap.AuctionManager;
 import studio.timeandtime.claimmap.ClaimMapConfig;
 import studio.timeandtime.claimmap.MarketNoticeStore;
 import studio.timeandtime.claimmap.Money;
@@ -11,8 +10,8 @@ import studio.timeandtime.claimmap.PriceHistoryStore;
 import studio.timeandtime.claimmap.PriceService;
 import studio.timeandtime.claimmap.PurchaseTracker;
 import studio.timeandtime.claimmap.SalesTracker;
-import studio.timeandtime.claimmap.ServerMarket;
 import studio.timeandtime.claimmap.ServerWarehouse;
+import studio.timeandtime.claimmap.WarehouseShop;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -26,8 +25,8 @@ import java.util.TreeMap;
  * Read-only handlers for the market/sales tabs of the status dashboard.
  *
  * <p>Runs on the HTTP threads and only reads persisted JSONL files; it never
- * touches live Minecraft state. Write endpoints (warehouse listing/auction)
- * live in {@link WarehouseWriteApi}; this class stays read-only.
+ * touches live Minecraft state. The warehouse tab is read-only; buying happens
+ * in game through {@code WarehouseShopGui}.
  */
 public final class MarketWebApi {
 	private static final DateTimeFormatter CSV_TIME =
@@ -39,36 +38,18 @@ public final class MarketWebApi {
 	private final SalesTracker sales;
 	private final PriceHistoryStore priceHistory;
 	private final ServerWarehouse warehouse;
-	private final ServerMarket serverMarket;
-	private final AuctionManager auctions;
+	private final WarehouseShop shop;
 	private final MarketNoticeStore notices;
 	private final PurchaseTracker purchases;
 
 	public MarketWebApi(ClaimMapConfig config, SalesTracker sales, PriceHistoryStore priceHistory,
-	                    ServerWarehouse warehouse) {
-		this(config, sales, priceHistory, warehouse, null, null, null, null);
-	}
-
-	public MarketWebApi(ClaimMapConfig config, SalesTracker sales, PriceHistoryStore priceHistory,
-	                    ServerWarehouse warehouse, ServerMarket serverMarket, AuctionManager auctions) {
-		this(config, sales, priceHistory, warehouse, serverMarket, auctions, null, null);
-	}
-
-	public MarketWebApi(ClaimMapConfig config, SalesTracker sales, PriceHistoryStore priceHistory,
-	                    ServerWarehouse warehouse, ServerMarket serverMarket, AuctionManager auctions,
-	                    MarketNoticeStore notices) {
-		this(config, sales, priceHistory, warehouse, serverMarket, auctions, notices, null);
-	}
-
-	public MarketWebApi(ClaimMapConfig config, SalesTracker sales, PriceHistoryStore priceHistory,
-	                    ServerWarehouse warehouse, ServerMarket serverMarket, AuctionManager auctions,
-	                    MarketNoticeStore notices, PurchaseTracker purchases) {
+	                    ServerWarehouse warehouse, WarehouseShop shop, MarketNoticeStore notices,
+	                    PurchaseTracker purchases) {
 		this.config = config;
 		this.sales = sales;
 		this.priceHistory = priceHistory;
 		this.warehouse = warehouse;
-		this.serverMarket = serverMarket;
-		this.auctions = auctions;
+		this.shop = shop;
 		this.notices = notices;
 		this.purchases = purchases;
 	}
@@ -268,6 +249,7 @@ public final class MarketWebApi {
 			o.addProperty("source", r.source());
 			o.addProperty("fromName", r.fromName());
 			o.addProperty("variant", r.itemJson() != null && !r.itemJson().isBlank());
+			o.addProperty("shopPrice", shop == null ? 0.0 : round2(Money.toEria(shop.unitPrice(r.itemId()))));
 			arr.add(o);
 			returned++;
 		}
@@ -282,7 +264,7 @@ public final class MarketWebApi {
 	/** {@code /api/warehouse.csv}: the current stock as a downloadable CSV. */
 	public String warehouseCsv(Map<String, String> query) {
 		StringBuilder out = new StringBuilder(256);
-		out.append("item_id,label,count,variant,last_deposit,source,from_name\n");
+		out.append("item_id,label,count,variant,last_deposit,source,from_name,shop_price\n");
 		if (warehouse != null) {
 			String filter = query.get("item") == null ? "" : query.get("item").trim().toLowerCase(Locale.ROOT);
 			for (ServerWarehouse.Row r : warehouse.all()) {
@@ -294,62 +276,11 @@ public final class MarketWebApi {
 						.append(r.itemJson() != null && !r.itemJson().isBlank() ? "nbt" : "plain").append(',')
 						.append(r.lastT() > 0 ? CSV_TIME.format(Instant.ofEpochMilli(r.lastT())) : "").append(',')
 						.append(csv(r.source())).append(',')
-						.append(csv(r.fromName())).append('\n');
+						.append(csv(r.fromName())).append(',')
+						.append(shop == null ? "" : money(shop.unitPrice(r.itemId()))).append('\n');
 			}
 		}
 		return out.toString();
-	}
-
-	/** {@code /api/warehouse/listings}: server fixed-price listings + server auctions. */
-	public String listingsJson(Map<String, String> query) {
-		JsonObject root = new JsonObject();
-		root.addProperty("currency", config.currencyName);
-
-		JsonArray listings = new JsonArray();
-		if (serverMarket != null) {
-			String status = query.get("status") == null ? "" : query.get("status").trim().toUpperCase(Locale.ROOT);
-			for (ServerMarket.Listing l : serverMarket.all()) {
-				if (!status.isEmpty() && !status.equals(l.status)) continue;
-				JsonObject o = new JsonObject();
-				o.addProperty("kind", "listing");
-				o.addProperty("id", l.id);
-				o.addProperty("itemId", l.itemId);
-				o.addProperty("label", l.label);
-				o.addProperty("count", l.count);
-				o.addProperty("price", round2(Money.toEria(l.price)));
-				o.addProperty("status", l.status);
-				o.addProperty("createdAt", l.createdAt);
-				if (l.closedAt != null) o.addProperty("closedAt", l.closedAt);
-				if (l.buyerName != null && !l.buyerName.isBlank()) o.addProperty("buyerName", l.buyerName);
-				listings.add(o);
-			}
-		}
-		root.add("listings", listings);
-
-		JsonArray arr = new JsonArray();
-		if (auctions != null) {
-			for (AuctionManager.Auction a : auctions.all()) {
-				if (!a.serverOwned || a.isCellAuction()) continue;
-				JsonObject o = new JsonObject();
-				o.addProperty("kind", "auction");
-				o.addProperty("id", a.id);
-				o.addProperty("itemId", a.itemId);
-				o.addProperty("label", a.label);
-				o.addProperty("count", a.count);
-				o.addProperty("startPrice", round2(Money.toEria(a.startPrice)));
-				o.addProperty("highBid", round2(Money.toEria(a.highBid)));
-				if (a.highBidderName != null && !a.highBidderName.isBlank()) {
-					o.addProperty("highBidderName", a.highBidderName);
-				}
-				o.addProperty("status", a.status);
-				o.addProperty("createdAt", a.createdAt);
-				o.addProperty("endsAt", a.endsAt);
-				if (a.winner != null) o.addProperty("winner", a.winner);
-				arr.add(o);
-			}
-		}
-		root.add("auctions", arr);
-		return root.toString();
 	}
 
 	/** {@code /api/market/activity}: recent server-owned listing/auction activity. */

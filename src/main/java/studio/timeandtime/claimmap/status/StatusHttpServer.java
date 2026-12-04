@@ -40,7 +40,6 @@ public final class StatusHttpServer {
 	private final MarketWebApi market;
 	private final AuditLog audit;
 	private final WriteAuth writeAuth;
-	private final WarehouseWriteApi warehouseWrite;
 	private final IncomeReport income;
 	private final ModrinthUpdater modrinth;
 	private final ModUpdateService modUpdate;
@@ -58,31 +57,23 @@ public final class StatusHttpServer {
 	}
 
 	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
-	                        MarketWebApi market, AuditLog audit, WarehouseWriteApi warehouseWrite) {
-		this(config, collector, history, market, audit, warehouseWrite, null);
+	                        MarketWebApi market, AuditLog audit, IncomeReport income) {
+		this(config, collector, history, market, audit, income, null);
 	}
 
 	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
-	                        MarketWebApi market, AuditLog audit, WarehouseWriteApi warehouseWrite,
-	                        IncomeReport income) {
-		this(config, collector, history, market, audit, warehouseWrite, income, null);
+	                        MarketWebApi market, AuditLog audit, IncomeReport income, ModrinthUpdater modrinth) {
+		this(config, collector, history, market, audit, income, modrinth, null);
 	}
 
 	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
-	                        MarketWebApi market, AuditLog audit, WarehouseWriteApi warehouseWrite,
-	                        IncomeReport income, ModrinthUpdater modrinth) {
-		this(config, collector, history, market, audit, warehouseWrite, income, modrinth, null);
-	}
-
-	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
-	                        MarketWebApi market, AuditLog audit, WarehouseWriteApi warehouseWrite,
-	                        IncomeReport income, ModrinthUpdater modrinth, ModUpdateService modUpdate) {
+	                        MarketWebApi market, AuditLog audit, IncomeReport income, ModrinthUpdater modrinth,
+	                        ModUpdateService modUpdate) {
 		this.config = config;
 		this.collector = collector;
 		this.history = history;
 		this.market = market;
 		this.audit = audit;
-		this.warehouseWrite = warehouseWrite;
 		this.income = income;
 		this.modrinth = modrinth;
 		this.modUpdate = modUpdate;
@@ -258,13 +249,6 @@ public final class StatusHttpServer {
 					}
 					sendCsv(exchange, "timesmp-warehouse.csv", market.warehouseCsv(query(exchange)));
 				}
-				case "/api/warehouse/listings" -> {
-					if (market == null) {
-						send(exchange, 503, TEXT, "warehouse api disabled");
-						break;
-					}
-					send(exchange, 200, JSON, market.listingsJson(query(exchange)));
-				}
 				case "/api/market/activity" -> {
 					if (market == null) {
 						send(exchange, 503, TEXT, "market api disabled");
@@ -396,12 +380,6 @@ public final class StatusHttpServer {
 				break;
 			}
 			default -> {
-				WarehouseWriteApi api = warehouseWrite;
-				WarehouseWriteApi.Reply reply = api == null ? null : api.handle(path, body, actor, ip);
-				if (reply != null) {
-					send(exchange, reply.status(), JSON, reply.json());
-					break;
-				}
 				auditWrite(action, path, ip, false, "unknown write route");
 				send(exchange, 404, TEXT, "not found");
 			}
@@ -457,17 +435,12 @@ public final class StatusHttpServer {
 				|| path.startsWith("/api/market/activity")
 				|| path.equals("/api/mods/updates")
 				|| path.equals("/api/discord")
-				|| path.equals("/api/warehouse") || path.equals("/api/warehouse.csv")
-				|| path.equals("/api/warehouse/listings");
+				|| path.equals("/api/warehouse") || path.equals("/api/warehouse.csv");
 	}
 
 	private static String writeAction(String path) {
 		if ("/api/admin/ping".equals(path)) return "web.ping";
 		if ("/api/mods/update".equals(path)) return "web.mods.update";
-		if (path.startsWith("/api/warehouse/")) {
-			String tail = path.substring("/api/warehouse/".length()).replaceAll("[^A-Za-z0-9_-]", "");
-			return "web.warehouse." + (tail.isEmpty() ? "unknown" : tail);
-		}
 		String clean = path.replaceAll("[^A-Za-z0-9/_-]", "");
 		if (clean.startsWith("/")) clean = clean.substring(1);
 		return "web." + (clean.isEmpty() ? "unknown" : clean.replace('/', '.'));

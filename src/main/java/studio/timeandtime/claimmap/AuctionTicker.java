@@ -10,23 +10,16 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 public final class AuctionTicker {
 	private final AuctionManager auctions;
 	private final PlayerMarket market;
-	private final ServerMarket serverMarket;
 	private final MarketNoticeDelivery notices;
 	private int ticks;
 
 	public AuctionTicker(AuctionManager auctions, PlayerMarket market) {
-		this(auctions, market, null, null);
+		this(auctions, market, null);
 	}
 
-	public AuctionTicker(AuctionManager auctions, PlayerMarket market, ServerMarket serverMarket) {
-		this(auctions, market, serverMarket, null);
-	}
-
-	public AuctionTicker(AuctionManager auctions, PlayerMarket market, ServerMarket serverMarket,
-	                     MarketNoticeDelivery notices) {
+	public AuctionTicker(AuctionManager auctions, PlayerMarket market, MarketNoticeDelivery notices) {
 		this.auctions = auctions;
 		this.market = market;
-		this.serverMarket = serverMarket;
 		this.notices = notices;
 	}
 
@@ -36,7 +29,6 @@ public final class AuctionTicker {
 			try {
 				auctions.closeExpired(System.currentTimeMillis());
 				market.retryPending();
-				if (serverMarket != null) serverMarket.retryPending();
 				if (notices != null) notices.deliverPending(server);
 			} catch (RuntimeException e) {
 				ClaimMap.LOGGER.error("[timesmp] Auction settle tick failed", e);

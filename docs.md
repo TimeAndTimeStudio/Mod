@@ -119,14 +119,14 @@ statusWebPort=8010
 | ภาพรวม (`/`) | สถานะสด, ผู้เล่น, MSPT, TPS, หน่วยความจํา, โลก |
 | เศรษฐกิจ (`/economy`) | ยอดเงิน, การซื้อขาย, กราฟ |
 | ค่าธรรมเนียม (`/fees`) | ค่าธรรมเนียมแยกตามแหล่งที่มา |
-| ร้านค้าเซิร์ฟเวอร์ (`/market`) | รายการขายของเซิร์ฟเวอร์ |
+| คลังเซิร์ฟเวอร์ (`/market`) | สต็อกของที่ผู้เล่นขายให้เซิร์ฟเวอร์ + ราคาร้าน (อ่านอย่างเดียว) |
 | Discord & ม็อด (`/integrations`) | สถานะ Discord, ตรวจ Modrinth, อัปเดตม็อด |
 | เกี่ยวกับ (`/about`) | ข้อมูลเซิร์ฟเวอร์ |
 
 ### ความปลอดภัยของการเขียน
 - ค่าเริ่มต้นเป็น **read-only**
 - การเขียนทุกครั้งต้องมี header `X-Requested-With: timesmp` + same-origin + rate limit 3 ครั้ง/วินาที/IP
-- การเขียนด้านเศรษฐกิจ (เช่น ตั้งราคา/ปิดประมูล) ไม่ต้องใช้ token แอดมิน
+- การเขียนที่เหลือมีแค่ ping / อัปเดตม็อด (คลังเซิร์ฟเวอร์เป็น read-only; ซื้อของทําในเกม)
 - ต้นทางดาวน์โหลดม็อดถูกกําหนดฝั่งเซิร์ฟเวอร์ ผู้เรียกไม่สามารถเปลี่ยน URL ได้
 
 ### ประวัติข้อมูล
@@ -195,7 +195,12 @@ auctionMaxHours=72
 auctionMinIncrementPercent=5
 auctionAntiSnipeSeconds=60
 auctionMaxActivePerPlayer=5
+# ร้านซื้อของจากคลังเซิร์ฟเวอร์ (ในเกม: /buy -> คลังเซิร์ฟเวอร์)
+warehouseShopMultiplier=5
+warehouseShopSurgePerUnitPercent=2
+warehouseShopSurgeMaxPercent=300
 ```
+- ราคาคลัง = ราคารับซื้อ × `warehouseShopMultiplier` และบวก surge ตามยอดซื้อสะสม (ลดกลับ 2%/นาที)
 - เก็บประวัติการขาย/ซื้อ **30 วัน** (`statusMarketHistoryDays=30`)
 
 ---

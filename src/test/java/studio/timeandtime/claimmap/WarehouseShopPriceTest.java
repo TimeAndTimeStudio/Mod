@@ -1,0 +1,98 @@
+package studio.timeandtime.claimmap;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Pricing half of {@link WarehouseShop}: 5x the server buy price, a demand
+ * surge that grows with purchases and decays over time, plus persistence.
+ * Buying itself needs a live registry, so {@code recordPurchase} is used to
+ * feed demand directly.
+ */
+class WarehouseShopPriceTest {
+	@TempDir
+	Path tmp;
+
+	private final long[] clock = {1_000_000L};
+	private ClaimMapConfig cfg;
+	private PriceService prices;
+	private ServerWarehouse warehouse;
+	private WarehouseShop shop;
+
+	@BeforeEach
+	void setUp() {
+		cfg = new ClaimMapConfig(tmp.resolve("claimmap.properties"));
+		prices = new PriceService(tmp, cfg, () -> clock[0]);
+		prices.applyFetched(Map.of("minecraft:stone", 100L));
+		EconomyManager economy = new EconomyManager(tmp, cfg, () -> clock[0]);
+		economy.load();
+		MailboxManager mailbox = new MailboxManager(tmp.resolve("mailbox.json"), () -> clock[0],
+				cfg.mailboxMaxEntries);
+		mailbox.load();
+		warehouse = new ServerWarehouse(tmp.resolve("market"), cfg, () -> clock[0]);
+		shop = new WarehouseShop(warehouse, prices, economy, mailbox, cfg, tmp.resolve("market"),
+				() -> clock[0]);
+	}
+
+	@Test
+	void basePriceIsFiveTimesTheServerBuyPrice() {
+		long sell = prices.sellPrice("minecraft:stone").getAsLong();
+		assertEquals(7_000L, sell, "100 base * 70% = 70.00 eria");
+		assertEquals(35_000L, shop.unitPrice("minecraft:stone"));
+		assertEquals(175_000L, shop.totalPrice("minecraft:stone", 5));
+	}
+
+	@Test
+	void buyingMoreRaisesThePriceAndTimeLowersItAgain() {
+		assertEquals(35_000L, shop.unitPrice("minecraft:stone"));
+		shop.recordPurchase("minecraft:stone", 64);
+		assertEquals(64, shop.pressure("minecraft:stone"));
+		assertEquals(128, shop.surgePercent("minecraft:stone"));
+		long surged = shop.unitPrice("minecraft:stone");
+		assertEquals(79_800L, surged, "35000 * 228%");
+
+		clock[0] += 10 * 60_000L;
+		long recovered = shop.unitPrice("minecraft:stone");
+		assertTrue(recovered < surged, "price must fall as the surge decays");
+		assertTrue(recovered > 35_000L, "but never below the 5x base");
+
+		clock[0] += 10 * 60 * 60_000L;
+		assertEquals(0, shop.pressure("minecraft:stone"));
+		assertEquals(35_000L, shop.unitPrice("minecraft:stone"));
+	}
+
+	@Test
+	void surgeIsCappedByTheConfig() {
+		shop.recordPurchase("minecraft:stone", 1_000);
+		assertEquals(cfg.warehouseShopSurgeMaxPercent, shop.surgePercent("minecraft:stone"));
+		assertEquals(140_000L, shop.unitPrice("minecraft:stone"), "35000 * 400%");
+	}
+
+	@Test
+	void pressureSurvivesARestart() {
+		shop.recordPurchase("minecraft:stone", 32);
+		int before = shop.pressure("minecraft:stone");
+
+		WarehouseShop reloaded = new WarehouseShop(warehouse, prices,
+				new EconomyManager(tmp, cfg, () -> clock[0]),
+				new MailboxManager(tmp.resolve("mailbox.json"), () -> clock[0], cfg.mailboxMaxEntries),
+				cfg, tmp.resolve("market"), () -> clock[0]);
+		assertEquals(before, reloaded.pressure("minecraft:stone"));
+		assertEquals(shop.unitPrice("minecraft:stone"), reloaded.unitPrice("minecraft:stone"));
+	}
+
+	@Test
+	void unknownAndBlockedItemsHaveNoPrice() {
+		assertEquals(0L, shop.unitPrice("minecraft:does_not_exist"));
+		assertEquals(0L, shop.unitPrice("minecraft:bedrock"));
+		assertTrue(Files.exists(tmp.resolve("market")));
+	}
+}

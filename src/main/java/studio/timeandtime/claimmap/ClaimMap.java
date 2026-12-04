@@ -10,7 +10,6 @@ import studio.timeandtime.claimmap.status.StatusCollector;
 import studio.timeandtime.claimmap.status.StatusHistoryStore;
 import studio.timeandtime.claimmap.status.StatusHttpServer;
 import studio.timeandtime.claimmap.status.MarketWebApi;
-import studio.timeandtime.claimmap.status.WarehouseWriteApi;
 import studio.timeandtime.claimmap.status.IncomeReport;
 import studio.timeandtime.claimmap.status.ModrinthUpdater;
 import studio.timeandtime.claimmap.status.ModUpdateService;
@@ -96,8 +95,8 @@ public class ClaimMap implements ModInitializer {
 		return playerMarket;
 	}
 
-	public ServerMarket serverMarket() {
-		return serverMarket;
+	public WarehouseShop warehouseShop() {
+		return warehouseShop;
 	}
 
 	public WorldSpawnProtection spawnProtection() {
@@ -137,8 +136,7 @@ public class ClaimMap implements ModInitializer {
 	private PurchaseTracker purchasesTracker;
 	private PriceHistoryStore priceHistory;
 	private ServerWarehouse warehouse;
-	private ServerMarket serverMarket;
-	private WarehouseAdminService warehouseAdmin;
+	private WarehouseShop warehouseShop;
 	private MarketNoticeStore noticeStore;
 	private MarketNotifier marketNotifier;
 	private MarketNoticeDelivery noticeDelivery;
@@ -183,6 +181,7 @@ public class ClaimMap implements ModInitializer {
 		priceHistory = new PriceHistoryStore(config.dataDir().resolve("market"), config.statusMarketHistoryDays);
 		prices.attachHistoryStore(priceHistory);
 		warehouse = new ServerWarehouse(config.dataDir().resolve("market"), config, System::currentTimeMillis);
+		WarehouseLegacyMigration.run(config.dataDir().resolve("market"), warehouse);
 		mailbox = new MailboxManager(config.mailboxFile(), System::currentTimeMillis, config.mailboxMaxEntries);
 		mailbox.load();
 		auctions = new AuctionManager(config.dataDir(), config, economy, mailbox, System::currentTimeMillis);
@@ -206,19 +205,17 @@ public class ClaimMap implements ModInitializer {
 		shop.attachWarehouse(warehouse);
 		shop.attachAccounts(accounts);
 		audit = new AuditLog(config.dataDir(), System::currentTimeMillis);
-		serverMarket = new ServerMarket(config.dataDir().resolve("market"), config, economy, mailbox,
-				warehouse, System::currentTimeMillis);
-		serverMarket.load();
+		warehouseShop = new WarehouseShop(warehouse, prices, economy, mailbox, config,
+				config.dataDir().resolve("market"), System::currentTimeMillis);
+		warehouseShop.attachPurchases(purchasesTracker);
 		noticeStore = new MarketNoticeStore(config.dataDir().resolve("market"), config, System::currentTimeMillis);
 		noticeStore.load();
 		marketNotifier = new MarketNotifier(noticeStore, config, System::currentTimeMillis);
 		noticeDelivery = new MarketNoticeDelivery(noticeStore, config);
 		auctions.attachNotifier(marketNotifier);
 		playerMarket.attachNotifier(marketNotifier);
-		serverMarket.attachNotifier(marketNotifier);
 		auctions.attachPurchases(purchasesTracker);
 		playerMarket.attachPurchases(purchasesTracker);
-		warehouseAdmin = new WarehouseAdminService(warehouse, serverMarket, auctions, consignments, audit);
 		admin = new AdminService(config, economy, accounts, links, prices, auctions, mailbox, shop, audit,
 				consignments,
 				uuid -> {
@@ -268,6 +265,13 @@ public class ClaimMap implements ModInitializer {
 			return t;
 		});
 		prices.start(priceExecutor);
+		priceExecutor.scheduleWithFixedDelay(() -> {
+			try {
+				warehouseShop.applyAllDecay();
+			} catch (Throwable t) {
+				LOGGER.warn("[timesmp] Warehouse shop decay tick failed: {}", t.toString());
+			}
+		}, 30, 30, java.util.concurrent.TimeUnit.SECONDS);
 
 		teleports = new TeleportManager();
 		homeManager = new HomeManager(config.dataDir().resolve("homes.json"));
@@ -276,7 +280,7 @@ public class ClaimMap implements ModInitializer {
 
 		new ClaimCommands(regions, links, accounts, config, economy, authGate, shop, mailbox, auctions, prices,
 				admin, teleports, homeManager, worldManager, playerMarket, salesTracker).register();
-		new AuctionTicker(auctions, playerMarket, serverMarket, noticeDelivery).register();
+		new AuctionTicker(auctions, playerMarket, noticeDelivery).register();
 		noticeDelivery.register();
 		protection.register();
 		new PortalGate(serverSettings).register();
@@ -299,8 +303,7 @@ public class ClaimMap implements ModInitializer {
 				net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("mods"));
 		autoRestart = new AutoRestartScheduler(config, () -> this.server);
 		statusHttpServer = new StatusHttpServer(config, statusCollector, statusHistory,
-				new MarketWebApi(config, salesTracker, priceHistory, warehouse, serverMarket, auctions, noticeStore, purchasesTracker), audit,
-				new WarehouseWriteApi(warehouseAdmin, config),
+				new MarketWebApi(config, salesTracker, priceHistory, warehouse, warehouseShop, noticeStore, purchasesTracker), audit,
 				new IncomeReport(config.dataDir(), config, System::currentTimeMillis, economy::systemNet),
 				modrinthUpdater, modUpdateService);
 
