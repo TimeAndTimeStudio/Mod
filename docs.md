@@ -199,8 +199,11 @@ auctionMaxActivePerPlayer=5
 warehouseShopMultiplier=5
 warehouseShopSurgePerUnitPercent=2
 warehouseShopSurgeMaxPercent=300
+# รอบปรับราคาอัตโนมัติ (ทั้งราคาฟื้นขึ้นและ surge ลดลง) — ค่าเริ่มต้น 2 ชั่วโมง
+priceAdjustIntervalMinutes=120
 ```
-- ราคาคลัง = ราคารับซื้อ × `warehouseShopMultiplier` และบวก surge ตามยอดซื้อสะสม (ลดกลับ 2%/นาที)
+- ราคาคลัง = ราคารับซื้อ × `warehouseShopMultiplier` และบวก surge ตามยอดซื้อสะสม
+- ราคาจะ**นิ่งในหน้าต่าง 2 ชั่วโมง** แล้วปรับครั้งเดียวตอนครบรอบ (`priceAdjustIntervalMinutes=120`): ราคารับซื้อ/ราคาซื้อฟื้นกลับฐาน และ surge ของร้านคลังลดลง — ปรับทั้งขาขึ้นและขาลงในรอบเดียว
 - ร้านคลังแสดงและขาย **เฉพาะของที่มีสต็อกจริง** (สต็อกหมด / ไม่มีราคา / ถูกบล็อก จะไม่ถูกแสดง) และคลังรับของจาก **ผู้เล่นขายผ่าน `/sell` เท่านั้น** — ไม่มีคำสั่งหรือ API สำหรับแอดมินเติมของเข้าคลัง
 - เก็บประวัติการขาย/ซื้อ **30 วัน** (`statusMarketHistoryDays=30`)
 

@@ -211,7 +211,9 @@ public final class WarehouseShop {
 		long last = lastDecay.getOrDefault(id, nowMs);
 		if (nowMs <= last) return false;
 		long elapsedMinutes = (nowMs - last) / 60_000L;
-		if (elapsedMinutes < 1) return false;
+		// Surge only drops once per priceAdjustIntervalMinutes (2 hours by
+		// default); the whole 2%-per-minute decay is applied at that point.
+		if (elapsedMinutes < Math.max(1, cfg.priceAdjustIntervalMinutes)) return false;
 		int decay = (int) Math.max(1, Math.ceil(current * DECAY_PER_MINUTE * elapsedMinutes));
 		int next = Math.max(0, current - decay);
 		if (next == 0) {

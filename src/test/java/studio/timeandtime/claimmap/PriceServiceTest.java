@@ -182,14 +182,14 @@ class PriceServiceTest {
 		assertTrue(dipped < 1.0, "Multiplier should drop after sale");
 		assertEquals(100, prices.getSoldUnits("minecraft:diamond"));
 
-		// Advance clock by 10 minutes -> price recovers partially
+		// Inside the 2-hour window nothing moves yet: prices adjust on the tick.
 		clock[0] += 10 * 60_000L;
-		double recovered1 = prices.multiplier("minecraft:diamond");
-		assertTrue(recovered1 > dipped, "Multiplier should increase as time passes");
-		assertTrue(prices.getSoldUnits("minecraft:diamond") < 100);
+		assertEquals(dipped, prices.multiplier("minecraft:diamond"), 0.0001,
+				"Prices must only adjust every 2 hours");
+		assertEquals(100, prices.getSoldUnits("minecraft:diamond"));
 
-		// Advance clock by 2 hours -> price fully recovers to 1.0
-		clock[0] += 120 * 60_000L;
+		// At the 2-hour mark the whole accumulated recovery is applied at once.
+		clock[0] += 110 * 60_000L;
 		assertEquals(1.0, prices.multiplier("minecraft:diamond"), "Should fully recover to 1.0");
 		assertEquals(0, prices.getSoldUnits("minecraft:diamond"));
 	}

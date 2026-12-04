@@ -431,9 +431,11 @@ public final class PriceService {
 		long last = lastDecayTimes.getOrDefault(id, nowMs);
 		if (nowMs <= last) return false;
 		long elapsedMinutes = (nowMs - last) / 60_000L;
-		if (elapsedMinutes < 1) return false;
+		// Recovery only runs once per priceAdjustIntervalMinutes (2 hours by
+		// default), so prices hold steady inside the window. When the window
+		// ends the full 2%-per-minute recovery is applied in one step.
+		if (elapsedMinutes < Math.max(1, cfg.priceAdjustIntervalMinutes)) return false;
 
-		// Decay rate: ~2% per minute of inactive supply, at least 1 unit per minute
 		int decay = (int) Math.max(1, Math.ceil(current * 0.02 * elapsedMinutes));
 		int next = Math.max(0, current - decay);
 		soldUnits.put(id, next);

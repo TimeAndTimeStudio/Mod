@@ -62,6 +62,8 @@ public final class ClaimMapConfig {
 	public int warehouseShopSurgePerUnitPercent = 2;
 	/** Cap of the warehouse surge, in percent over the base price. */
 	public int warehouseShopSurgeMaxPercent = 300;
+	/** How often automatic price recovery/surge decay runs (minutes). */
+	public int priceAdjustIntervalMinutes = 120;
 	/** Maximum entries in one player's mailbox. */
 	public int mailboxMaxEntries = 500;
 	/** Auction house (PHASES.md 6.2). */
@@ -361,6 +363,7 @@ public final class ClaimMapConfig {
 		warehouseShopSurgePerUnitPercent = getInt("warehouseShopSurgePerUnitPercent",
 				warehouseShopSurgePerUnitPercent, 0, 50);
 		warehouseShopSurgeMaxPercent = getInt("warehouseShopSurgeMaxPercent", warehouseShopSurgeMaxPercent, 0, 2_000);
+		priceAdjustIntervalMinutes = getInt("priceAdjustIntervalMinutes", priceAdjustIntervalMinutes, 1, 10_080);
 		mailboxMaxEntries = getInt("mailboxMaxEntries", mailboxMaxEntries, 1, 100_000);
 		auctionMaxActivePerPlayer = getInt("auctionMaxActivePerPlayer", auctionMaxActivePerPlayer, 1, 1000);
 		auctionDefaultHours = getInt("auctionDefaultHours", auctionDefaultHours, 1, 720);
@@ -497,6 +500,7 @@ public final class ClaimMapConfig {
 				"pbkdf2Iterations", "pricesUrl", "pricesAccessKey", "priceRefreshSeconds", "sellPercent",
 				"buyPercent", "blockedItems", "shopMaxQtyPerTx", "shopDailyBuyQty", "mailboxMaxEntries",
 				"warehouseShopMultiplier", "warehouseShopSurgePerUnitPercent", "warehouseShopSurgeMaxPercent",
+				"priceAdjustIntervalMinutes",
 				"auctionMaxActivePerPlayer", "auctionDefaultHours", "auctionMaxHours", "auctionFeePercent",
 				"auctionMinIncrementPercent", "auctionAntiSnipeSeconds",
 				"marketMaxActivePerPlayer", "marketFeePercent", "worldDirectory", "worldScanSeconds", "worldIdleUnloadSeconds",
@@ -546,6 +550,7 @@ public final class ClaimMapConfig {
 					case "warehouseShopMultiplier" -> Integer.toString(warehouseShopMultiplier);
 					case "warehouseShopSurgePerUnitPercent" -> Integer.toString(warehouseShopSurgePerUnitPercent);
 					case "warehouseShopSurgeMaxPercent" -> Integer.toString(warehouseShopSurgeMaxPercent);
+					case "priceAdjustIntervalMinutes" -> Integer.toString(priceAdjustIntervalMinutes);
 					case "mailboxMaxEntries" -> Integer.toString(mailboxMaxEntries);
 					case "auctionMaxActivePerPlayer" -> Integer.toString(auctionMaxActivePerPlayer);
 					case "auctionDefaultHours" -> Integer.toString(auctionDefaultHours);
@@ -669,6 +674,7 @@ public final class ClaimMapConfig {
 		props.setProperty("warehouseShopMultiplier", Integer.toString(warehouseShopMultiplier));
 		props.setProperty("warehouseShopSurgePerUnitPercent", Integer.toString(warehouseShopSurgePerUnitPercent));
 		props.setProperty("warehouseShopSurgeMaxPercent", Integer.toString(warehouseShopSurgeMaxPercent));
+		props.setProperty("priceAdjustIntervalMinutes", Integer.toString(priceAdjustIntervalMinutes));
 		props.setProperty("mailboxMaxEntries", Integer.toString(mailboxMaxEntries));
 		props.setProperty("auctionMaxActivePerPlayer", Integer.toString(auctionMaxActivePerPlayer));
 		props.setProperty("auctionDefaultHours", Integer.toString(auctionDefaultHours));

@@ -65,11 +65,10 @@ class WarehouseShopPriceTest {
 		assertEquals(79_800L, surged, "35000 * 228%");
 
 		clock[0] += 10 * 60_000L;
-		long recovered = shop.unitPrice("minecraft:stone");
-		assertTrue(recovered < surged, "price must fall as the surge decays");
-		assertTrue(recovered > 35_000L, "but never below the 5x base");
+		assertEquals(surged, shop.unitPrice("minecraft:stone"),
+				"surge must only adjust every 2 hours");
 
-		clock[0] += 10 * 60 * 60_000L;
+		clock[0] += 110 * 60_000L;
 		assertEquals(0, shop.pressure("minecraft:stone"));
 		assertEquals(35_000L, shop.unitPrice("minecraft:stone"));
 	}
@@ -103,13 +102,13 @@ class WarehouseShopPriceTest {
 		assertEquals(385.0, points.get(0).shop(), 0.001, "350.00 * 110%");
 		assertEquals(0.0, points.get(0).price(), 0.001, "warehouse points leave the sell price empty");
 
-		clock[0] += 10 * 60_000L;
+		clock[0] += 2 * 60 * 60_000L;
 		shop.applyAllDecay();
 		List<PriceHistoryStore.Point> decayed = history.read("minecraft:stone",
 				clock[0] - 1_000, clock[0] + 1_000);
 		assertEquals(1, decayed.size());
-		assertTrue(decayed.get(0).shop() < 385.0, "decay lowers the charted warehouse price");
-		assertTrue(decayed.get(0).shop() > 350.0);
+		assertEquals(350.0, decayed.get(0).shop(), 0.001,
+				"after the 2-hour tick the surge is gone and the base price is back");
 	}
 
 	@Test
