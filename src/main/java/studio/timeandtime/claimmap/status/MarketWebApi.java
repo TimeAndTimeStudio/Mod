@@ -161,6 +161,14 @@ public final class MarketWebApi {
 						b.multSum += p.multiplier();
 						b.multN++;
 					}
+					if (p.buy() > 0.0) {
+						b.buySum += p.buy();
+						b.buyN++;
+					}
+					if (p.shop() > 0.0) {
+						b.shopSum += p.shop();
+						b.shopN++;
+					}
 				}
 			}
 		}
@@ -170,6 +178,8 @@ public final class MarketWebApi {
 		JsonArray unitPrice = new JsonArray();
 		JsonArray price = new JsonArray();
 		JsonArray multiplier = new JsonArray();
+		JsonArray buy = new JsonArray();
+		JsonArray shop = new JsonArray();
 		for (Map.Entry<Long, Bucket> e : buckets.entrySet()) {
 			Bucket b = e.getValue();
 			ts.add(e.getKey());
@@ -180,6 +190,10 @@ public final class MarketWebApi {
 			else price.add(JsonNull.INSTANCE);
 			if (b.multN > 0) multiplier.add(round4(b.multSum / b.multN));
 			else multiplier.add(JsonNull.INSTANCE);
+			if (b.buyN > 0) buy.add(round2(b.buySum / b.buyN));
+			else buy.add(JsonNull.INSTANCE);
+			if (b.shopN > 0) shop.add(round2(b.shopSum / b.shopN));
+			else shop.add(JsonNull.INSTANCE);
 		}
 
 		JsonObject root = new JsonObject();
@@ -197,6 +211,8 @@ public final class MarketWebApi {
 		root.add("unitPrice", unitPrice);
 		root.add("price", price);
 		root.add("multiplier", multiplier);
+		root.add("buy", buy);
+		root.add("shop", shop);
 		return root.toString();
 	}
 
@@ -568,5 +584,9 @@ public final class MarketWebApi {
 		int priceN;
 		double multSum;
 		int multN;
+		double buySum;
+		int buyN;
+		double shopSum;
+		int shopN;
 	}
 }

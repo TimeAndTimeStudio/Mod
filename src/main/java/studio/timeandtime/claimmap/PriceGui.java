@@ -90,7 +90,7 @@ public final class PriceGui {
 	}
 
 	public static void open(ServerPlayer player, PriceService prices, ShopManager shop,
-							String currency, int page, int categoryIndex) {
+							WarehouseShop warehouseShop, String currency, int page, int categoryIndex) {
 		Category[] categories = Category.values();
 		Category cat = categories[Math.max(0, Math.min(categoryIndex, categories.length - 1))];
 
@@ -113,7 +113,6 @@ public final class PriceGui {
 			ItemStack displayStack = stackFor(d.id());
 
 			long sellPrice = shop.sellUnitPrice(d.id());
-			long buyPrice = prices.buyPrice(d.id()).orElse(0L);
 			int multPct = (int) Math.round(d.multiplier() * 100.0);
 			String demandText = multPct > 100 ? "§aสูง (+" + (multPct - 100) + "%)"
 					: multPct < 100 ? "§cต่ำ (" + (multPct - 100) + "%)" : "§7ปกติ (100%)";
@@ -124,10 +123,13 @@ public final class PriceGui {
 			lore.add(Component.literal("§7------------------------"));
 			lore.add(Component.literal("§eราคารับซื้อ: §a" + Money.format(sellPrice) + " " + currency));
 			lore.add(Component.literal("§7  • 1 กอง (64x): §a" + Money.format(sellPrice * 64) + " " + currency));
-			if (buyPrice > 0) {
-				lore.add(Component.literal("§cราคาขายออก: §f" + Money.format(buyPrice) + " " + currency));
+			int stock = warehouseShop == null ? 0 : warehouseShop.stockCount(d.id());
+			long shopUnit = warehouseShop == null ? 0L : warehouseShop.unitPrice(d.id());
+			if (stock > 0 && shopUnit > 0) {
+				lore.add(Component.literal("§6ร้านคลัง: §f" + Money.format(shopUnit) + " " + currency
+						+ " §7/ชิ้น (มี §f" + stock + "§7 ชิ้น)"));
 			} else {
-				lore.add(Component.literal("§cราคาขายออก: §7ไม่มีขาย"));
+				lore.add(Component.literal("§7ร้านคลัง: §8ไม่มีของในคลัง"));
 			}
 			lore.add(Component.literal("§eความต้องการตลาด: " + demandText));
 			if (inInv > 0) {
@@ -204,21 +206,21 @@ public final class PriceGui {
 				(slotIndex, button, clickedStack, sp) -> {
 					if (slotIndex >= 0 && slotIndex < endIdx - startIdx) {
 						PriceService.ItemPriceDetail selected = allDetails.get(startIdx + slotIndex);
-						openDetail(sp, prices, shop, currency, selected.id(), curPage, cat.ordinal());
+						openDetail(sp, prices, shop, warehouseShop, currency, selected.id(), curPage, cat.ordinal());
 					} else if (slotIndex == 45 && curPage > 0) {
-						open(sp, prices, shop, currency, curPage - 1, cat.ordinal());
+						open(sp, prices, shop, warehouseShop, currency, curPage - 1, cat.ordinal());
 					} else if (slotIndex == 48) {
 						int nextCat = (cat.ordinal() + 1) % categories.length;
-						open(sp, prices, shop, currency, 0, nextCat);
+						open(sp, prices, shop, warehouseShop, currency, 0, nextCat);
 					} else if (slotIndex == 50) {
 						ItemStack h = sp.getMainHandItem();
 						if (h != null && !h.isEmpty()) {
-							openDetail(sp, prices, shop, currency, ItemCodecs.idOf(h), curPage, cat.ordinal());
+							openDetail(sp, prices, shop, warehouseShop, currency, ItemCodecs.idOf(h), curPage, cat.ordinal());
 						} else {
 							sp.sendSystemMessage(Component.literal("§eกรุณาถือไอเท็มในมือหลักที่ต้องการเช็คราคา"));
 						}
 					} else if (slotIndex == 53 && curPage < maxPages - 1) {
-						open(sp, prices, shop, currency, curPage + 1, cat.ordinal());
+						open(sp, prices, shop, warehouseShop, currency, curPage + 1, cat.ordinal());
 					}
 				},
 				null
@@ -226,10 +228,10 @@ public final class PriceGui {
 	}
 
 	public static void openDetail(ServerPlayer player, PriceService prices, ShopManager shop,
-								  String currency, String itemId, int returnPage, int returnCategory) {
+								  WarehouseShop warehouseShop, String currency, String itemId,
+								  int returnPage, int returnCategory) {
 		String validId = itemId.contains(":") ? itemId : "minecraft:" + itemId;
 		long sellPrice = shop.sellUnitPrice(validId);
-		long buyPrice = prices.buyPrice(validId).orElse(0L);
 		double mult = prices.detailsSnapshot().stream()
 				.filter(d -> d.id().equals(validId))
 				.mapToDouble(PriceService.ItemPriceDetail::multiplier)
@@ -253,13 +255,17 @@ public final class PriceGui {
 		lore.add(Component.literal("§a  • 16 ชิ้น: " + Money.format(sellPrice * 16) + " " + currency));
 		lore.add(Component.literal("§a  • 64 ชิ้น: " + Money.format(sellPrice * 64) + " " + currency));
 		lore.add(Component.literal("§7------------------------"));
-		if (buyPrice > 0) {
-			lore.add(Component.literal("§cราคาขายออก (เซิร์ฟเวอร์ขาย):"));
-			lore.add(Component.literal("§f  • 1 ชิ้น: " + Money.format(buyPrice) + " " + currency));
-			lore.add(Component.literal("§f  • 16 ชิ้น: " + Money.format(buyPrice * 16) + " " + currency));
-			lore.add(Component.literal("§f  • 64 ชิ้น: " + Money.format(buyPrice * 64) + " " + currency));
+		int stock = warehouseShop == null ? 0 : warehouseShop.stockCount(validId);
+		long shopUnit = warehouseShop == null ? 0L : warehouseShop.unitPrice(validId);
+		if (stock > 0 && shopUnit > 0) {
+			lore.add(Component.literal("§6ร้านคลัง (ของในคลัง " + stock + " ชิ้น):"));
+			lore.add(Component.literal("§f  • 1 ชิ้น: " + Money.format(shopUnit) + " " + currency));
+			lore.add(Component.literal("§f  • 16 ชิ้น: " + Money.format(shopUnit * 16) + " " + currency));
+			lore.add(Component.literal("§f  • 64 ชิ้น: " + Money.format(shopUnit * 64) + " " + currency));
+			lore.add(Component.literal("§7ซื้อได้ในเกม: /buy → คลังเซิร์ฟเวอร์"));
 		} else {
-			lore.add(Component.literal("§cราคาขายออก: §7เซิร์ฟเวอร์ไม่มีขาย"));
+			lore.add(Component.literal("§7ร้านคลัง: §8ไม่มีของในคลัง"));
+			lore.add(Component.literal("§8ซื้อได้เฉพาะของที่ผู้เล่นขายเข้าคลังเท่านั้น"));
 		}
 		lore.add(Component.literal("§7------------------------"));
 		lore.add(Component.literal("§7• ยา/ไอเท็มที่มี component: ขายได้ตามราคาไอเท็มนั้น"));
@@ -310,7 +316,7 @@ public final class PriceGui {
 							server.getCommands().performPrefixedCommand(sp.createCommandSourceStack(), "sell");
 						}
 					} else if (slotIndex == 22) {
-						open(sp, prices, shop, currency, returnPage, returnCategory);
+						open(sp, prices, shop, warehouseShop, currency, returnPage, returnCategory);
 					}
 				},
 				null

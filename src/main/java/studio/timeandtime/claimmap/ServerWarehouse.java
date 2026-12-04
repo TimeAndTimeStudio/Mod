@@ -139,8 +139,13 @@ public final class ServerWarehouse {
 	/**
 	 * Adds a stack to the warehouse. @param itemJson encoded item JSON for
 	 * non-plain items, or {@code null}/blank for plain items.
+	 *
+	 * <p>Package-private on purpose: the warehouse is fed only by player sales
+	 * ({@link ShopManager#sell}/{@link ShopManager#sellFromSource}), so the
+	 * in-game warehouse shop can never offer items that nobody sold. There is
+	 * no admin/web endpoint that deposits stock.
 	 */
-	public void depositStack(String itemJson, String itemId, int count, String label, String source, String fromName) {
+	void depositStack(String itemJson, String itemId, int count, String label, String source, String fromName) {
 		String id = PriceService.normalize(itemId);
 		if (id.isEmpty() || count <= 0) return;
 		String json = blankToNull(itemJson);

@@ -25,8 +25,12 @@ import java.util.List;
  * {@code config/timesmp/market/price-history-YYYY-MM-DD.jsonl}.
  *
  * <p>Each line records the sell price after the dynamic multiplier at the
- * moment of a sale/decay/buy:
- * <pre>{"t":..., "itemId":"...", "price":<sell price>, "sold":<units sold>, "multiplier":<0..1>}</pre>
+ * moment of a sale/decay/buy, plus the prices players pay:
+ * <pre>{"t":..., "itemId":"...", "price":<sell price>, "sold":<units sold>,
+ *       "multiplier":<0..1>, "buy":<system buy price>?, "shop":<warehouse price>?}</pre>
+ *
+ * <p>{@code buy} and {@code shop} are optional so lines written before they
+ * existed still parse (they read back as 0 = "not recorded").
  *
  * <p>This is the durable source for the price/volume/multiplier charts (the
  * in-memory 50-point ring in {@link PriceService} is only a convenience).
@@ -34,7 +38,8 @@ import java.util.List;
  * run on the HTTP thread, never touching live game state.
  */
 public final class PriceHistoryStore {
-	public record Point(long t, String itemId, double price, int sold, double multiplier) {
+	public record Point(long t, String itemId, double price, int sold, double multiplier,
+	                    double buy, double shop) {
 	}
 
 	private static final Gson GSON = new GsonBuilder().create();
@@ -62,12 +67,24 @@ public final class PriceHistoryStore {
 		return dir;
 	}
 
-	/** Appends one point; safe to call from the server thread. */
+	/** Appends one point without buy/shop prices (older callers/tests). */
 	public void append(long t, String rawItemId, double price, int sold, double multiplier) {
+		append(t, rawItemId, price, sold, multiplier, 0.0, 0.0);
+	}
+
+	/**
+	 * Appends one point; safe to call from the server thread. {@code buy} is the
+	 * system shop buy price and {@code shop} the warehouse shop price; 0 means
+	 * "not recorded" and is omitted from the file.
+	 */
+	public void append(long t, String rawItemId, double price, int sold, double multiplier,
+	                   double buy, double shop) {
 		String itemId = PriceService.normalize(rawItemId);
 		if (itemId.isEmpty()) return;
 		double p = Double.isFinite(price) && price > 0.0 ? price : 0.0;
 		double m = Double.isFinite(multiplier) && multiplier > 0.0 ? multiplier : 1.0;
+		double b = Double.isFinite(buy) && buy > 0.0 ? buy : 0.0;
+		double s = Double.isFinite(shop) && shop > 0.0 ? shop : 0.0;
 
 		JsonObject o = new JsonObject();
 		o.addProperty("t", t);
@@ -75,6 +92,8 @@ public final class PriceHistoryStore {
 		o.addProperty("price", round(p, 2));
 		o.addProperty("sold", Math.max(0, sold));
 		o.addProperty("multiplier", round(m, 4));
+		if (b > 0.0) o.addProperty("buy", round(b, 2));
+		if (s > 0.0) o.addProperty("shop", round(s, 2));
 
 		Path file = fileFor(t);
 		synchronized (writeLock) {
@@ -165,7 +184,9 @@ public final class PriceHistoryStore {
 			double price = o.has("price") ? o.get("price").getAsDouble() : 0.0;
 			int sold = o.has("sold") ? o.get("sold").getAsInt() : 0;
 			double multiplier = o.has("multiplier") ? o.get("multiplier").getAsDouble() : 1.0;
-			return new Point(t, itemId, price, Math.max(0, sold), multiplier);
+			double buy = o.has("buy") ? o.get("buy").getAsDouble() : 0.0;
+			double shop = o.has("shop") ? o.get("shop").getAsDouble() : 0.0;
+			return new Point(t, itemId, price, Math.max(0, sold), multiplier, buy, shop);
 		} catch (RuntimeException e) {
 			return null;
 		}

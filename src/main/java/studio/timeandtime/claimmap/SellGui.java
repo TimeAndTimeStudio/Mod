@@ -126,7 +126,9 @@ public final class SellGui {
 						sp.sendSystemMessage(Component.literal("§e[แนะนำลงขาย]: §fหากต้องการนำไอเท็มลงขายให้ผู้เล่น ให้ถือไอเท็มในมือแล้วพิมพ์ §a/buy sell <ราคา>"));
 					} else if (slotIndex == 48) { // ดูราคาร้านค้า
 						doSell.run();
-						PriceGui.open(sp, prices, shop, currency, 0, 0);
+						PriceGui.open(sp, prices, shop,
+								ClaimMap.instance() == null ? null : ClaimMap.instance().warehouseShop(),
+								currency, 0, 0);
 					}
 				},
 				(sp, cont) -> doSell.run()

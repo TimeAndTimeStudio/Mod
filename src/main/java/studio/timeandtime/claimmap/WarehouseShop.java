@@ -58,6 +58,7 @@ public final class WarehouseShop {
 	private final Map<String, Integer> pressure = new HashMap<>();
 	private final Map<String, Long> lastDecay = new HashMap<>();
 	private volatile PurchaseTracker purchases;
+	private volatile PriceHistoryStore history;
 	private long refCounter;
 
 	public WarehouseShop(ServerWarehouse warehouse, PriceService prices, EconomyManager economy,
@@ -74,6 +75,11 @@ public final class WarehouseShop {
 
 	public void attachPurchases(PurchaseTracker purchases) {
 		this.purchases = purchases;
+	}
+
+	/** Attaches the daily price-history writer so the warehouse price is charted too. */
+	public void attachHistoryStore(PriceHistoryStore history) {
+		this.history = history;
 	}
 
 	// ---- persistence --------------------------------------------------------
@@ -173,6 +179,17 @@ public final class WarehouseShop {
 		return warehouse.find(key);
 	}
 
+	/** Total units of one item across every warehouse variant (0 = not stocked). */
+	public int stockCount(String itemId) {
+		String id = PriceService.normalize(itemId);
+		if (id.isEmpty()) return 0;
+		long total = 0;
+		for (ServerWarehouse.Row row : warehouse.all()) {
+			if (row.itemId().equals(id)) total += row.count();
+		}
+		return (int) Math.min(Integer.MAX_VALUE, total);
+	}
+
 	/** Items that can be bought from the warehouse right now. */
 	public List<ServerWarehouse.Row> stock() {
 		List<ServerWarehouse.Row> out = new ArrayList<>();
@@ -209,15 +226,21 @@ public final class WarehouseShop {
 
 	/** Called from the price executor: lets the surge fade when nobody buys. */
 	public void applyAllDecay() {
-		boolean changed;
+		Map<String, Double> changed = new HashMap<>();
 		synchronized (this) {
-			changed = false;
 			long nowMs = now.getAsLong();
 			for (String id : new ArrayList<>(pressure.keySet())) {
-				if (applyDecay(id, nowMs)) changed = true;
+				if (applyDecay(id, nowMs)) changed.put(id, Money.toEria(unitPrice(id)));
 			}
 		}
-		if (changed) writeFile();
+		if (changed.isEmpty()) return;
+		writeFile();
+		PriceHistoryStore store = history;
+		if (store == null) return;
+		long t = now.getAsLong();
+		for (Map.Entry<String, Double> e : changed.entrySet()) {
+			store.append(t, e.getKey(), 0.0, 0, 0.0, 0.0, e.getValue());
+		}
 	}
 
 	/** Package-private so the pricing tests can feed demand without a live registry. */
@@ -229,6 +252,10 @@ public final class WarehouseShop {
 		pressure.merge(id, qty, Integer::sum);
 		lastDecay.put(id, nowMs);
 		writeFile();
+		PriceHistoryStore store = history;
+		if (store != null) {
+			store.append(nowMs, id, 0.0, 0, 0.0, 0.0, Money.toEria(unitPrice(id)));
+		}
 	}
 
 	// ---- buying -------------------------------------------------------------

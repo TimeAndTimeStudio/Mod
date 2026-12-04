@@ -137,7 +137,11 @@ public final class PriceService {
 
 	private void recordHistory(String id, long t, double price, int sold, double multiplier) {
 		PriceHistoryStore store = historyStore;
-		if (store != null) store.append(t, id, price, sold, multiplier);
+		if (store == null) return;
+		// Also store what players pay, so the buy-price chart has real history.
+		// buyPriceDouble() only reads the multiplier (its decay is a no-op here),
+		// so this cannot recurse into recordHistory().
+		store.append(t, id, price, sold, multiplier, buyPriceDouble(id), 0.0);
 	}
 
 	private void readCacheFile() {

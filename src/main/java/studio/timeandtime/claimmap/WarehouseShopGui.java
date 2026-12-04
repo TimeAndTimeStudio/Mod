@@ -34,6 +34,13 @@ public final class WarehouseShopGui {
 			return;
 		}
 		List<ServerWarehouse.Row> stock = shop.stock();
+		if (stock.isEmpty()) {
+			// Nothing to show: the shop only ever lists real warehouse stock, which
+			// comes from players selling items to the server.
+			player.sendSystemMessage(Component.literal(
+					"§eยังไม่มีของในคลังเซิร์ฟเวอร์ — ของจะเข้าคลังเมื่อมีผู้เล่นขายให้เซิร์ฟเวอร์ (/sell)"));
+			return;
+		}
 		int maxPages = Math.max(1, (stock.size() + PAGE_SIZE - 1) / PAGE_SIZE);
 		int curPage = Math.max(0, Math.min(page, maxPages - 1));
 		int start = curPage * PAGE_SIZE;
@@ -57,6 +64,9 @@ public final class WarehouseShopGui {
 			lore.add(Component.literal("§7------------------------"));
 			lore.add(Component.literal("§eคงเหลือในคลัง: §f" + row.count()));
 			lore.add(Component.literal("§eราคา/ชิ้น: §6" + Money.format(unit) + " " + currency));
+			if (row.fromName() != null && !row.fromName().isBlank()) {
+				lore.add(Component.literal("§7ผู้ขายเข้าคลัง: §f" + row.fromName()));
+			}
 			lore.add(Component.literal("§7(ราคาปรับขึ้นเมื่อมีคนซื้อเยอะ)"));
 			lore.add(Component.literal("§7------------------------"));
 			if (balance < unit) {

@@ -505,38 +505,60 @@
 
   function drawSalesCharts() {
     var d = salesChartData;
-    var priceCanvas = $("c-price"), volumeCanvas = $("c-volume"), multCanvas = $("c-mult");
-    if (!priceCanvas || !volumeCanvas || !multCanvas) return;
+    var priceCanvas = $("c-price"), shopCanvas = $("c-shop");
+    var volumeCanvas = $("c-volume"), multCanvas = $("c-mult");
+    if (!priceCanvas || !shopCanvas || !volumeCanvas || !multCanvas) return;
     if (!d || !d.t || !d.t.length) {
-      drawChart(priceCanvas, [], [], { empty: "\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e23\u0e32\u0e04\u0e32\u0e2a\u0e33\u0e2b\u0e23\u0e31\u0e1a\u0e44\u0e2d\u0e40\u0e17\u0e47\u0e21\u0e19\u0e35\u0e49" });
-      drawChart(volumeCanvas, [], [], { empty: "\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e01\u0e32\u0e23\u0e02\u0e32\u0e22" });
-      drawChart(multCanvas, [], [], { empty: "\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13\u0e23\u0e32\u0e04\u0e32" });
+      drawChart(priceCanvas, [], [], { empty: "ยังไม่มีข้อมูลราคาสำหรับไอเท็มนี้" });
+      drawChart(shopCanvas, [], [], { empty: "ยังไม่มีคนซื้อจากคลังสำหรับไอเท็มนี้" });
+      drawChart(volumeCanvas, [], [], { empty: "ยังไม่มีข้อมูลการขาย" });
+      drawChart(multCanvas, [], [], { empty: "ยังไม่มีข้อมูลตัวคูณราคา" });
       return;
     }
     // Only plot series that actually have numbers; many items are not
     // dynamically priced, so the multiplier/adjusted-price lines are empty.
+    var currency = d.currency || "";
     var priceSeries = [];
+    if (hasSeriesData(d.buy)) {
+      priceSeries.push({ name: "ซื้อจากร้าน", color: "#5b8cff", values: d.buy });
+    }
     if (hasSeriesData(d.price)) {
-      priceSeries.push({ name: "\u0e23\u0e32\u0e04\u0e32\u0e02\u0e32\u0e22 \u0028\u0e2b\u0e25\u0e31\u0e07\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13\u0029", color: "#f4c44e", values: d.price });
+      priceSeries.push({ name: "รับซื้อ", color: "#f4c44e", values: d.price });
     }
     if (hasSeriesData(d.unitPrice)) {
-      priceSeries.push({ name: "\u0e23\u0e32\u0e04\u0e32\u0e08\u0e23\u0e34\u0e07\u0e17\u0e35\u0e48\u0e02\u0e32\u0e22\u0e44\u0e14\u0e49", color: "#3ddc97", values: d.unitPrice });
+      priceSeries.push({ name: "ขายได้จริง", color: "#3ddc97", values: d.unitPrice });
     }
-    drawChart(priceCanvas, d.t, priceSeries, { bridge: true, empty: "\u0e22\u0e31\u0e07\u0e44\u0e21\u0e48\u0e21\u0e35\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e23\u0e32\u0e04\u0e32" });
-    drawChart(volumeCanvas, d.t, [
-      { name: "\u0e0a\u0e34\u0e49\u0e19\u0e17\u0e35\u0e48\u0e02\u0e32\u0e22", color: "#5b8cff", values: d.count }
-    ], { min: 0 });
-    if (hasSeriesData(d.multiplier)) {
-      drawChart(multCanvas, d.t, [
-        { name: "\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13", color: "#b98cff", values: d.multiplier }
-      ], { bridge: true, min: 0, max: 1 });
+    drawChart(priceCanvas, d.t, priceSeries, {
+      bridge: true, legendLast: true, unit: currency,
+      empty: "ยังไม่มีข้อมูลราคา"
+    });
+    // The warehouse price is roughly 5x and has its own surge, so it gets a
+    // separate chart; mixing it with the normal prices flattened those lines.
+    if (hasSeriesData(d.shop)) {
+      drawChart(shopCanvas, d.t, [
+        { name: "ร้านคลัง", color: "#ff8a5b", values: d.shop }
+      ], { bridge: true, legendLast: true, unit: currency, min: 0 });
     } else {
-      // Items without dynamic pricing have no multiplier reduction at all,
-      // so draw a flat line at 1.0 instead of leaving the chart blank.
-      var flat = (d.t || []).map(function () { return 1; });
+      drawChart(shopCanvas, d.t, [], { empty: "ยังไม่มีคนซื้อจากคลังสำหรับไอเท็มนี้" });
+    }
+    drawChart(volumeCanvas, d.t, [
+      { name: "ชิ้นที่ขาย", color: "#5b8cff", values: d.count }
+    ], { min: 0, unit: "ชิ้น", empty: "ยังไม่มีข้อมูลการขาย" });
+    // Show the multiplier as a percentage of the normal price (100 = full
+    // price, 20 = the 20% floor), which reads better than 0.2..1.0.
+    var multPct = (d.multiplier || []).map(function (v) {
+      return v == null || isNaN(v) ? null : Math.round(v * 1000) / 10;
+    });
+    if (hasSeriesData(multPct)) {
       drawChart(multCanvas, d.t, [
-        { name: "\u0e15\u0e31\u0e27\u0e04\u0e39\u0e13 (\u0e44\u0e21\u0e48\u0e25\u0e14)", color: "#b98cff", values: flat }
-      ], { min: 0, max: 1 });
+        { name: "ตัวคูณ", color: "#b98cff", suffix: "%", values: multPct }
+      ], { bridge: true, min: 0, max: 120, legendLast: true });
+    } else {
+      // Items without dynamic pricing are never reduced, so draw a flat 100%.
+      var flat = (d.t || []).map(function () { return 100; });
+      drawChart(multCanvas, d.t, [
+        { name: "ตัวคูณ (ไม่ลด)", color: "#b98cff", suffix: "%", values: flat }
+      ], { min: 0, max: 120 });
     }
   }
 
@@ -944,10 +966,6 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    var legendH = series.length > 1 ? 18 : 0;
-    var padL = 46, padR = 14, padT = 10 + legendH, padB = 22;
-    var pw = w - padL - padR, ph = h - padT - padB;
-
     ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
     if (!labels.length || !series.length) {
       ctx.fillStyle = "#66739a";
@@ -956,15 +974,26 @@
       return;
     }
 
+    // Legend wraps onto extra rows when the names (or their latest values)
+    // would run past the canvas, so no series falls off the chart.
+    var legendRows = series.length > 1 ? layoutLegend(ctx, series, w - 24, opts) : [];
+    var legendH = legendRows.length ? legendRows.length * 15 : 0;
+    var padL = 46, padR = 14, padT = legendH ? 8 + legendH : 10, padB = 22;
+    var pw = w - padL - padR, ph = h - padT - padB;
+
     if (series.length > 1) {
-      var lx = padL;
-      series.forEach(function (s) {
-        ctx.fillStyle = s.color;
-        ctx.fillRect(lx, 3, 8, 8);
-        ctx.fillStyle = "#8b98bf";
-        ctx.textAlign = "left";
-        ctx.fillText(s.name, lx + 12, 11);
-        lx += 16 + ctx.measureText(s.name).width + 14;
+      var ly = 10;
+      legendRows.forEach(function (row) {
+        var lx = padL;
+        row.forEach(function (item) {
+          ctx.fillStyle = item.s.color;
+          ctx.fillRect(lx, ly - 7, 7, 7);
+          ctx.fillStyle = "#8b98bf";
+          ctx.textAlign = "left";
+          ctx.fillText(item.text, lx + 11, ly);
+          lx += item.w;
+        });
+        ly += 15;
       });
     }
 
@@ -1069,7 +1098,8 @@
       var lines = [fmtAxisTime(labels[chart.hover], span)];
       series.forEach(function (s) {
         var v = s.values[chart.hover];
-        lines.push(s.name + ": " + (v == null || isNaN(v) ? "-" : formatAxis(v)));
+        var unit = (s.suffix || "") + (opts.unit ? " " + opts.unit : "");
+        lines.push(s.name + ": " + (v == null || isNaN(v) ? "-" : formatAxis(v) + unit));
       });
       var boxW = 0;
       lines.forEach(function (line) { boxW = Math.max(boxW, ctx.measureText(line).width); });
@@ -1090,6 +1120,35 @@
         ctx.fillText(line, bx + 10, by + 16 + idx * 14);
       });
     }
+  }
+
+  function seriesLastValue(s) {
+    var values = s.values || [];
+    for (var i = values.length - 1; i >= 0; i--) {
+      if (values[i] != null && !isNaN(values[i])) return values[i];
+    }
+    return null;
+  }
+
+  function layoutLegend(ctx, series, maxWidth, opts) {
+    var rows = [], row = [], rowW = 0;
+    series.forEach(function (s) {
+      var text = s.legend || s.name;
+      if (opts && opts.legendLast) {
+        var last = seriesLastValue(s);
+        if (last != null) text += " " + formatAxis(last) + (s.suffix || "");
+      }
+      var itemW = 14 + ctx.measureText(text).width + 14;
+      if (row.length && rowW + itemW > maxWidth) {
+        rows.push(row);
+        row = [];
+        rowW = 0;
+      }
+      row.push({ s: s, text: text, w: itemW });
+      rowW += itemW;
+    });
+    if (row.length) rows.push(row);
+    return rows;
   }
 
   function roundRect(ctx, x, y, w, h, r) {

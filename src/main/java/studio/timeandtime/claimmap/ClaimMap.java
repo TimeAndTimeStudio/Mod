@@ -208,6 +208,7 @@ public class ClaimMap implements ModInitializer {
 		warehouseShop = new WarehouseShop(warehouse, prices, economy, mailbox, config,
 				config.dataDir().resolve("market"), System::currentTimeMillis);
 		warehouseShop.attachPurchases(purchasesTracker);
+		warehouseShop.attachHistoryStore(priceHistory);
 		noticeStore = new MarketNoticeStore(config.dataDir().resolve("market"), config, System::currentTimeMillis);
 		noticeStore.load();
 		marketNotifier = new MarketNotifier(noticeStore, config, System::currentTimeMillis);

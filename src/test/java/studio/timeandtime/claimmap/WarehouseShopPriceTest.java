@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,11 +22,13 @@ class WarehouseShopPriceTest {
 	@TempDir
 	Path tmp;
 
-	private final long[] clock = {1_000_000L};
+	// Real time, so PriceHistoryStore's retention purge keeps the test files.
+	private final long[] clock = {System.currentTimeMillis()};
 	private ClaimMapConfig cfg;
 	private PriceService prices;
 	private ServerWarehouse warehouse;
 	private WarehouseShop shop;
+	private PriceHistoryStore history;
 
 	@BeforeEach
 	void setUp() {
@@ -40,6 +43,8 @@ class WarehouseShopPriceTest {
 		warehouse = new ServerWarehouse(tmp.resolve("market"), cfg, () -> clock[0]);
 		shop = new WarehouseShop(warehouse, prices, economy, mailbox, cfg, tmp.resolve("market"),
 				() -> clock[0]);
+		history = new PriceHistoryStore(tmp.resolve("market"), 30);
+		shop.attachHistoryStore(history);
 	}
 
 	@Test
@@ -87,6 +92,24 @@ class WarehouseShopPriceTest {
 				cfg, tmp.resolve("market"), () -> clock[0]);
 		assertEquals(before, reloaded.pressure("minecraft:stone"));
 		assertEquals(shop.unitPrice("minecraft:stone"), reloaded.unitPrice("minecraft:stone"));
+	}
+
+	@Test
+	void purchasesAndDecayWriteWarehousePricePoints() {
+		shop.recordPurchase("minecraft:stone", 5);
+		List<PriceHistoryStore.Point> points = history.read("minecraft:stone",
+				clock[0] - 1_000, clock[0] + 1_000);
+		assertEquals(1, points.size());
+		assertEquals(385.0, points.get(0).shop(), 0.001, "350.00 * 110%");
+		assertEquals(0.0, points.get(0).price(), 0.001, "warehouse points leave the sell price empty");
+
+		clock[0] += 10 * 60_000L;
+		shop.applyAllDecay();
+		List<PriceHistoryStore.Point> decayed = history.read("minecraft:stone",
+				clock[0] - 1_000, clock[0] + 1_000);
+		assertEquals(1, decayed.size());
+		assertTrue(decayed.get(0).shop() < 385.0, "decay lowers the charted warehouse price");
+		assertTrue(decayed.get(0).shop() > 350.0);
 	}
 
 	@Test
