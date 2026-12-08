@@ -377,14 +377,12 @@ public final class AntiCheatManager {
 		if (rareOres().contains(b)) d.rareOresMined++;
 		else if (baseStones().contains(b)) d.stoneMined++;
 
-		if (d.rareOresMined >= 12 && d.stoneMined >= 20) {
+		if (d.rareOresMined >= 6 && (d.rareOresMined + d.stoneMined) >= 12) {
 			double ratio = (double) d.rareOresMined / (d.rareOresMined + d.stoneMined);
-			if (ratio > 0.12 && now - d.lastMiningAlertMs > 5 * 60_000L) {
+			if (ratio > 0.15 && now - d.lastMiningAlertMs > 60_000L) {
 				d.lastMiningAlertMs = now;
 				String detail = String.format("rare=%d stone=%d (%.1f%%)", d.rareOresMined, d.stoneMined, ratio * 100);
-				store.append(new ViolationStore.Record(now, player.getUUID().toString(),
-						player.getScoreboardName(), "XRayRatio", d.vl, "alert", detail));
-				notifyAlerts(player.getScoreboardName(), "XRayRatio", d.vl, detail, false);
+				flag(player, "XRayRatio", 20, detail, false);
 			}
 		}
 	}

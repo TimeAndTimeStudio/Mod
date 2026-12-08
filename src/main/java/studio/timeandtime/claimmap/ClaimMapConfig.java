@@ -141,9 +141,9 @@ public final class ClaimMapConfig {
 	/** Server-side Anti-Xray (Mode 1 = hide ores, Mode 2 = hide + fake ores). */
 	public boolean antiXrayEnabled = true;
 	public int antiXrayMode = 2;
-	public int antiXrayMaxY = 64;
+	public int antiXrayMaxY = 256;
 	public int antiXrayUpdateRadius = 2;
-	public int antiXrayFakeDensity = 30;
+	public int antiXrayFakeDensity = 45;
 	public boolean antiXrayHideChests = true;
 	/** Server-side Anti-Cheat (monitor | enforce | off). */
 	public boolean antiCheatEnabled = true;

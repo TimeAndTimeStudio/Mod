@@ -21,6 +21,9 @@ public abstract class AntiXrayChunkPacketMixin {
 	@Unique
 	private static final ThreadLocal<LevelChunkSection[]> TIMESMP_OBFUSCATED = new ThreadLocal<>();
 
+	@Unique
+	private static volatile boolean timesmp$loggedFirstObf;
+
 	@Inject(method = "<init>(Lnet/minecraft/world/level/chunk/LevelChunk;)V", at = @At("HEAD"))
 	private static void timesmp$prepareObfuscated(LevelChunk chunk, CallbackInfo ci) {
 		AntiXrayEngine engine = ClaimMap.antiXray();
@@ -37,11 +40,17 @@ public abstract class AntiXrayChunkPacketMixin {
 				copy[i] = obf;
 				if (obf != orig[i]) anyChanged = true;
 			} catch (RuntimeException e) {
+				ClaimMap.LOGGER.warn("[antixray] obfuscateSection failed: {}", e.getMessage());
 				copy[i] = orig[i];
 			}
 		}
 		if (anyChanged) {
 			TIMESMP_OBFUSCATED.set(copy);
+			if (!timesmp$loggedFirstObf) {
+				timesmp$loggedFirstObf = true;
+				ClaimMap.LOGGER.info("[antixray] Active and obfuscating chunks (dim={})",
+						chunk.getLevel().dimension());
+			}
 		} else {
 			TIMESMP_OBFUSCATED.remove();
 		}
