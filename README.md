@@ -47,7 +47,7 @@
 
 - โหลด Fabric server, Fabric API และ Time SMP (build ล่าสุด)
 - โหลดม็อดสร้างโลกสําหรับโลกหลัก (lithostitched + tectonic) สําหรับ 26.3
-- โหลดม็อดเสริม (sit + otterlib) สําหรับ 26.3
+- โหลดม็อดเสริม (otterlib) สําหรับ 26.3
 - โหลดโลก `lobby` จาก `world-lobby-2026-11-17.zip` ไปวางที่ `worlds/lobby` และล้างข้อมูลผู้เล่นทั้งหมด (player data / advancements / stats)
 - สร้าง `run.sh` (supervisor loop: เซิร์ฟเวอร์รีสตาร์ทตัวเองทุก 6 ชั่วโมง และกู้คืนเมื่อแครช) พร้อม Aikar G1 flags และแยก heap (`Xms` ~2/3 ของ `Xmx`) ให้เหลือแรมให้ OS — `./run.sh` เปิด tmux ให้เองแบบ detached, ดูคอนโซลด้วย `tmux attach -t mc`, หยุดถาวรด้วย `./stop.sh`
 - เขียน `server.properties` ด้วย `sync-chunk-writes=false` (ลด I/O stall) และค่าอื่นของ Time SMP

@@ -53,7 +53,7 @@ public final class WarehouseShopGui {
 		for (int i = start; i < end; i++) {
 			ServerWarehouse.Row row = stock.get(i);
 			int slot = i - start;
-			long unit = shop.unitPrice(row.itemId());
+			long unit = shop.unitPrice(row, access);
 
 			ItemStack display = ItemCodecs.decode(
 							ServerWarehouse.deliveryJson(row.itemId(), row.itemJson()), access)
@@ -124,7 +124,7 @@ public final class WarehouseShopGui {
 		}
 		var access = player.level().registryAccess();
 		long balance = economy.balance(player.getUUID());
-		long unit = shop.unitPrice(row.itemId());
+		long unit = shop.unitPrice(row, access);
 
 		SimpleContainer container = new SimpleContainer(27);
 
@@ -209,7 +209,7 @@ public final class WarehouseShopGui {
 			openQuantity(player, shop, economy, currency, rowKey, returnPage);
 			return;
 		}
-		long unit = shop.unitPrice(row.itemId());
+		long unit = shop.unitPrice(row, player.level().registryAccess());
 		long total;
 		try {
 			total = Math.multiplyExact(unit, (long) qty);

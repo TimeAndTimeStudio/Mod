@@ -159,6 +159,22 @@ public final class WarehouseShop {
 		return PriceMath.warehouseUnitPrice(sell.getAsLong(), cfg.warehouseShopMultiplier, surgePercent(id));
 	}
 
+	/** Price for one unit scaled by a durability fraction (0..1). */
+	public synchronized long unitPrice(String itemId, float durabilityFactor) {
+		return PriceMath.scaleByDurability(unitPrice(itemId), durabilityFactor);
+	}
+
+	/** Price for one unit of a specific warehouse row, taking its durability into account. */
+	public synchronized long unitPrice(ServerWarehouse.Row row, RegistryAccess access) {
+		if (row == null) return 0L;
+		long base = unitPrice(row.itemId());
+		if (base < 1L) return 0L;
+		if (row.itemJson() == null || row.itemJson().isBlank() || access == null) return base;
+		var decoded = ItemCodecs.decode(ServerWarehouse.deliveryJson(row.itemId(), row.itemJson()), access);
+		if (decoded.isEmpty()) return base;
+		return PriceMath.scaleByDurability(base, ItemCodecs.durabilityFactor(decoded.get()));
+	}
+
 	/** Total price for {@code qty} units, or {@link Long#MAX_VALUE} on overflow. */
 	public long totalPrice(String itemId, int qty) {
 		if (qty <= 0) return 0L;
@@ -287,7 +303,7 @@ public final class WarehouseShop {
 						row == null ? "" : row.label(), 0, 0, balance);
 			}
 			String itemId = PriceService.normalize(row.itemId());
-			long unit = unitPrice(itemId);
+			long unit = unitPrice(row, access);
 			if (unit < 1L) return new BuyOutcome(Result.NO_PRICE, itemId, row.label(), 0, 0, balance);
 			long total;
 			try {

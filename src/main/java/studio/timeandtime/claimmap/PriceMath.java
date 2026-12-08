@@ -66,4 +66,11 @@ public final class PriceMath {
 	public static boolean validPercents(int sellPercent, int buyPercent) {
 		return sellPercent >= 1 && sellPercent <= 100 && buyPercent >= 100 && sellPercent < buyPercent;
 	}
+
+	/** Scales a positive unit price by a durability fraction (0..1); 0 if broken, else at least 1. */
+	public static long scaleByDurability(long unitPrice, float durabilityFactor) {
+		if (unitPrice < 1L || durabilityFactor <= 0f) return 0L;
+		if (durabilityFactor >= 1f) return unitPrice;
+		return Math.max(1L, Math.round(unitPrice * (double) durabilityFactor));
+	}
 }

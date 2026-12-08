@@ -74,28 +74,23 @@ public final class HeldItemPriceTicker {
 		if (ActionBar.busy(player.getUUID())) return;
 		if (!player.isAlive()) return;
 
-		String itemId = heldItemId(player);
-		String line = itemId.isEmpty() ? null : lineFor(itemId);
+		ItemStack stack = player.getMainHandItem();
+		String itemId = (stack == null || stack.isEmpty()) ? "" : ItemCodecs.idOf(stack);
+		String line = itemId.isEmpty() ? null : lineFor(stack, itemId);
 		ShowState state = states.computeIfAbsent(player.getUUID(), k -> new ShowState());
 		String action = state.update(itemId.isEmpty() ? null : itemId, line, now, showMs);
 		if (action != null) ActionBar.sendPrice(player, action);
 	}
 
-	/** The held item's id, or an empty string when the hand is empty. */
-	private static String heldItemId(ServerPlayer player) {
-		ItemStack stack = player.getMainHandItem();
-		if (stack == null || stack.isEmpty()) return "";
-		return ItemCodecs.idOf(stack);
-	}
-
-	/** The overlay text, or {@code null} when there is nothing worth showing. */
-	private String lineFor(String itemId) {
+	/** The overlay text for a single item (scaled by durability), or {@code null} when unpriced. */
+	private String lineFor(ItemStack stack, String itemId) {
 		if (itemId.isEmpty() || !ItemRegistryAdapter.exists(itemId) || prices.isBlocked(itemId)) {
 			return null;
 		}
-		long sell = shop.sellUnitPrice(itemId);
+		float factor = ItemCodecs.durabilityFactor(stack);
+		long sell = PriceMath.scaleByDurability(shop.sellUnitPrice(itemId), factor);
 		int stock = warehouseShop == null ? 0 : warehouseShop.stockCount(itemId);
-		long warehouseUnit = warehouseShop == null || stock <= 0 ? 0L : warehouseShop.unitPrice(itemId);
+		long warehouseUnit = warehouseShop == null || stock <= 0 ? 0L : warehouseShop.unitPrice(itemId, factor);
 		if (sell <= 0 && warehouseUnit <= 0) return null;
 		return format(ItemRegistryAdapter.label(itemId), sell, warehouseUnit, stock, config.currencyName);
 	}

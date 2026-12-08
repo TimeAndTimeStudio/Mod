@@ -7,7 +7,7 @@
 #   - Fabric API
 #   - Time SMP (timesmp) mod (latest build)
 #   - World generation mods for the main world (lithostitched + tectonic)
-#   - Additional mods (sit + otterlib)
+#   - Additional mods (otterlib)
 #   - Performance/utility mods bundle (modo.zip: ferritecore, lithium,
 #     krypton, c2me, modernfix, ...)
 #   - The lobby world (world-lobby-2026-11-17.zip), installed into
@@ -200,12 +200,10 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 3d) Additional mods (sit + otterlib; published for 26.3)
+# 3d) Additional mods (otterlib; published for 26.3)
 # ---------------------------------------------------------------------------
 if [ "$MC_VERSION" = "26.3" ]; then
-  log "downloading additional mods (sit + otterlib)"
-  curl -fL -o mods/sit.-1.2.6.4+26.3.jar \
-    "https://github.com/${REPO}/releases/download/${WORLDGEN_RELEASE}/sit.-1.2.6.4+26.3.jar"
+  log "downloading additional mods (otterlib)"
   curl -fL -o mods/otterlib-0.4.0.2+26.3-fabric.jar \
     "https://github.com/${REPO}/releases/download/${WORLDGEN_RELEASE}/otterlib-0.4.0.2+26.3-fabric.jar"
 else
