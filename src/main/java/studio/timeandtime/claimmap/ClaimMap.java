@@ -98,6 +98,10 @@ public class ClaimMap implements ModInitializer {
 	private static volatile ClaimMapConfig staticConfig;
 	private static volatile studio.timeandtime.claimmap.antixray.AntiXrayEngine staticAntiXray;
 	private static volatile studio.timeandtime.claimmap.anticheat.AntiCheatManager staticAntiCheat;
+	private static final studio.timeandtime.claimmap.perf.DynamicDistanceManager dynamicDistance =
+			new studio.timeandtime.claimmap.perf.DynamicDistanceManager();
+	private static final studio.timeandtime.claimmap.perf.ClumpOptimizer clumpOptimizer =
+			new studio.timeandtime.claimmap.perf.ClumpOptimizer();
 
 	public static ClaimMapConfig activeConfig() {
 		return staticConfig;
@@ -285,6 +289,8 @@ public class ClaimMap implements ModInitializer {
 			if (groundItemCleaner != null) groundItemCleaner.tick(srv);
 			if (heldPriceTicker != null) heldPriceTicker.tick(srv);
 			if (staticAntiCheat != null) staticAntiCheat.tick(srv);
+			dynamicDistance.tick(srv);
+			clumpOptimizer.tick(srv);
 			// Keep the per-player item JSON warm when items are used or picked up.
 			// Every 5 seconds, only carried stacks are re-read; container rows stay
 			// until the next full item scan.

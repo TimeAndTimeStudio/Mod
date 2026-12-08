@@ -60,10 +60,19 @@ test {
 
 processResources {
 	def version = project.version
+	def bundleJars = mcVersion == '26.3'
+		? fileTree(dir: 'libs/perf', include: '*.jar').files.sort { it.name }.collect { "{\"file\":\"META-INF/jars/${it.name}\"}" }.join(",\n    ")
+		: ""
 	inputs.property "version", version
+	inputs.property "bundleJars", bundleJars
 
 	filesMatching("fabric.mod.json") {
 		expand "version": version
+		if (bundleJars) {
+			filter { line ->
+				line.trim() == '"depends": {' ? "  \"jars\": [\n    ${bundleJars}\n  ],\n" + line : line
+			}
+		}
 	}
 }
 
@@ -87,6 +96,12 @@ jar {
 
 	from("LICENSE") {
 		rename { "${it}_$projectName" }
+	}
+	if (mcVersion == '26.3') {
+		from("libs/perf") {
+			include "*.jar"
+			into "META-INF/jars"
+		}
 	}
 }
 

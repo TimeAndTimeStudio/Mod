@@ -200,15 +200,8 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 3d) Additional mods (otterlib; published for 26.3)
+# 3d) Additional mods (bundled inside timesmp.jar)
 # ---------------------------------------------------------------------------
-if [ "$MC_VERSION" = "26.3" ]; then
-  log "downloading additional mods (otterlib)"
-  curl -fL -o mods/otterlib-0.4.0.2+26.3-fabric.jar \
-    "https://github.com/${REPO}/releases/download/${WORLDGEN_RELEASE}/otterlib-0.4.0.2+26.3-fabric.jar"
-else
-  log "skipping additional mods (only published for 26.3)"
-fi
 
 # ---------------------------------------------------------------------------
 # 3f) Performance/utility mods bundle (modo.zip; published for 26.3)

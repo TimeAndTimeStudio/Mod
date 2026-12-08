@@ -90,8 +90,29 @@ public class PregenManager {
 	}
 
 	private final Map<String, PregenTask> activeTasks = new ConcurrentHashMap<>();
-	private final int maxInFlight = 16;
-	private final double maxMspt = 45.0; // Throttle if server is struggling
+	private final int maxInFlight = 24;
+	private final double maxMspt = 38.0;
+	private volatile long lastDiskCheckMs;
+	private volatile long lastDiskFreeBytes = Long.MAX_VALUE;
+	private static final long MIN_FREE_DISK_BYTES = 20L * 1024L * 1024L * 1024L;
+
+	public String statusJson() {
+		StringBuilder sb = new StringBuilder("{\"tasks\":[");
+		boolean first = true;
+		for (PregenTask t : activeTasks.values()) {
+			if (!first) sb.append(',');
+			first = false;
+			int done = t.completedCount.get();
+			double pct = t.totalChunks > 0 ? (done * 100.0 / t.totalChunks) : 100.0;
+			long elapsed = Math.max(1, (System.currentTimeMillis() - t.startTime) / 1000);
+			double cps = (double) done / elapsed;
+			sb.append(String.format(java.util.Locale.ROOT,
+					"{\"world\":\"%s\",\"status\":\"%s\",\"radiusBlocks\":%d,\"done\":%d,\"total\":%d,\"skipped\":%d,\"percent\":%.1f,\"cps\":%.2f}",
+					t.worldName, t.status, t.radiusChunks * 16, done, t.totalChunks, t.skippedExisting, pct, cps));
+		}
+		sb.append("]}");
+		return sb.toString();
+	}
 
 	public synchronized boolean startTask(String worldName, int centerX, int centerZ, int radiusBlocks, CommandSourceStack source) {
 		int radiusChunks = Math.max(1, radiusBlocks / 16);
@@ -197,10 +218,32 @@ public class PregenManager {
 	public void tick(MinecraftServer server) {
 		if (activeTasks.isEmpty()) return;
 
+		// Idle-aware adaptive throttling (admin-triggered only)
+		int online = server.getPlayerList().getPlayerCount();
+		if (online >= 4) return; // Pause dispatching when 4+ players are online
+		int effectiveMaxInFlight = online == 0 ? maxInFlight : 4;
+		double effectiveMaxMspt = online == 0 ? maxMspt : 26.0;
+
+		// Heap guard (>78% used -> pause dispatching to prevent OOM)
+		Runtime rt = Runtime.getRuntime();
+		long maxMem = rt.maxMemory();
+		if (maxMem > 0 && (double) (rt.totalMemory() - rt.freeMemory()) / maxMem > 0.78) {
+			return;
+		}
+
+		// Disk guard (check every 30s; pause if < 20 GB free)
+		long nowMs = System.currentTimeMillis();
+		if (nowMs - lastDiskCheckMs > 30_000L) {
+			lastDiskCheckMs = nowMs;
+			lastDiskFreeBytes = server.getWorldPath(LevelResource.ROOT).toFile().getUsableSpace();
+		}
+		if (lastDiskFreeBytes < MIN_FREE_DISK_BYTES) {
+			return;
+		}
+
 		// Check server load
 		double currentMspt = server.getAverageTickTimeNanos() / 1_000_000.0;
-		if (currentMspt > maxMspt) {
-			// Throttle if server is experiencing lag spikes
+		if (currentMspt > effectiveMaxMspt) {
 			return;
 		}
 
@@ -221,8 +264,8 @@ public class PregenManager {
 				continue;
 			}
 
-			// Pump tasks up to maxInFlight
-			while (task.inFlight.size() < maxInFlight && task.currentChunkIndex < task.chunkList.size()) {
+			// Pump tasks up to effectiveMaxInFlight
+			while (task.inFlight.size() < effectiveMaxInFlight && task.currentChunkIndex < task.chunkList.size()) {
 				ChunkPos pos = task.chunkList.get(task.currentChunkIndex++);
 				task.inFlight.add(pos);
 
