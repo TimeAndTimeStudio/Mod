@@ -58,6 +58,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 	private volatile String lastError = "";
 	private volatile long lastEventAt;
 	private volatile long lastDiscordToGameAt;
+	private volatile boolean announcedStart;
 
 	public DiscordBridge(ClaimMapConfig config, AccountManager accounts, EconomyManager economy,
 			SalesTracker sales) {
@@ -129,6 +130,13 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 	}
 
 	public void stop() {
+		if (announcedStart && !config.discordChatChannelId.isBlank()) {
+			try {
+				rest.sendMessage(config.discordChatChannelId, "🔴 **เซิร์ฟเวอร์กำลังปิด / รีสตาร์ท...**")
+						.get(3, TimeUnit.SECONDS);
+			} catch (Exception ignored) {
+			}
+		}
 		gateway.stop();
 		worker.shutdownNow();
 	}
@@ -296,6 +304,80 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 						}
 					});
 		}
+		if (!announcedStart && !config.discordChatChannelId.isBlank()) {
+			announcedStart = true;
+			if (config.discordWebhookChat && config.discordRepostAsPlayer) {
+				repostPendingMessages().whenComplete((count, err) ->
+						rest.sendMessage(config.discordChatChannelId, "🟢 **เซิร์ฟเวอร์เปิดให้บริการแล้ว!**"));
+			} else {
+				rest.sendMessage(config.discordChatChannelId, "🟢 **เซิร์ฟเวอร์เปิดให้บริการแล้ว!**");
+			}
+		}
+	}
+
+	/**
+	 * Retroactively converts recent unconverted user messages in the chat channel
+	 * (e.g. sent while the server was offline) into player webhook messages.
+	 */
+	private CompletableFuture<Integer> repostPendingMessages() {
+		String channel = config.discordChatChannelId;
+		if (channel.isBlank()) return CompletableFuture.completedFuture(0);
+		Map<String, String> links = config.discordLinksById();
+		if (links.isEmpty()) return CompletableFuture.completedFuture(0);
+		return rest.getChannelMessages(channel, 50).thenCompose(messages -> {
+			if (messages == null || messages.isEmpty()) return CompletableFuture.completedFuture(0);
+			List<JsonObject> pending = new ArrayList<>();
+			// Iterate oldest -> newest so reposted messages keep chronological order.
+			for (int i = messages.size() - 1; i >= 0; i--) {
+				JsonElement el = messages.get(i);
+				if (!el.isJsonObject()) continue;
+				JsonObject msg = el.getAsJsonObject();
+				if (msg.has("webhook_id")) continue;
+				JsonObject author = msg.has("author") && msg.get("author").isJsonObject()
+						? msg.getAsJsonObject("author") : null;
+				if (author == null) continue;
+				if (author.has("bot") && author.get("bot").getAsBoolean()) continue;
+				if (hasNonTextContent(msg)) continue;
+				String authorId = string(author, "id");
+				String linked = authorId.isBlank() ? null : links.get(authorId);
+				if (linked == null || linked.isBlank()) continue;
+				String content = string(msg, "content");
+				if (content.isBlank() || content.startsWith("/")) continue;
+				String cleaned = cleanGameText(content, config.discordMessageMaxLength);
+				if (cleaned.isBlank()) continue;
+				pending.add(msg);
+			}
+			if (pending.isEmpty()) return CompletableFuture.completedFuture(0);
+			CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
+			for (JsonObject msg : pending) {
+				String messageId = string(msg, "id");
+				String authorId = string(msg.getAsJsonObject("author"), "id");
+				String mcName = links.get(authorId);
+				String cleaned = cleanGameText(string(msg, "content"), config.discordMessageMaxLength);
+				chain = chain.thenCompose(done -> rest.deleteMessage(channel, messageId).thenCompose(deleted -> {
+					if (deleted == null) return CompletableFuture.completedFuture(done);
+					return ensureWebhook(mcName).thenCompose(webhook -> {
+						if (webhook == null) return CompletableFuture.completedFuture(done);
+						JsonObject payload = new JsonObject();
+						payload.addProperty("content", cleaned);
+						payload.addProperty("username", webhookUsername(mcName));
+						JsonObject mentions = new JsonObject();
+						mentions.add("parse", new JsonArray());
+						payload.add("allowed_mentions", mentions);
+						return rest.executeWebhook(webhook.id(), webhook.token(), payload)
+								.thenApply(res -> res != null ? done + 1 : done);
+					});
+				}));
+			}
+			return chain.whenComplete((count, err) -> {
+				if (count != null && count > 0) {
+					ClaimMap.LOGGER.info("[timesmp] Retroactively converted {} pending Discord message(s)", count);
+				}
+			});
+		}).exceptionally(err -> {
+			ClaimMap.LOGGER.warn("[timesmp] Retroactive Discord message conversion failed: {}", err.getMessage());
+			return 0;
+		});
 	}
 
 	@Override

@@ -80,6 +80,23 @@ public final class DiscordRest {
 		return request("DELETE", "/channels/" + channelId + "/messages/" + messageId, null);
 	}
 
+	/** Fetches up to {@code limit} (1..100) recent messages in a channel (newest first). */
+	public CompletableFuture<JsonArray> getChannelMessages(String channelId, int limit) {
+		if (channelId == null || channelId.isBlank()) return CompletableFuture.completedFuture(null);
+		int clamped = Math.max(1, Math.min(100, limit));
+		return request("GET", "/channels/" + channelId + "/messages?limit=" + clamped, null).thenApply(result -> {
+			if (result == null) return null;
+			if (result.has("raw")) {
+				try {
+					return JsonParser.parseString(result.get("raw").getAsString()).getAsJsonArray();
+				} catch (RuntimeException e) {
+					return null;
+				}
+			}
+			return null;
+		});
+	}
+
 	/** Guild-scoped command registration is immediate (no 1-hour global cache). */
 	public CompletableFuture<JsonObject> registerGuildCommands(String guildId, JsonArray commands) {
 		return request("PUT", "/applications/{app}/guilds/" + guildId + "/commands", commands);
