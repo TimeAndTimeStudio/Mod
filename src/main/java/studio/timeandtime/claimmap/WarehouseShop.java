@@ -185,9 +185,9 @@ public final class WarehouseShop {
 		}
 	}
 
-	/** Largest quantity one purchase may take (the GUI offers 5..64). */
+	/** Largest quantity one purchase may take (the GUI offers 1..100). */
 	public int maxBuyQty() {
-		return Math.min(64, Math.max(1, cfg.shopMaxQtyPerTx));
+		return Math.min(100, Math.max(1, cfg.shopMaxQtyPerTx));
 	}
 
 	/** One warehouse row by key, or null when it is gone. */

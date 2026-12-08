@@ -22,7 +22,7 @@ public abstract class AntiXrayChunkPacketMixin {
 	private static final ThreadLocal<LevelChunkSection[]> TIMESMP_OBFUSCATED = new ThreadLocal<>();
 
 	@Inject(method = "<init>(Lnet/minecraft/world/level/chunk/LevelChunk;)V", at = @At("HEAD"))
-	private void timesmp$prepareObfuscated(LevelChunk chunk, CallbackInfo ci) {
+	private static void timesmp$prepareObfuscated(LevelChunk chunk, CallbackInfo ci) {
 		AntiXrayEngine engine = ClaimMap.antiXray();
 		if (engine == null || !engine.isActiveFor(chunk)) {
 			TIMESMP_OBFUSCATED.remove();

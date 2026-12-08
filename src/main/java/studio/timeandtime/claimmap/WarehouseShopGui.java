@@ -19,9 +19,9 @@ import java.util.List;
  */
 public final class WarehouseShopGui {
 	private static final int PAGE_SIZE = 45;
-	private static final int[] OPTIONS = {5, 10, 16, 32, 64};
-	/** Slots used for the quantity buttons, one per entry of {@link #OPTIONS}. */
-	private static final int[] OPTION_SLOTS = {10, 11, 12, 13, 14};
+	private static final int[] OPTIONS = {1, 5, 10, 16, 32, 64, 100};
+	/** Slots used for the quantity buttons, one per entry of {@link #OPTIONS} (centered: 1 empty slot left & right). */
+	private static final int[] OPTION_SLOTS = {10, 11, 12, 13, 14, 15, 16};
 
 	private WarehouseShopGui() {
 	}

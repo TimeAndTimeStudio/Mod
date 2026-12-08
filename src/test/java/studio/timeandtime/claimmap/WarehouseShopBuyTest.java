@@ -140,7 +140,7 @@ class WarehouseShopBuyTest {
 
 	@Test
 	void excessQuantityIsRejected() {
-		WarehouseShop.BuyOutcome out = shop.buy(alice, "Alice", ITEM, 65, RegistryAccess.EMPTY);
+		WarehouseShop.BuyOutcome out = shop.buy(alice, "Alice", ITEM, 101, RegistryAccess.EMPTY);
 		assertEquals(WarehouseShop.Result.INVALID_QTY, out.result());
 		assertEquals(100, warehouse.find(ITEM).count());
 		assertNull(warehouse.find("minecraft:missing"));

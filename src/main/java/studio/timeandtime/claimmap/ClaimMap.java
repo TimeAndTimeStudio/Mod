@@ -256,6 +256,18 @@ public class ClaimMap implements ModInitializer {
 		net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
 				(dispatcher, registryAccess, environment) ->
 						studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat));
+		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register(
+				(handler, sender, srv) -> {
+					if (handler.player != null) {
+						var sb = srv.getScoreboard();
+						var team = sb.getPlayerTeam("timesmp_noname");
+						if (team == null) {
+							team = sb.addPlayerTeam("timesmp_noname");
+							team.setNameTagVisibility(net.minecraft.world.scores.Team.Visibility.NEVER);
+						}
+						sb.addPlayerToTeam(handler.player.getScoreboardName(), team);
+					}
+				});
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
 				(handler, srv) -> {
 					if (staticAntiCheat != null && handler.player != null) {

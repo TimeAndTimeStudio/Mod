@@ -148,7 +148,7 @@ public final class ClaimMapConfig {
 	/** Server-side Anti-Cheat (monitor | enforce | off). */
 	public boolean antiCheatEnabled = true;
 	public String antiCheatMode = "enforce";
-	public int antiCheatKickVl = 25;
+	public int antiCheatKickVl = 10;
 	/** A creeper targeting a claim owner may break blocks inside that owner's claim. */
 	public boolean creeperBreaksOwnClaim = true;
 	/** Send resource pack push packet to connecting players automatically. */
