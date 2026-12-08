@@ -64,7 +64,9 @@ public final class AntiXrayPalette {
 			if (HIDDEN_ORES.contains(block)) hiddenOre[id] = true;
 			if (HIDDEN_CONTAINERS.contains(block)) hiddenContainer[id] = true;
 			if (REPLACEABLE_BASE.contains(block)) replaceableBase[id] = true;
-			if (!state.isAir() && state.canOcclude() && state.getFluidState().isEmpty()
+			if (!state.isAir() && state.isSolidRender() && state.canOcclude()
+					&& state.getFluidState().isEmpty()
+					&& Block.isShapeFullBlock(state.getOcclusionShape())
 					&& !HIDDEN_CONTAINERS.contains(block)) {
 				opaqueOccluder[id] = true;
 			}

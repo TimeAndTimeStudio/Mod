@@ -679,8 +679,16 @@ public final class ClaimCommands {
 		economy.ensureAccount(player.getUUID());
 		TxResult r = economy.transfer(player.getUUID(), target.get(), amount, "pay", "");
 		switch (r) {
-			case OK -> player.sendSystemMessage(Component.literal("โอน " + Money.format(amount) + " " + config.currencyName
-					+ " ให้ " + targetName + " แล้ว (คงเหลือ " + Money.format(economy.balance(player.getUUID())) + ")"));
+			case OK -> {
+				player.sendSystemMessage(Component.literal("โอน " + Money.format(amount) + " " + config.currencyName
+						+ " ให้ " + targetName + " แล้ว (คงเหลือ " + Money.format(economy.balance(player.getUUID())) + ")"));
+				ServerPlayer recipient = src.getServer().getPlayerList().getPlayer(target.get());
+				if (recipient != null) {
+					recipient.sendSystemMessage(Component.literal("§a[โอนเงิน] §fได้รับเงิน §e" + Money.format(amount)
+							+ " " + config.currencyName + " §fจาก §b" + player.getScoreboardName()
+							+ " §7(คงเหลือ §a" + Money.format(economy.balance(target.get())) + "§7)"));
+				}
+			}
 			case INSUFFICIENT -> player.sendSystemMessage(Component.literal("ยอดเงินไม่พอ"));
 			case FROZEN -> player.sendSystemMessage(Component.literal("บัญชีนี้ถูกระงับการโอน"));
 			case NO_ACCOUNT -> player.sendSystemMessage(Component.literal("ผู้รับยังไม่เคยเข้าเกม"));

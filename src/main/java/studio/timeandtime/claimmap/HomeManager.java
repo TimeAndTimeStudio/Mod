@@ -31,7 +31,9 @@ public class HomeManager {
 	private static final Logger LOGGER = LoggerFactory.getLogger(HomeManager.class);
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Pattern SAFE_NAME = Pattern.compile("^[a-zA-Z0-9_-]{1,24}$");
-	public static final int MAX_HOMES = 27;
+	public static final int MAX_HOMES = 5;
+	/** Fixed tiered costs in whole eria: slot 1 free, 2=1000, 3=4000, 4=8000, 5=10000. */
+	public static final long[] HOME_COSTS = {0L, 1000L, 4000L, 8000L, 10000L};
 
 	public static class HomeEntry {
 		public String name;
@@ -124,25 +126,15 @@ public class HomeManager {
 	 * Returns {@code 0} while the player is still within the free quota.
 	 */
 	public long nextHomeCost(UUID uuid, ClaimMapConfig config) {
-		if (config == null) return 0L;
 		int owned = homeCount(uuid);
-		if (owned < config.homeFreeCount) return 0L;
-		long step = Math.max(0L, config.homePriceStep);
-		long max = config.homePriceMax;
-		if (step == 0L || max <= 0L) return 0L;
-		long cost;
-		try {
-			cost = Math.multiplyExact((long) (owned - config.homeFreeCount + 1), step);
-		} catch (ArithmeticException e) {
-			return max;
-		}
-		return Math.min(cost, max);
+		if (owned <= 0) return HOME_COSTS[0];
+		if (owned >= HOME_COSTS.length) return HOME_COSTS[HOME_COSTS.length - 1];
+		return HOME_COSTS[owned];
 	}
 
 	/** Free homes the player still has left (never negative). */
 	public int freeHomesRemaining(UUID uuid, ClaimMapConfig config) {
-		if (config == null) return 0;
-		return Math.max(0, config.homeFreeCount - homeCount(uuid));
+		return Math.max(0, 1 - homeCount(uuid));
 	}
 
 	public HomeEntry getHome(UUID uuid, String name) {

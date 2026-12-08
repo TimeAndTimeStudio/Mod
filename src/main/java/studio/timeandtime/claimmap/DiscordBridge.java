@@ -759,6 +759,20 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			};
 			editOriginal(event, message, null);
 			auditPay(userId, linked, target, amountUnits, result == TxResult.OK);
+			if (result == TxResult.OK) {
+				MinecraftServer srv = ClaimMap.getServer();
+				if (srv != null) {
+					srv.execute(() -> {
+						ServerPlayer recipient = srv.getPlayerList().getPlayer(to.get());
+						if (recipient != null) {
+							recipient.sendSystemMessage(Component.literal("§a[โอนเงิน] §fได้รับเงิน §e"
+									+ Money.format(amountUnits) + " " + config.currencyName
+									+ " §fจาก §b" + linked + " §9(Discord)"
+									+ " §7(คงเหลือ §a" + Money.format(economy.balance(to.get())) + "§7)"));
+						}
+					});
+				}
+			}
 		});
 	}
 
