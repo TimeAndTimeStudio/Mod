@@ -405,6 +405,13 @@ public final class AntiCheatManager {
 
 		store.append(new ViolationStore.Record(now, player.getUUID().toString(),
 				player.getScoreboardName(), check, d.vl, action, detail));
+		var ev = ClaimMap.events();
+		if (ev != null) {
+			ev.log("anticheat", shouldKick ? "KICK" : "VIOLATION", player.getScoreboardName(),
+					player.getUUID().toString(), player.level().dimension().toString(),
+					player.getBlockX(), player.getBlockY(), player.getBlockZ(),
+					check + " VL=" + d.vl + " " + detail);
+		}
 		ClaimMap.LOGGER.warn("[anticheat] {} failed {} (VL={}, action={}): {}",
 				player.getScoreboardName(), check, d.vl, action, detail);
 

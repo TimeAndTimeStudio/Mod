@@ -98,6 +98,7 @@ public class ClaimMap implements ModInitializer {
 	private static volatile ClaimMapConfig staticConfig;
 	private static volatile studio.timeandtime.claimmap.antixray.AntiXrayEngine staticAntiXray;
 	private static volatile studio.timeandtime.claimmap.anticheat.AntiCheatManager staticAntiCheat;
+	private static volatile studio.timeandtime.claimmap.status.EventJournal staticEvents;
 	private static final studio.timeandtime.claimmap.perf.DynamicDistanceManager dynamicDistance =
 			new studio.timeandtime.claimmap.perf.DynamicDistanceManager();
 	private static final studio.timeandtime.claimmap.perf.ClumpOptimizer clumpOptimizer =
@@ -113,6 +114,10 @@ public class ClaimMap implements ModInitializer {
 
 	public static studio.timeandtime.claimmap.anticheat.AntiCheatManager antiCheat() {
 		return staticAntiCheat;
+	}
+
+	public static studio.timeandtime.claimmap.status.EventJournal events() {
+		return staticEvents;
 	}
 
 	/** Silences vanilla 26.3's noisy "standing on air - force-sending blocks below" console spam. */
@@ -275,9 +280,33 @@ public class ClaimMap implements ModInitializer {
 		staticConfig = config;
 		installStandingOnAirLogFilter();
 		staticAntiXray = new studio.timeandtime.claimmap.antixray.AntiXrayEngine(config);
+		staticEvents = new studio.timeandtime.claimmap.status.EventJournal(
+				config.dataDir().resolve("events"), 30);
 		staticAntiCheat = new studio.timeandtime.claimmap.anticheat.AntiCheatManager(
 				config, config.dataDir().resolve("anticheat"));
 		staticAntiCheat.attachDiscord(discordBridge);
+		net.fabricmc.fabric.api.message.v1.ServerMessageEvents.CHAT_MESSAGE.register((msg, sender, params) -> {
+			if (staticEvents != null && sender != null && msg != null) {
+				staticEvents.logPlayer(sender, "CHAT", msg.signedContent());
+			}
+		});
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity, src) -> {
+			if (staticEvents != null && entity instanceof net.minecraft.server.level.ServerPlayer sp) {
+				staticEvents.logPlayer(sp, "DEATH", src.getLocalizedDeathMessage(sp).getString());
+			}
+		});
+		net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((oldP, newP, alive) -> {
+			if (staticEvents != null && newP != null) {
+				staticEvents.logPlayer(newP, "RESPAWN", alive ? "portal" : "death");
+			}
+		});
+		net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register((lvl, p, pos, state, be) -> {
+			if (staticEvents != null && p instanceof net.minecraft.server.level.ServerPlayer sp && state != null) {
+				staticEvents.log("player", "BLOCK_BREAK", sp.getScoreboardName(), sp.getUUID().toString(),
+						lvl.dimension().toString(), pos.getX(), pos.getY(), pos.getZ(),
+						state.getBlock().getDescriptionId());
+			}
+		});
 		net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
 				(dispatcher, registryAccess, environment) ->
 						studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat));
@@ -292,12 +321,14 @@ public class ClaimMap implements ModInitializer {
 						}
 						sb.addPlayerToTeam(handler.player.getScoreboardName(), team);
 						if (staticAntiCheat != null) staticAntiCheat.grantGrace(handler.player.getUUID(), 4_000L);
+						if (staticEvents != null) staticEvents.logPlayer(handler.player, "JOIN", "ip=" + handler.player.getIpAddress());
 					}
 				});
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
 				(handler, srv) -> {
-					if (staticAntiCheat != null && handler.player != null) {
-						staticAntiCheat.onPlayerQuit(handler.player.getUUID());
+					if (handler.player != null) {
+						if (staticAntiCheat != null) staticAntiCheat.onPlayerQuit(handler.player.getUUID());
+						if (staticEvents != null) staticEvents.logPlayer(handler.player, "QUIT", "disconnected");
 					}
 				});
 
@@ -394,6 +425,10 @@ public class ClaimMap implements ModInitializer {
 			ItemRegistryAdapter.init(server);
 			if (staticAntiXray != null) staticAntiXray.initPalette();
 			if (staticAntiCheat != null) staticAntiCheat.store().pruneOld();
+			if (staticEvents != null) {
+				staticEvents.pruneOld();
+				staticEvents.log("system", "SERVER_START", null, null, null, null, null, null, "started");
+			}
 			auctions.closeExpired(System.currentTimeMillis());
 			if (statusCollector != null) statusCollector.attach(server);
 			if (statusHttpServer != null) statusHttpServer.start();
@@ -403,6 +438,10 @@ public class ClaimMap implements ModInitializer {
 		});
 
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			if (staticEvents != null) {
+				staticEvents.log("system", "SERVER_STOP", null, null, null, null, null, null, "stopping");
+				staticEvents.shutdown();
+			}
 			if (autoRestart != null) autoRestart.shutdown();
 			if (discordBridge != null) discordBridge.stop();
 			if (statusHttpServer != null) statusHttpServer.stop();

@@ -322,6 +322,18 @@ public final class StatusHttpServer {
 				}
 				case "/api/pregen" -> send(exchange, 200, JSON,
 						studio.timeandtime.claimmap.world.PregenManager.instance().statusJson());
+				case "/api/events" -> {
+					var ev = studio.timeandtime.claimmap.ClaimMap.events();
+					if (ev == null) { send(exchange, 503, TEXT, "events api disabled"); break; }
+					Map<String, String> q = query(exchange);
+					send(exchange, 200, JSON, ev.toJson(200, q.get("cat"), q.get("player")));
+				}
+				case "/api/events.csv" -> {
+					var ev = studio.timeandtime.claimmap.ClaimMap.events();
+					if (ev == null) { send(exchange, 503, TEXT, "events api disabled"); break; }
+					Map<String, String> q = query(exchange);
+					sendCsv(exchange, "timesmp-events.csv", ev.toCsv(5000, q.get("cat"), q.get("player")));
+				}
 				case "/api/mods/updates" -> {
 					if (modrinth == null) {
 						send(exchange, 503, TEXT, "modrinth api disabled");
@@ -467,6 +479,7 @@ public final class StatusHttpServer {
 				|| path.equals("/api/fees") || path.equals("/api/fees.csv")
 				|| path.equals("/api/anticheat") || path.equals("/api/anticheat.csv")
 				|| path.equals("/api/pregen")
+				|| path.equals("/api/events") || path.equals("/api/events.csv")
 				|| path.startsWith("/api/purchases")
 				|| path.startsWith("/api/market/activity")
 				|| path.equals("/api/mods/updates")
