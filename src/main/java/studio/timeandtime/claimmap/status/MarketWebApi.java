@@ -126,6 +126,81 @@ public final class MarketWebApi {
 	 * files written by {@link PriceService}.
 	 */
 	public String salesHistoryJson(Map<String, String> query) {
+		HistorySeries s = salesHistorySeries(query);
+
+		JsonArray ts = new JsonArray();
+		JsonArray count = new JsonArray();
+		JsonArray unitPrice = new JsonArray();
+		JsonArray price = new JsonArray();
+		JsonArray multiplier = new JsonArray();
+		JsonArray buy = new JsonArray();
+		JsonArray shop = new JsonArray();
+		for (Map.Entry<Long, Bucket> e : s.buckets().entrySet()) {
+			Bucket b = e.getValue();
+			ts.add(e.getKey());
+			count.add(b.count);
+			if (b.count > 0) unitPrice.add(round2(Money.toEria(b.earned) / b.count));
+			else unitPrice.add(JsonNull.INSTANCE);
+			if (b.priceN > 0) price.add(round2(b.priceSum / b.priceN));
+			else price.add(JsonNull.INSTANCE);
+			if (b.multN > 0) multiplier.add(round4(b.multSum / b.multN));
+			else multiplier.add(JsonNull.INSTANCE);
+			if (b.buyN > 0) buy.add(round2(b.buySum / b.buyN));
+			else buy.add(JsonNull.INSTANCE);
+			if (b.shopN > 0) shop.add(round2(b.shopSum / b.shopN));
+			else shop.add(JsonNull.INSTANCE);
+		}
+
+		JsonObject root = new JsonObject();
+		root.addProperty("range", s.range());
+		root.addProperty("from", s.from());
+		root.addProperty("to", s.to());
+		root.addProperty("stepSec", s.stepSec());
+		root.addProperty("currency", config.currencyName);
+		root.addProperty("itemId", s.itemId());
+		root.addProperty("label", s.label() == null || s.label().isBlank() ? s.itemId() : s.label());
+		root.addProperty("soldTotal", s.soldTotal());
+		root.addProperty("coinsTotal", round2(Money.toEria(s.coinsTotal())));
+		root.add("t", ts);
+		root.add("count", count);
+		root.add("unitPrice", unitPrice);
+		root.add("price", price);
+		root.add("multiplier", multiplier);
+		root.add("buy", buy);
+		root.add("shop", shop);
+		return root.toString();
+	}
+
+	/**
+	 * {@code /api/sales/history.csv}: the same buckets as the charts, so the
+	 * download matches the price / warehouse-price / volume / multiplier graphs.
+	 */
+	public String salesHistoryCsv(Map<String, String> query) {
+		HistorySeries s = salesHistorySeries(query);
+		StringBuilder out = new StringBuilder(256 + s.buckets().size() * 64);
+		out.append("time_iso,unix_ms,sold_count,earned,sell_price,warehouse_price,buy_price,multiplier\n");
+		for (Map.Entry<Long, Bucket> e : s.buckets().entrySet()) {
+			long t = e.getKey();
+			Bucket b = e.getValue();
+			out.append(CSV_TIME.format(Instant.ofEpochMilli(t))).append(',')
+					.append(t).append(',')
+					.append(b.count).append(',')
+					.append(b.count > 0 ? money(b.earned) : "0").append(',')
+					.append(b.priceN > 0 ? fmt(round2(b.priceSum / b.priceN), 2) : "").append(',')
+					.append(b.shopN > 0 ? fmt(round2(b.shopSum / b.shopN), 2) : "").append(',')
+					.append(b.buyN > 0 ? fmt(round2(b.buySum / b.buyN), 2) : "").append(',')
+					.append(b.multN > 0 ? fmt(round4(b.multSum / b.multN), 4) : "").append('\n');
+		}
+		return out.toString();
+	}
+
+	/** Buckets + totals behind both the JSON series and its CSV twin. */
+	private record HistorySeries(String itemId, String label, String range, long from, long to,
+								 int stepSec, long soldTotal, long coinsTotal,
+								 Map<Long, Bucket> buckets) {
+	}
+
+	private HistorySeries salesHistorySeries(Map<String, String> query) {
 		String itemId = PriceService.normalize(query.get("item") == null ? "" : query.get("item").trim());
 		String range = safeHistoryRange(query.get("range"));
 		long to = System.currentTimeMillis();
@@ -173,47 +248,7 @@ public final class MarketWebApi {
 			}
 		}
 
-		JsonArray ts = new JsonArray();
-		JsonArray count = new JsonArray();
-		JsonArray unitPrice = new JsonArray();
-		JsonArray price = new JsonArray();
-		JsonArray multiplier = new JsonArray();
-		JsonArray buy = new JsonArray();
-		JsonArray shop = new JsonArray();
-		for (Map.Entry<Long, Bucket> e : buckets.entrySet()) {
-			Bucket b = e.getValue();
-			ts.add(e.getKey());
-			count.add(b.count);
-			if (b.count > 0) unitPrice.add(round2(Money.toEria(b.earned) / b.count));
-			else unitPrice.add(JsonNull.INSTANCE);
-			if (b.priceN > 0) price.add(round2(b.priceSum / b.priceN));
-			else price.add(JsonNull.INSTANCE);
-			if (b.multN > 0) multiplier.add(round4(b.multSum / b.multN));
-			else multiplier.add(JsonNull.INSTANCE);
-			if (b.buyN > 0) buy.add(round2(b.buySum / b.buyN));
-			else buy.add(JsonNull.INSTANCE);
-			if (b.shopN > 0) shop.add(round2(b.shopSum / b.shopN));
-			else shop.add(JsonNull.INSTANCE);
-		}
-
-		JsonObject root = new JsonObject();
-		root.addProperty("range", range);
-		root.addProperty("from", from);
-		root.addProperty("to", to);
-		root.addProperty("stepSec", stepSec);
-		root.addProperty("currency", config.currencyName);
-		root.addProperty("itemId", itemId);
-		root.addProperty("label", label == null || label.isBlank() ? itemId : label);
-		root.addProperty("soldTotal", soldTotal);
-		root.addProperty("coinsTotal", round2(Money.toEria(coinsTotal)));
-		root.add("t", ts);
-		root.add("count", count);
-		root.add("unitPrice", unitPrice);
-		root.add("price", price);
-		root.add("multiplier", multiplier);
-		root.add("buy", buy);
-		root.add("shop", shop);
-		return root.toString();
+		return new HistorySeries(itemId, label, range, from, to, stepSec, soldTotal, coinsTotal, buckets);
 	}
 
 	/** {@code /api/sales.csv}: the matching sales as a downloadable CSV. */
@@ -569,6 +604,11 @@ public final class MarketWebApi {
 
 	private static String money(long minorUnits) {
 		return String.format(Locale.ROOT, "%.2f", Money.toEria(minorUnits));
+	}
+
+	/** CSV cell for a money/multiplier value: trailing zeros trimmed, never empty. */
+	private static String fmt(double v, int decimals) {
+		return String.format(Locale.ROOT, "%." + decimals + "f", v);
 	}
 
 	private static String csv(String value) {

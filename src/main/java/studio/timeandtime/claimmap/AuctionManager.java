@@ -32,7 +32,10 @@ public final class AuctionManager {
 	public static final String EXPIRED = "EXPIRED";
 	public static final String CANCELLED = "CANCELLED";
 
-	private static final long HISTORY_KEEP_MS = 7L * 24 * 60 * 60_000L;
+	/** Closed listings are kept for {@link ClaimMapConfig#auctionHistoryDays} (30 by default). */
+	private long keepMs() {
+		return Math.max(1, cfg.auctionHistoryDays) * 24L * 60 * 60_000L;
+	}
 
 	public enum Result {
 		OK, NOT_FOUND, CLOSED, OWN_AUCTION, ALREADY_HIGHEST, BID_TOO_LOW,
@@ -774,17 +777,17 @@ public final class AuctionManager {
 		return null;
 	}
 
-	/** Drops closed auctions after 7 days of history. */
+	/** Drops closed auctions once they are older than the configured history window. */
 	private boolean pruneOld(long nowMs) {
 		return auctions.removeIf(a -> !a.isActive() && a.closedAt != null
-				&& nowMs - a.closedAt > HISTORY_KEEP_MS);
+				&& nowMs - a.closedAt > keepMs());
 	}
 
 	// ---- views --------------------------------------------------------------
 
-	/** Closed auctions of one seller from the last 7 days, newest first. */
+	/** Closed auctions of one seller from the configured history window, newest first. */
 	public List<Auction> recentForSeller(String sellerUuid) {
-		long cutoff = now.getAsLong() - HISTORY_KEEP_MS;
+		long cutoff = now.getAsLong() - keepMs();
 		List<Auction> out = new ArrayList<>();
 		synchronized (Market.LOCK) {
 			for (Auction a : auctions) {

@@ -67,21 +67,26 @@
     <div class="block-head">
       <h2>Players</h2>
       <div class="head-actions">
-        <span class="muted">Area-level only &middot; no coordinates</span>
-        <a class="btn" id="export-players" download>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
-          Players CSV
-        </a>
+        <span class="muted">Area-level only &middot; no coordinates &middot; เก็บย้อนหลัง 30 วัน</span>
         <a class="btn" id="export-players-history" download>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
-          Players history CSV
+          Export CSV
         </a>
       </div>
     </div>
     <div class="players" id="player-cards"><div class="empty">Waiting for data...</div></div>
   </section>
   <section class="block">
-    <div class="block-head"><h2>ไฟและค่าไฟ (Power &amp; Energy)</h2><span class="muted" id="power-hint">ประมาณจาก CPU load</span></div>
+    <div class="block-head">
+      <h2>ไฟและค่าไฟ (Power &amp; Energy)</h2>
+      <div class="head-actions">
+        <span class="muted" id="power-hint">ประมาณจาก CPU load &middot; เก็บย้อนหลัง 30 วัน</span>
+        <a class="btn" id="export-energy" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+          Export CSV
+        </a>
+      </div>
+    </div>
     <div class="cols">
       <div class="panel">
         <div class="power-hero">
@@ -141,7 +146,16 @@
     <div class="panel host-grid" id="host-grid"><div class="empty">Waiting for data...</div></div>
   </section>
   <section class="block">
-    <div class="block-head"><h2>Resources</h2><span class="muted">JVM threads &amp; host processes</span></div>
+    <div class="block-head">
+      <h2>Resources</h2>
+      <div class="head-actions">
+        <span class="muted">JVM threads &amp; host processes &middot; เก็บย้อนหลัง 30 วัน</span>
+        <a class="btn" id="export-resources" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+          Export CSV
+        </a>
+      </div>
+    </div>
     <div class="cols">
       <div class="panel"><h3>Thread groups</h3><div id="threads"><div class="empty">Waiting for data...</div></div></div>
       <div class="panel"><h3>Host processes</h3><div id="processes"><div class="empty">Waiting for data...</div></div></div>

@@ -110,8 +110,8 @@
         <li><b>เก็บข้อมูลทุก tick</b> — ม็อดฟัง event ของเกม วัดเวลา tick ต่อโลก (MSPT), ผู้เล่น, chunk, entity แล้วสร้าง snapshot ใหม่ทุก ~1 วินาทีบนเธรดของเซิร์ฟเวอร์</li>
         <li><b>อ่านค่าเครื่อง</b> — ทุก ~5 วินาที อ่าน CPU/RAM/อุณหภูมิ/ดิสก์จาก <code>/proc</code> และ <code>/sys</code> แล้วคํานวณกําลังไฟโดยประมาณจาก CPU load</li>
         <li><b>ให้บริการผ่าน HTTP</b> — Java <code>com.sun.net.httpserver</code> เปิดพอร์ต <span class="mono">8010</span> เสิร์ฟหน้าเว็บและ API (<code>/api/status</code>, <code>/api/power</code>, <code>/api/history</code>, ไฟล์ CSV) โดยอ่านจาก snapshot ล่าสุดเท่านั้น ไม่แตะสถานะเกม</li>
-        <li><b>เก็บประวัติลงดิสก์</b> — เขียน 1 จุดต่อนาทีลง <code>status/history-YYYY-MM-DD.jsonl</code> เก็บ 30 วัน หน้าเว็บอ่านไฟล์นี้มาวาดกราฟ <b>ข้อมูลเดิมจึงยังอยู่หลังรีสตาร์ท</b></li>
-        <li><b>สะสมหน่วยไฟ</b> — บวก kWh ตามเวลาจริงที่เซิร์ฟเวอร์เปิดอยู่ และบันทึกลง <code>status/energy.json</code> ทุก 60 วินาที (โหลดกลับมาตอนเปิดเซิร์ฟเวอร์ใหม่)</li>
+        <li><b>เก็บประวัติลงดิสก์</b> — เขียน 1 จุดต่อนาทีลง <code>status/history-YYYY-MM-DD.jsonl</code> เก็บ 30 วัน (รวม thread groups / host processes top 10 ของแต่ละ sample) หน้าเว็บอ่านไฟล์นี้มาวาดกราฟ <b>ข้อมูลเดิมจึงยังอยู่หลังรีสตาร์ท</b> และ export เป็น CSV ได้ครบ 30 วัน</li>
+        <li><b>สะสมหน่วยไฟ</b> — บวก kWh ตามเวลาจริงที่เซิร์ฟเวอร์เปิดอยู่ และบันทึกลง <code>status/energy.json</code> ทุก 60 วินาที (โหลดกลับมาตอนเปิดเซิร์ฟเวอร์ใหม่) พร้อมสรุปย้อนหลังรายวันลง <code>status/energy-history.jsonl</code> เก็บ 30 วัน</li>
         <li><b>หน้าเว็บอัปเดตเอง</b> — เบราว์เซอร์ดึง <code>/api/status</code> ทุก 2 วินาที, ดึงกราฟ/ประวัติทุก 60 วินาที ไม่ต้องรีเฟรชหน้า</li>
       </ol>
       <div class="gloss-note">

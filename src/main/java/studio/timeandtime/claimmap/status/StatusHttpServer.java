@@ -184,6 +184,7 @@ public final class StatusHttpServer {
 				case "/about", "/about.html" -> send(exchange, 200, HTML, page("about"));
 				case "/api/status" -> send(exchange, 200, JSON, collector.statusJson());
 				case "/api/power" -> send(exchange, 200, JSON, collector.powerJson());
+				case "/api/energy.csv" -> sendCsv(exchange, "timesmp-energy.csv", collector.energyCsv());
 				case "/api/history" -> {
 					Map<String, String> query = query(exchange);
 					send(exchange, 200, JSON,
@@ -200,6 +201,12 @@ public final class StatusHttpServer {
 					String range = safeRange(query.get("range"));
 					sendCsv(exchange, "timesmp-players-history-" + range + ".csv",
 							history.playersCsv(range, parseStep(query.get("step"))));
+				}
+				case "/api/resources-history.csv" -> {
+					Map<String, String> query = query(exchange);
+					String range = safeRange(query.get("range"));
+					sendCsv(exchange, "timesmp-resources-history-" + range + ".csv",
+							history.resourcesCsv(range, parseStep(query.get("step"))));
 				}
 				case "/api/players.csv" -> sendCsv(exchange, "timesmp-players.csv",
 						StatusCsv.players(collector.snapshot()));
@@ -223,6 +230,15 @@ public final class StatusHttpServer {
 						break;
 					}
 					send(exchange, 200, JSON, market.salesHistoryJson(query(exchange)));
+				}
+				case "/api/sales/history.csv" -> {
+					if (market == null) {
+						send(exchange, 503, TEXT, "sales api disabled");
+						break;
+					}
+					Map<String, String> query = query(exchange);
+					sendCsv(exchange, "timesmp-price-history-" + safeSalesRange(query.get("range")) + ".csv",
+							market.salesHistoryCsv(query));
 				}
 				case "/api/sales.csv" -> {
 					if (market == null) {

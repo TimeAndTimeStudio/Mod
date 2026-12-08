@@ -31,7 +31,10 @@ public final class PlayerMarket {
 	public static final String SOLD = "SOLD";
 	public static final String CANCELLED = "CANCELLED";
 
-	private static final long HISTORY_KEEP_MS = 7L * 24 * 60 * 60_000L;
+	/** Closed listings are kept for {@link ClaimMapConfig#marketHistoryDays} (30 by default). */
+	private long keepMs() {
+		return Math.max(1, cfg.marketHistoryDays) * 24L * 60 * 60_000L;
+	}
 
 	public enum Result {
 		OK, NOT_FOUND, CLOSED, OWN_LISTING, LIMIT_REACHED, INSUFFICIENT, FROZEN,
@@ -195,7 +198,7 @@ public final class PlayerMarket {
 	}
 
 	public List<Listing> recentForSeller(String sellerUuid) {
-		long cutoff = now.getAsLong() - HISTORY_KEEP_MS;
+		long cutoff = now.getAsLong() - keepMs();
 		List<Listing> out = new ArrayList<>();
 		synchronized (Market.LOCK) {
 			for (Listing l : listings) {
@@ -363,6 +366,6 @@ public final class PlayerMarket {
 
 	private boolean pruneOld(long nowMs) {
 		return listings.removeIf(l -> !l.isActive() && l.closedAt != null
-				&& nowMs - l.closedAt > HISTORY_KEEP_MS);
+				&& nowMs - l.closedAt > keepMs());
 	}
 }

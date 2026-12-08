@@ -91,9 +91,9 @@ public final class HelpGui {
 					"โอนเงินให้ผู้เล่นคนอื่น (ใส่ทศนิยมได้ 2 ตำแหน่ง)",
 					"ตามจำนวนที่โอน (ไม่มีค่าธรรมเนียม)", "ไม่มี", "/pay Steve 1000", List.of("bal"));
 			case "price" -> new CommandInfo("price", "เศรษฐกิจ",
-					List.of("/price", "/price hand"),
-					"ดูราคารับซื้อของเซิร์ฟเวอร์ แยกตามหมวดหมู่ หรือไอเท็มในมือ",
-					"ฟรี", "ไม่มี", "/price hand", List.of("sell"));
+					List.of("/price"),
+					"ดูราคารับซื้อของเซิร์ฟเวอร์ แยกตามหมวดหมู่ (ถือไอเท็มในมือเพื่อดูรายละเอียดทันที)",
+					"ฟรี", "ไม่มี", "/price", List.of("sell"));
 			case "sell" -> new CommandInfo("sell", "เศรษฐกิจ",
 					List.of("/sell", "/sell hand", "/sell all"),
 					"ขายไอเท็มให้เซิร์ฟเวอร์เป็นเงินเข้ากระเป๋าทันที",
@@ -207,7 +207,7 @@ public final class HelpGui {
 		container.setItem(20, zoneButton(GuiButtons.TAG, "§e§lราคากลาง §f(/price)",
 				List.of(
 						Component.literal("§e/price §7- ดูราคารับซื้อแยกหมวด"),
-						Component.literal("§e/price hand §7- ดูราคาไอเท็มในมือ"),
+						Component.literal("§7ราคาไอเท็มในมือแสดงใต้ hotbar อัตโนมัติ"),
 						Component.literal("§8[คลิก] เปิดหน้าต่างราคา"))));
 		container.setItem(22, zoneButton(GuiButtons.CART, "§a§lขายของ §f(/sell)",
 				List.of(

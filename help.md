@@ -90,8 +90,7 @@ JAVA_HOME=/home/server/jdk25 SERVER_DIR=/home/server/mcserver ./deploy.sh
 | `/sell` | เปิดหน้าต่างวางของขาย |
 | `/sell hand` | ขายของในมือให้เซิร์ฟเวอร์ |
 | `/sell all` | ขายไอเท็มชนิดเดียวกันทั้งหมด |
-| `/price` | ดูกราคากลาง |
-| `/price hand` | ดูกราคาไอเท็มในมือ |
+| `/price` | ดูราคากลาง |
 
 ### ที่ดิน / แผนที่
 | คําสั่ง | ทําอะไร |

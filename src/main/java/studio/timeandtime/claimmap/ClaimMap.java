@@ -146,6 +146,7 @@ public class ClaimMap implements ModInitializer {
 	private LandPriceService landPrices;
 	private GroundItemCleaner groundItemCleaner;
 	private TabListManager tabListManager;
+	private HeldItemPriceTicker heldPriceTicker;
 	private PlayerActivityTracker statusActivity;
 	private StatusHistoryStore statusHistory;
 	private StatusCollector statusCollector;
@@ -230,6 +231,7 @@ public class ClaimMap implements ModInitializer {
 		zoneAnnouncer = new ZoneAnnouncer(config, regions);
 		tabListManager = new TabListManager();
 		landPrices = new LandPriceService(config.dataDir().resolve("land-price.json"), regions.ownerMap().size());
+		heldPriceTicker = new HeldItemPriceTicker(config, prices, shop, warehouseShop);
 
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(srv -> {
 			studio.timeandtime.claimmap.world.PregenManager.instance().tick(srv);
@@ -238,6 +240,7 @@ public class ClaimMap implements ModInitializer {
 			if (tabListManager != null) tabListManager.tick(srv);
 			if (worldManager != null) worldManager.tick();
 			if (groundItemCleaner != null) groundItemCleaner.tick(srv);
+			if (heldPriceTicker != null) heldPriceTicker.tick(srv);
 			// Keep the per-player item JSON warm when items are used or picked up.
 			// Every 5 seconds, only carried stacks are re-read; container rows stay
 			// until the next full item scan.

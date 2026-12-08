@@ -121,6 +121,34 @@ public final class StatusHistoryStore {
 		}
 		line.add("worlds", worlds);
 
+		// Top resource consumers only: enough for the dashboard without bloating
+		// the daily files (10 threads + 10 processes per minute sample).
+		JsonArray threads = new JsonArray();
+		List<StatusSnapshot.ThreadLoad> tls = new ArrayList<>(snapshot.threads());
+		tls.sort(Comparator.comparingDouble((StatusSnapshot.ThreadLoad t) -> t.cpuPercent()).reversed());
+		for (int i = 0; i < Math.min(10, tls.size()); i++) {
+			StatusSnapshot.ThreadLoad t = tls.get(i);
+			JsonObject o = new JsonObject();
+			o.addProperty("group", t.group());
+			o.addProperty("cpuPercent", t.cpuPercent());
+			o.addProperty("state", t.state());
+			threads.add(o);
+		}
+		line.add("threads", threads);
+
+		JsonArray processes = new JsonArray();
+		List<StatusSnapshot.ProcessUsage> pls = new ArrayList<>(snapshot.processes());
+		pls.sort(Comparator.comparingDouble((StatusSnapshot.ProcessUsage p) -> p.cpuPercent()).reversed());
+		for (int i = 0; i < Math.min(10, pls.size()); i++) {
+			StatusSnapshot.ProcessUsage p = pls.get(i);
+			JsonObject o = new JsonObject();
+			o.addProperty("name", p.name());
+			o.addProperty("cpuPercent", p.cpuPercent());
+			o.addProperty("rssMb", p.rssMb());
+			processes.add(o);
+		}
+		line.add("processes", processes);
+
 		JsonArray players = new JsonArray();
 		for (StatusSnapshot.PlayerInfo p : snapshot.players()) {
 			JsonObject o = new JsonObject();
@@ -318,6 +346,79 @@ public final class StatusHistoryStore {
 			}
 		}
 		return sb.toString();
+	}
+
+	/**
+	 * CSV for {@code /api/resources-history.csv?range=30d}: one row per time
+	 * bucket per thread group / host process (avg + peak CPU, latest state,
+	 * average RSS). Older samples simply have no rows, so the file spans the
+	 * whole retention window.
+	 */
+	public String resourcesCsv(String range, Integer requestedStepSec) {
+		long now = System.currentTimeMillis();
+		long rangeMs = rangeMs(range);
+		int step = requestedStepSec == null ? defaultStep(rangeMs) : clampStep(requestedStepSec);
+		List<Sample> samples = read(now - rangeMs);
+
+		long bucketMs = step * 1000L;
+		// bucket -> name -> accumulator
+		Map<Long, Map<String, ResAcc>> buckets = new TreeMap<>();
+		for (Sample s : samples) {
+			Map<String, ResAcc> bucket = buckets.computeIfAbsent(
+					(s.ts / bucketMs) * bucketMs, k -> new LinkedHashMap<>());
+			for (ThreadSample t : s.threads) {
+				ResAcc a = bucket.computeIfAbsent("thread\u0000" + t.group(), k -> new ResAcc());
+				a.add(t.cpu());
+				a.state = t.state();
+			}
+			for (ProcSample p : s.processes) {
+				ResAcc a = bucket.computeIfAbsent("process\u0000" + p.name(), k -> new ResAcc());
+				a.add(p.cpu());
+				a.rssSum += p.rssMb();
+				a.rssN++;
+			}
+		}
+
+		StringBuilder sb = new StringBuilder(4096);
+		sb.append("time_iso,unix_ms,type,name,cpu_percent_avg,cpu_percent_max,state,rss_mb_avg\r\n");
+		for (Map.Entry<Long, Map<String, ResAcc>> e : buckets.entrySet()) {
+			long ts = e.getKey();
+			String iso = ISO_TIME.format(Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()));
+			List<Map.Entry<String, ResAcc>> rows = new ArrayList<>(e.getValue().entrySet());
+			rows.sort(Map.Entry.comparingByKey());
+			for (Map.Entry<String, ResAcc> row : rows) {
+				String key = row.getKey();
+				ResAcc a = row.getValue();
+				int sep = key.indexOf('\u0000');
+				String type = key.substring(0, sep);
+				String name = key.substring(sep + 1);
+				sb.append(iso).append(',')
+						.append(ts).append(',')
+						.append(type).append(',')
+						.append(csv(name)).append(',')
+						.append(fmt(a.sum / a.n)).append(',')
+						.append(fmt(a.max)).append(',')
+						.append(csv(a.state)).append(',')
+						.append(a.rssN > 0 ? fmt(a.rssSum / a.rssN) : "").append("\r\n");
+			}
+		}
+		return sb.toString();
+	}
+
+	/** Running average / peak / latest state for one resource name in a bucket. */
+	private static final class ResAcc {
+		double sum;
+		int n;
+		double max;
+		double rssSum;
+		int rssN;
+		String state = "";
+
+		void add(double cpu) {
+			sum += cpu;
+			n++;
+			if (cpu > max) max = cpu;
+		}
 	}
 
 	private static String header(String raw) {
@@ -566,6 +667,22 @@ public final class StatusHistoryStore {
 							(long) number(p, "lastAgo")));
 				}
 			}
+			if (o.has("threads") && o.get("threads").isJsonArray()) {
+				for (JsonElement te : o.getAsJsonArray("threads")) {
+					if (!te.isJsonObject()) continue;
+					JsonObject t = te.getAsJsonObject();
+					s.threads.add(new ThreadSample(string(t, "group"), number(t, "cpuPercent"),
+							string(t, "state")));
+				}
+			}
+			if (o.has("processes") && o.get("processes").isJsonArray()) {
+				for (JsonElement pe : o.getAsJsonArray("processes")) {
+					if (!pe.isJsonObject()) continue;
+					JsonObject p = pe.getAsJsonObject();
+					s.processes.add(new ProcSample(string(p, "name"), number(p, "cpuPercent"),
+							number(p, "rssMb")));
+				}
+			}
 			return s;
 		} catch (RuntimeException e) {
 			return null;
@@ -606,13 +723,15 @@ public final class StatusHistoryStore {
 		}
 	}
 
-	private static long rangeMs(String range) {
+	/** Window for a range key; {@code 30d}/{@code all} follow the configured retention. */
+	private long rangeMs(String range) {
+		long retention = Math.max(1, days) * DAY_MS;
 		if (range == null) return DAY_MS;
 		return switch (range) {
 			case "1h" -> HOUR_MS;
 			case "6h" -> 6 * HOUR_MS;
-			case "7d" -> 7 * DAY_MS;
-			case "30d", "all" -> 30 * DAY_MS;
+			case "7d" -> Math.min(7 * DAY_MS, retention);
+			case "30d", "all" -> retention;
 			case "24h" -> DAY_MS;
 			default -> DAY_MS;
 		};
@@ -666,6 +785,14 @@ public final class StatusHistoryStore {
 		double hostUptime;
 		final Map<String, WorldSample> worlds = new HashMap<>();
 		final List<PlayerSample> players = new ArrayList<>();
+		final List<ThreadSample> threads = new ArrayList<>();
+		final List<ProcSample> processes = new ArrayList<>();
+	}
+
+	private record ThreadSample(String group, double cpu, String state) {
+	}
+
+	private record ProcSample(String name, double cpu, double rssMb) {
 	}
 
 	private static final class WorldSample {

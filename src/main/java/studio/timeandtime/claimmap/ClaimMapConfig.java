@@ -73,10 +73,14 @@ public final class ClaimMapConfig {
 	public int auctionFeePercent = 5;
 	public int auctionMinIncrementPercent = 5;
 	public int auctionAntiSnipeSeconds = 60;
+	/** Days closed auction listings are kept as history before being pruned. */
+	public int auctionHistoryDays = 30;
 	/** Maximum simultaneous fixed-price listings per player in the player market. */
 	public int marketMaxActivePerPlayer = 10;
 	/** Commission taken from the seller when a player-market listing is bought (0 = no fee). */
 	public int marketFeePercent = 5;
+	/** Days closed player-market listings are kept as history before being pruned. */
+	public int marketHistoryDays = 30;
 	/** Folder (relative to the server root) containing independent world saves. */
 	public String worldDirectory = "worlds";
 	/** How often the worlds folder is rescanned while the server runs. */
@@ -128,6 +132,10 @@ public final class ClaimMapConfig {
 	public int itemClearSeconds = 600;
 	public String itemClearWarnings = "60,30,10,5";
 	public String itemClearMessage = "§e[ล้างไอเท็ม] อีก %s วินาที...";
+	/** Show the sell / warehouse price of the held item on the action bar. */
+	public boolean handPriceActionbarEnabled = true;
+	/** How often (seconds) the held-item price is refreshed on the action bar. */
+	public int handPriceActionbarSeconds = 1;
 	/** A creeper targeting a claim owner may break blocks inside that owner's claim. */
 	public boolean creeperBreaksOwnClaim = true;
 	/** Send resource pack push packet to connecting players automatically. */
@@ -152,9 +160,9 @@ public final class ClaimMapConfig {
 	public int statusHistorySeconds = 60;
 	public int statusHistoryDays = 30;
 	/** Maximum sales.jsonl lines scanned per read-only sales API request. */
-	public int statusSalesMaxScan = 20000;
+	public int statusSalesMaxScan = 200_000;
 	/** Maximum purchases.jsonl lines scanned per read-only purchases API request. */
-	public int statusPurchasesMaxScan = 20000;
+	public int statusPurchasesMaxScan = 200_000;
 	/** Days of daily price-history files kept for the price/volume charts. */
 	public int statusMarketHistoryDays = 30;
 	/** Check installed mods against Modrinth from the server (the browser never calls out). */
@@ -372,8 +380,10 @@ public final class ClaimMapConfig {
 		auctionFeePercent = getInt("auctionFeePercent", auctionFeePercent, 0, 100);
 		auctionMinIncrementPercent = getInt("auctionMinIncrementPercent", auctionMinIncrementPercent, 1, 1000);
 		auctionAntiSnipeSeconds = getInt("auctionAntiSnipeSeconds", auctionAntiSnipeSeconds, 0, 3600);
+		auctionHistoryDays = getInt("auctionHistoryDays", auctionHistoryDays, 1, 365);
 		marketMaxActivePerPlayer = getInt("marketMaxActivePerPlayer", marketMaxActivePerPlayer, 1, 1000);
 		marketFeePercent = getInt("marketFeePercent", marketFeePercent, 0, 100);
+		marketHistoryDays = getInt("marketHistoryDays", marketHistoryDays, 1, 365);
 		worldDirectory = props.getProperty("worldDirectory", worldDirectory).trim();
 		if (worldDirectory.isEmpty()) worldDirectory = "worlds";
 		worldScanSeconds = getInt("worldScanSeconds", worldScanSeconds, 5, 86_400);
@@ -402,6 +412,8 @@ public final class ClaimMapConfig {
 		zoneAnnouncements = getBool("zoneAnnouncements", zoneAnnouncements);
 		itemClearEnabled = getBool("itemClearEnabled", itemClearEnabled);
 		itemClearSeconds = getInt("itemClearSeconds", itemClearSeconds, 10, 86_400);
+		handPriceActionbarEnabled = getBool("handPriceActionbarEnabled", handPriceActionbarEnabled);
+		handPriceActionbarSeconds = getInt("handPriceActionbarSeconds", handPriceActionbarSeconds, 1, 60);
 		itemClearWarnings = props.getProperty("itemClearWarnings", itemClearWarnings).trim();
 		itemClearMessage = props.getProperty("itemClearMessage", itemClearMessage);
 		if (itemClearMessage == null || itemClearMessage.isBlank()) {
@@ -502,8 +514,8 @@ public final class ClaimMapConfig {
 				"warehouseShopMultiplier", "warehouseShopSurgePerUnitPercent", "warehouseShopSurgeMaxPercent",
 				"priceAdjustIntervalMinutes",
 				"auctionMaxActivePerPlayer", "auctionDefaultHours", "auctionMaxHours", "auctionFeePercent",
-				"auctionMinIncrementPercent", "auctionAntiSnipeSeconds",
-				"marketMaxActivePerPlayer", "marketFeePercent", "worldDirectory", "worldScanSeconds", "worldIdleUnloadSeconds",
+				"auctionMinIncrementPercent", "auctionAntiSnipeSeconds", "auctionHistoryDays",
+				"marketMaxActivePerPlayer", "marketFeePercent", "marketHistoryDays", "worldDirectory", "worldScanSeconds", "worldIdleUnloadSeconds",
 				"worldPlayerCommands", "lobbyRealTime", "lobbyTimeZone", "lobbyTimeUrl", "lobbyTimeFallbackUrl",
 				"lobbyTimeSyncSeconds", "lobbyWeather", "lobbyWeatherLatitude", "lobbyWeatherLongitude",
 				"lobbyWeatherUrl", "lobbyWeatherSyncSeconds",
@@ -512,6 +524,7 @@ public final class ClaimMapConfig {
 				"zoneAnnouncements", "resourcePackAutoPush",
 				"resourcePackUrl", "resourcePackHash", "resourcePackPrompt",
 				"itemClearEnabled", "itemClearSeconds", "itemClearWarnings", "itemClearMessage",
+				"handPriceActionbarEnabled", "handPriceActionbarSeconds",
 				"creeperBreaksOwnClaim",
 				"statusWebEnabled", "statusWebBind", "statusWebPort", "statusWebToken",
 				"statusWebWriteRatePerSec",
@@ -558,8 +571,10 @@ public final class ClaimMapConfig {
 					case "auctionFeePercent" -> Integer.toString(auctionFeePercent);
 					case "auctionMinIncrementPercent" -> Integer.toString(auctionMinIncrementPercent);
 					case "auctionAntiSnipeSeconds" -> Integer.toString(auctionAntiSnipeSeconds);
+					case "auctionHistoryDays" -> Integer.toString(auctionHistoryDays);
 					case "marketMaxActivePerPlayer" -> Integer.toString(marketMaxActivePerPlayer);
 					case "marketFeePercent" -> Integer.toString(marketFeePercent);
+					case "marketHistoryDays" -> Integer.toString(marketHistoryDays);
 					case "worldDirectory" -> worldDirectory;
 					case "worldScanSeconds" -> Integer.toString(worldScanSeconds);
 					case "worldIdleUnloadSeconds" -> Integer.toString(worldIdleUnloadSeconds);
@@ -587,6 +602,8 @@ public final class ClaimMapConfig {
 					case "itemClearSeconds" -> Integer.toString(itemClearSeconds);
 					case "itemClearWarnings" -> itemClearWarnings;
 					case "itemClearMessage" -> itemClearMessage;
+					case "handPriceActionbarEnabled" -> Boolean.toString(handPriceActionbarEnabled);
+					case "handPriceActionbarSeconds" -> Integer.toString(handPriceActionbarSeconds);
 					case "creeperBreaksOwnClaim" -> Boolean.toString(creeperBreaksOwnClaim);
 					case "resourcePackAutoPush" -> Boolean.toString(resourcePackAutoPush);
 					case "resourcePackUrl" -> resourcePackUrl;
@@ -682,8 +699,10 @@ public final class ClaimMapConfig {
 		props.setProperty("auctionFeePercent", Integer.toString(auctionFeePercent));
 		props.setProperty("auctionMinIncrementPercent", Integer.toString(auctionMinIncrementPercent));
 		props.setProperty("auctionAntiSnipeSeconds", Integer.toString(auctionAntiSnipeSeconds));
+		props.setProperty("auctionHistoryDays", Integer.toString(auctionHistoryDays));
 		props.setProperty("marketMaxActivePerPlayer", Integer.toString(marketMaxActivePerPlayer));
 		props.setProperty("marketFeePercent", Integer.toString(marketFeePercent));
+		props.setProperty("marketHistoryDays", Integer.toString(marketHistoryDays));
 		props.setProperty("worldDirectory", worldDirectory);
 		props.setProperty("worldScanSeconds", Integer.toString(worldScanSeconds));
 		props.setProperty("worldIdleUnloadSeconds", Integer.toString(worldIdleUnloadSeconds));
@@ -711,6 +730,8 @@ public final class ClaimMapConfig {
 		props.setProperty("itemClearSeconds", Integer.toString(itemClearSeconds));
 		props.setProperty("itemClearWarnings", itemClearWarnings);
 		props.setProperty("itemClearMessage", itemClearMessage);
+		props.setProperty("handPriceActionbarEnabled", Boolean.toString(handPriceActionbarEnabled));
+		props.setProperty("handPriceActionbarSeconds", Integer.toString(handPriceActionbarSeconds));
 		props.setProperty("creeperBreaksOwnClaim", Boolean.toString(creeperBreaksOwnClaim));
 		props.setProperty("statusWebEnabled", Boolean.toString(statusWebEnabled));
 		props.setProperty("statusWebBind", statusWebBind);

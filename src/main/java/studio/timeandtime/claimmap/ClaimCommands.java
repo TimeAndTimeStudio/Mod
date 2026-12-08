@@ -245,8 +245,7 @@ public final class ClaimCommands {
 											StringArgumentType.getString(ctx, "id"))))));
 
 			dispatcher.register(Commands.literal("price").requires(src -> src.getPlayer() != null)
-					.executes(ctx -> runPriceDefault(ctx.getSource()))
-					.then(Commands.literal("hand").executes(ctx -> runPriceHand(ctx.getSource()))));
+					.executes(ctx -> runPriceDefault(ctx.getSource())));
 
 			dispatcher.register(Commands.literal("eco")
 					.requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
@@ -947,35 +946,6 @@ public final class ClaimCommands {
 			PriceGui.open(player, prices, shop, ws, config.currencyName, 0, 0);
 		}
 		return 1;
-	}
-
-	private int runPriceHand(CommandSourceStack src) {
-		ServerPlayer player = src.getPlayer();
-		if (player == null) return 0;
-		ItemStack stack = player.getMainHandItem();
-		if (stack == null || stack.isEmpty()) {
-			player.sendSystemMessage(Component.literal("§eในมือหลักว่างเปล่า กำลังเปิดหน้ารวมราคาทั้งหมด..."));
-			PriceGui.open(player, prices, shop, warehouseShop(), config.currencyName, 0, 0);
-			return 1;
-		}
-		PriceGui.openDetail(player, prices, shop, warehouseShop(), config.currencyName, ItemCodecs.idOf(stack), 0, 0);
-		return 1;
-	}
-
-	private int runPriceItem(CommandSourceStack src, String query) {
-		ServerPlayer player = src.getPlayer();
-		if (player == null) return 0;
-		String itemId = query.contains(":") ? query : "minecraft:" + query;
-		if (!ItemRegistryAdapter.exists(itemId)) {
-			player.sendSystemMessage(Component.literal("§cไม่พบไอเท็ม: " + itemId));
-			return 0;
-		}
-		PriceGui.openDetail(player, prices, shop, warehouseShop(), config.currencyName, itemId, 0, 0);
-		return 1;
-	}
-
-	private static WarehouseShop warehouseShop() {
-		return ClaimMap.instance() == null ? null : ClaimMap.instance().warehouseShop();
 	}
 
 	private int runClaimMapGui(CommandSourceStack src) {

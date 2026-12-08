@@ -130,8 +130,9 @@ statusWebPort=8010
 - ต้นทางดาวน์โหลดม็อดถูกกําหนดฝั่งเซิร์ฟเวอร์ ผู้เรียกไม่สามารถเปลี่ยน URL ได้
 
 ### ประวัติข้อมูล
-- เก็บ metric ย้อนหลัง **30 วัน** (`statusHistoryDays=30`)
-- ส่งออกเป็น CSV ได้จากหน้าเว็บ
+- เก็บ metric ย้อนหลัง **30 วัน** (`statusHistoryDays=30`) — รวม players, worlds, พลังงาน/ค่าไฟ และ thread/process ของเครื่อง
+- รายการประมูล/ตลาดผู้เล่นที่ปิดแล้วเก็บ **30 วัน** (`auctionHistoryDays=30`, `marketHistoryDays=30`)
+- ส่งออกเป็น CSV ได้จากหน้าเว็บ: กด **Export CSV** ในแต่ละหมวด (ผู้เล่น / พลังงาน / ทรัพยากร = 30 วันเต็ม, กราฟราคา = ตามช่วงที่เลือก)
 
 ---
 
@@ -195,6 +196,8 @@ auctionMaxHours=72
 auctionMinIncrementPercent=5
 auctionAntiSnipeSeconds=60
 auctionMaxActivePerPlayer=5
+auctionHistoryDays=30
+marketHistoryDays=30
 # ร้านซื้อของจากคลังเซิร์ฟเวอร์ (ในเกม: /buy -> คลังเซิร์ฟเวอร์)
 warehouseShopMultiplier=5
 warehouseShopSurgePerUnitPercent=2
@@ -254,6 +257,9 @@ discordChatChannelId=
 | โลก | `worldScanSeconds` | `30` | สแกนโลก |
 | ตลาด | `marketFeePercent` | `5` | ค่าธรรมเนียมขายผู้เล่น |
 | ตลาด | `auctionFeePercent` | `5` | ค่าธรรมเนียมประมูล |
+| ตลาด | `auctionHistoryDays` / `marketHistoryDays` | `30` | เก็บรายการปิดแล้วกี่วัน |
+| ราคา | `handPriceActionbarEnabled` | `true` | แสดงราคาไอเท็มในมือใต้ hotbar |
+| ราคา | `handPriceActionbarSeconds` | `1` | รอบ refresh ข้อความราคา (วินาที) |
 | ที่ดิน | `cellSize` | `500` | ขนาดแปลง |
 | บ้าน | `homeFreeCount` | `5` | บ้านฟรี |
 

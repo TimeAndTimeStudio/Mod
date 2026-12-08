@@ -3,6 +3,7 @@ package studio.timeandtime.claimmap.status;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import java.util.List;
 
@@ -171,6 +172,9 @@ public final class StatusJson {
 		root.addProperty("monthKwh", round2(monthKwh));
 		root.addProperty("monthCost", round2(monthKwh * price));
 		root.addProperty("trackedSince", energy == null ? 0 : energy.startMs());
+		if (energy != null) {
+			root.add("history", JsonParser.parseString(energy.historyJson()).getAsJsonArray());
+		}
 
 		double projectedDayKwh = watts * 24.0 / 1000.0;
 		double projectedMonthKwh = projectedDayKwh * 30.0;

@@ -63,7 +63,7 @@ public final class StatusCollector {
 		this.activity = activity;
 		this.history = history;
 		this.powerModel = new PowerModel(config);
-		this.energyMeter = new EnergyMeter(config.dataDir().resolve("status"));
+		this.energyMeter = new EnergyMeter(config.dataDir().resolve("status"), config.statusHistoryDays);
 	}
 
 	public void register() {
@@ -95,6 +95,14 @@ public final class StatusCollector {
 	/** Detailed power/energy view for {@code /api/power}. */
 	public String powerJson() {
 		return StatusJson.power(snapshot, energyMeter);
+	}
+
+	/** {@code /api/energy.csv}: daily kWh history for the retention window. */
+	public String energyCsv() {
+		StatusSnapshot.PowerInfo p = snapshot == null ? null : snapshot.power();
+		double price = p == null ? 0 : p.pricePerKwh();
+		String currency = p == null ? "" : p.currency();
+		return energyMeter.historyCsv(price, currency);
 	}
 
 	public void shutdown() {

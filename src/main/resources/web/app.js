@@ -293,15 +293,21 @@
       h.href = withToken("/api/history.csv?range=" + encodeURIComponent(range));
       h.setAttribute("download", "timesmp-history-" + range + ".csv");
     }
-    var p = $("export-players");
-    if (p) {
-      p.href = withToken("/api/players.csv");
-      p.setAttribute("download", "timesmp-players.csv");
-    }
     var ph = $("export-players-history");
     if (ph) {
-      ph.href = withToken("/api/players-history.csv?range=" + encodeURIComponent(range));
-      ph.setAttribute("download", "timesmp-players-history-" + range + ".csv");
+      // Fixed 30-day window: one button, always the full retention history.
+      ph.href = withToken("/api/players-history.csv?range=30d");
+      ph.setAttribute("download", "timesmp-players-history-30d.csv");
+    }
+    var en = $("export-energy");
+    if (en) {
+      en.href = withToken("/api/energy.csv");
+      en.setAttribute("download", "timesmp-energy.csv");
+    }
+    var rs = $("export-resources");
+    if (rs) {
+      rs.href = withToken("/api/resources-history.csv?range=30d");
+      rs.setAttribute("download", "timesmp-resources-history-30d.csv");
     }
     var s = $("export-sales");
     if (s) {
@@ -327,6 +333,14 @@
     if (pur) {
       pur.href = withToken("/api/purchases.csv?" + purchaseQuery());
       pur.setAttribute("download", "timesmp-purchases-" + purchaseRange + ".csv");
+    }
+    var pfx = $("export-price-history");
+    if (pfx) {
+      var chartSel = $("sales-chart-item");
+      var chartItem = chartSel ? chartSel.value : "";
+      pfx.href = withToken("/api/sales/history.csv?item=" + encodeURIComponent(chartItem) +
+        "&range=" + encodeURIComponent(chartRange));
+      pfx.setAttribute("download", "timesmp-price-history-" + chartRange + ".csv");
     }
   }
 
