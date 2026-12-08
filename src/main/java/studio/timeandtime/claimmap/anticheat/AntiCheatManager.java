@@ -115,13 +115,16 @@ public final class AntiCheatManager {
 			return true;
 		}
 
-		// 2. Timer check (rolling 2s window; normal = 40 pkt/2s, allow up to 54 for bursts)
+		// 2. Timer check (rolling 2s window; normal = 40 pkt/2s, allow up to 54 for lag bursts;
+		//    flag at most ONCE per 2s window so a single burst never snowballs into an instant kick).
 		if (d.moveWindowStartMs == 0 || now - d.moveWindowStartMs >= 2_000L) {
 			d.moveWindowStartMs = now;
 			d.movePacketsInWindow = 1;
+			d.timerFlaggedThisWindow = false;
 		} else {
 			d.movePacketsInWindow++;
-			if (d.movePacketsInWindow > 56 && !d.inGrace(now)) {
+			if (d.movePacketsInWindow > 54 && !d.timerFlaggedThisWindow && !d.inGrace(now)) {
+				d.timerFlaggedThisWindow = true;
 				flag(player, "Timer", 4, d.movePacketsInWindow + " pkt/2s", false);
 			}
 		}
@@ -139,6 +142,11 @@ public final class AntiCheatManager {
 		double dz = z - d.lastZ;
 		double horiz = Math.hypot(dx, dz);
 
+		// Grant brief grace on knockback / damage / riptide so legit physics bursts never flag.
+		if (player.hurtTime > 0 || player.isAutoSpinAttack()) {
+			d.grantGrace(now, 1_500L);
+		}
+
 		boolean skipPhysics = d.inGrace(now)
 				|| player.isFallFlying()
 				|| player.isPassenger()
@@ -152,32 +160,51 @@ public final class AntiCheatManager {
 		boolean cancel = false;
 		if (!skipPhysics) {
 			// 3. VClip / Impossible vertical jump
-			if (dy > 1.8 && !player.hasEffect(MobEffects.JUMP_BOOST)) {
-				cancel = flag(player, "VClip", 8, String.format("dy=%.2f", dy), true);
+			if (dy > 2.2 && !player.hasEffect(MobEffects.JUMP_BOOST)) {
+				cancel = flag(player, "VClip", 10, String.format("dy=%.2f", dy), true);
 			}
 
-			// 4. Speed check (generous survival cap: 0.95 blocks/tick + speed effect bonus)
-			double maxHoriz = 0.95;
+			// 4. Speed check (generous survival cap + Speed potion + Ice/Soul blocks; requires 2 consecutive ticks)
+			double maxHoriz = 1.15;
 			var speedEff = player.getEffect(MobEffects.SPEED);
-			if (speedEff != null) maxHoriz += 0.25 * (speedEff.getAmplifier() + 1);
+			if (speedEff != null) maxHoriz += 0.35 * (speedEff.getAmplifier() + 1);
+			Block under = player.level().getBlockState(player.blockPosition().below()).getBlock();
+			if (under == Blocks.ICE || under == Blocks.PACKED_ICE || under == Blocks.BLUE_ICE
+					|| under == Blocks.SOUL_SAND || under == Blocks.SOUL_SOIL) {
+				maxHoriz += 0.65;
+			}
 			if (horiz > maxHoriz && horiz < 12.0) {
-				cancel = flag(player, "Speed", 5, String.format("h=%.2f > %.2f", horiz, maxHoriz), true) || cancel;
+				d.speedStreak++;
+				if (d.speedStreak >= 2) {
+					cancel = flag(player, "Speed", 6, String.format("h=%.2f > %.2f", horiz, maxHoriz), true) || cancel;
+				}
+			} else {
+				d.speedStreak = 0;
 			}
 
-			// 5. Fly / Hover check
+			// 5. Fly / Hover check (requires sustained non-falling hover in mid-air)
 			if (!onGround && !isNearGround(player)) {
 				d.airTicks++;
-				if (d.airTicks > 18 && dy >= -0.02) {
-					cancel = flag(player, "Fly", 6, String.format("air=%d dy=%.2f", d.airTicks, dy), true) || cancel;
+				if (d.airTicks > 22 && dy >= -0.01) {
+					d.hoverStreak++;
+					if (d.hoverStreak >= 5) {
+						cancel = flag(player, "Fly", 7, String.format("air=%d dy=%.2f", d.airTicks, dy), true) || cancel;
+						d.hoverStreak = 0;
+					}
+				} else {
+					d.hoverStreak = 0;
 				}
 			} else {
 				d.airTicks = 0;
+				d.hoverStreak = 0;
 				if (onGround && isNearGround(player)) {
 					d.safeX = x; d.safeY = y; d.safeZ = z; d.hasSafePos = true;
 				}
 			}
 		} else {
 			d.airTicks = 0;
+			d.speedStreak = 0;
+			d.hoverStreak = 0;
 		}
 
 		if (cancel && d.hasSafePos && isEnforce()) {

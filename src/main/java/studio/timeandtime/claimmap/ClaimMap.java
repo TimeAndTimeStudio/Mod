@@ -266,6 +266,7 @@ public class ClaimMap implements ModInitializer {
 							team.setNameTagVisibility(net.minecraft.world.scores.Team.Visibility.NEVER);
 						}
 						sb.addPlayerToTeam(handler.player.getScoreboardName(), team);
+						if (staticAntiCheat != null) staticAntiCheat.grantGrace(handler.player.getUUID(), 4_000L);
 					}
 				});
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(

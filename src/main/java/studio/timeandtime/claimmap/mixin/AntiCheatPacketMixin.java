@@ -19,6 +19,9 @@ public abstract class AntiCheatPacketMixin {
 
 	@Inject(method = "handleMovePlayer", at = @At("HEAD"), cancellable = true)
 	private void timesmp$onMovePlayer(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
+		// handleMovePlayer runs first on Netty IO thread before PacketUtils.ensureRunningOnSameThread
+		// reschedules it to the Server thread — only inspect once on the Server thread!
+		if (player == null || !player.level().getServer().isSameThread()) return;
 		AntiCheatManager ac = ClaimMap.antiCheat();
 		if (ac == null) return;
 		if (ac.onMovePacket(player,
@@ -31,6 +34,7 @@ public abstract class AntiCheatPacketMixin {
 
 	@Inject(method = "handleInteract", at = @At("HEAD"), cancellable = true)
 	private void timesmp$onInteract(ServerboundInteractPacket packet, CallbackInfo ci) {
+		if (player == null || !player.level().getServer().isSameThread()) return;
 		AntiCheatManager ac = ClaimMap.antiCheat();
 		if (ac == null) return;
 		Entity target = player.level().getEntityOrPart(packet.entityId());

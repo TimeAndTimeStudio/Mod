@@ -24,6 +24,9 @@ public final class PlayerACData {
 	// Timer check (rolling 2s window)
 	public long moveWindowStartMs;
 	public int movePacketsInWindow;
+	public boolean timerFlaggedThisWindow;
+	public int speedStreak;
+	public int hoverStreak;
 
 	// Combat state
 	public long clickWindowStartMs;
