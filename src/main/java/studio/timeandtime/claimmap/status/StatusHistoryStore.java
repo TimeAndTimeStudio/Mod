@@ -43,7 +43,7 @@ public final class StatusHistoryStore {
 	private static final long HOUR_MS = 3_600_000L;
 	private static final long DAY_MS = 86_400_000L;
 	/** Target number of points for the longest range (30d at 1h = 720). */
-	private static final int MAX_POINTS = 720;
+	private static final int MAX_POINTS = 1440;
 
 	private final Path dir;
 	private final int days;
