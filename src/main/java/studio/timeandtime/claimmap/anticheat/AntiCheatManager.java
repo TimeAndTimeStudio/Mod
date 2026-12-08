@@ -130,10 +130,44 @@ public final class AntiCheatManager {
 		}
 
 		if (!hasPos) return false;
+		String currentDim = player.level().dimension().toString();
+		// Reset tracking on dimension change (e.g. lobby -> main, overworld -> nether)
+		// so we NEVER compare coordinates across worlds or rubberband into the void!
+		if (d.lastDimension == null || !d.lastDimension.equals(currentDim)) {
+			d.lastDimension = currentDim;
+			d.hasLastPos = true;
+			d.lastX = x; d.lastY = y; d.lastZ = z;
+			d.hasSafePos = false;
+			d.safeDimension = null;
+			d.speedStreak = 0;
+			d.hoverStreak = 0;
+			d.grantGrace(now, 3_000L);
+			return false;
+		}
 		if (!d.hasLastPos) {
 			d.hasLastPos = true;
 			d.lastX = x; d.lastY = y; d.lastZ = z;
-			if (onGround) { d.safeX = x; d.safeY = y; d.safeZ = z; d.hasSafePos = true; }
+			if (onGround) {
+				d.safeX = x; d.safeY = y; d.safeZ = z;
+				d.safeDimension = currentDim;
+				d.hasSafePos = true;
+			}
+			return false;
+		}
+
+		// If the server itself teleported the player (/home, /warp, /tp, respawn, ender pearl),
+		// player.getX/Y/Z already jumped away from d.lastX/Y/Z — sync instead of flagging VClip!
+		double serverJump = Math.hypot(player.getX() - d.lastX, player.getZ() - d.lastZ);
+		double serverJumpY = Math.abs(player.getY() - d.lastY);
+		if (serverJump > 8.0 || serverJumpY > 6.0) {
+			d.lastX = player.getX();
+			d.lastY = player.getY();
+			d.lastZ = player.getZ();
+			d.hasSafePos = false;
+			d.safeDimension = null;
+			d.speedStreak = 0;
+			d.hoverStreak = 0;
+			d.grantGrace(now, 2_000L);
 			return false;
 		}
 
@@ -198,7 +232,9 @@ public final class AntiCheatManager {
 				d.airTicks = 0;
 				d.hoverStreak = 0;
 				if (onGround && isNearGround(player)) {
-					d.safeX = x; d.safeY = y; d.safeZ = z; d.hasSafePos = true;
+					d.safeX = x; d.safeY = y; d.safeZ = z;
+					d.safeDimension = currentDim;
+					d.hasSafePos = true;
 				}
 			}
 		} else {
@@ -207,7 +243,8 @@ public final class AntiCheatManager {
 			d.hoverStreak = 0;
 		}
 
-		if (cancel && d.hasSafePos && isEnforce()) {
+		if (cancel && d.hasSafePos && currentDim.equals(d.safeDimension)
+				&& d.safeY >= player.level().getMinY() && isEnforce()) {
 			player.teleportTo(d.safeX, d.safeY, d.safeZ);
 			d.grantGrace(now, 1_000L);
 			return true;

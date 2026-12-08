@@ -10,6 +10,8 @@ public final class PlayerACData {
 	public long lastAlertMs;
 
 	// Movement state
+	public String lastDimension;
+	public String safeDimension;
 	public boolean hasLastPos;
 	public double lastX;
 	public double lastY;
