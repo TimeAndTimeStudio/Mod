@@ -2,9 +2,14 @@ package studio.timeandtime.claimmap;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundTabListPacket;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -27,6 +32,8 @@ import java.util.UUID;
  */
 public final class TabListManager {
 	private static final int REFRESH_TICKS = 200;
+	private static final DateTimeFormatter REAL_CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss");
+	private static final ZoneId BANGKOK = ZoneId.of("Asia/Bangkok");
 
 	private record Sent(String key, int tick) {
 	}
@@ -52,6 +59,39 @@ public final class TabListManager {
 		}
 		// Forget players that logged out so a re-join starts clean.
 		lastSent.keySet().removeIf(uuid -> server.getPlayerList().getPlayer(uuid) == null);
+		broadcastWorldTimes(server);
+	}
+
+	/** Sends a Tab list header/footer showing the current time of each world. */
+	private static void broadcastWorldTimes(MinecraftServer server) {
+		StringBuilder footer = new StringBuilder();
+		String realTime = ZonedDateTime.now(BANGKOK).format(REAL_CLOCK);
+		footer.append("§eLobby: §f").append(realTime);
+
+		ServerLevel overworld = server.overworld();
+		if (overworld != null) {
+			footer.append("  §8|  §aMain: §f").append(formatMcTime(overworld.getDefaultClockTime()));
+		}
+		for (ServerLevel lvl : server.getAllLevels()) {
+			if (lvl == overworld) continue;
+			String label = studio.timeandtime.claimmap.world.WorldLabels.label(lvl);
+			if ("lobby".equals(label) || "nether".equals(label) || "end".equals(label)
+					|| label.contains("nether") || label.contains("end")) {
+				continue;
+			}
+			footer.append("  §8|  §b").append(label).append(": §f").append(formatMcTime(lvl.getDefaultClockTime()));
+		}
+
+		Component header = Component.literal("§6§lTime SMP §7(" + server.getPlayerList().getPlayerCount() + " ออนไลน์)");
+		server.getPlayerList().broadcastAll(new ClientboundTabListPacket(header, Component.literal(footer.toString())));
+	}
+
+	private static String formatMcTime(long dayTime) {
+		long t = Math.floorMod(dayTime + 6000L, 24000L);
+		int hours = (int) (t / 1000L);
+		int mins = (int) ((t % 1000L) * 60L / 1000L);
+		String icon = (hours >= 6 && hours < 18) ? "§e☀ " : "§9🌙 ";
+		return String.format("%s§f%02d:%02d", icon, hours, mins);
 	}
 
 	/** Reset one player so the next tick sends the entry again (on join/respawn). */
