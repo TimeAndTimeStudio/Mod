@@ -105,8 +105,23 @@ public final class Protection {
 	}
 
 	private InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
-		if (isAdmin(player)) return InteractionResult.PASS;
 		BlockPos targetPos = hit.getBlockPos();
+		// Never allow eating decorative cakes in the lobby (even for admins unless in creative mode).
+		if (level != null && studio.timeandtime.claimmap.world.WorldManager.isLobby(level)
+				&& !player.isCreative()) {
+			var state = level.getBlockState(targetPos);
+			var block = state.getBlock();
+			if (block instanceof net.minecraft.world.level.block.CakeBlock
+					|| block instanceof net.minecraft.world.level.block.CandleCakeBlock) {
+				if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+					sp.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(targetPos, state));
+					sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetHealthPacket(
+							sp.getHealth(), sp.getFoodData().getFoodLevel(), sp.getFoodData().getSaturationLevel()));
+				}
+				return InteractionResult.FAIL;
+			}
+		}
+		if (isAdmin(player)) return InteractionResult.PASS;
 		if (level != null && EndArenaManager.isMainIsland(level, targetPos)) {
 			// In End main island, placing blocks or using items on blocks is allowed!
 			// We track placed blocks if placing against this block
@@ -118,15 +133,6 @@ public final class Protection {
 				}
 			}
 			return InteractionResult.PASS;
-		}
-		// Never allow eating decorative cakes in the lobby (unless in creative mode).
-		if (level != null && studio.timeandtime.claimmap.world.WorldManager.isLobby(level)
-				&& !player.isCreative()) {
-			var block = level.getBlockState(targetPos).getBlock();
-			if (block instanceof net.minecraft.world.level.block.CakeBlock
-					|| block instanceof net.minecraft.world.level.block.CandleCakeBlock) {
-				return InteractionResult.FAIL;
-			}
 		}
 		// The lobby is adventure-like for building, but doors, fence gates and
 		// switches are furniture: players must be able to use them.
