@@ -309,6 +309,11 @@
       ac.href = withToken("/api/anticheat.csv");
       ac.setAttribute("download", "timesmp-anticheat.csv");
     }
+    var pt = $("export-playtime");
+    if (pt) {
+      pt.href = withToken("/api/playtime.csv");
+      pt.setAttribute("download", "timesmp-playtime.csv");
+    }
     var en = $("export-energy");
     if (en) {
       en.href = withToken("/api/energy.csv");

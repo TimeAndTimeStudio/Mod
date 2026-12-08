@@ -99,6 +99,7 @@ public class ClaimMap implements ModInitializer {
 	private static volatile studio.timeandtime.claimmap.antixray.AntiXrayEngine staticAntiXray;
 	private static volatile studio.timeandtime.claimmap.anticheat.AntiCheatManager staticAntiCheat;
 	private static volatile studio.timeandtime.claimmap.status.EventJournal staticEvents;
+	private static volatile studio.timeandtime.claimmap.status.PlaytimeStore staticPlaytime;
 	private static final studio.timeandtime.claimmap.perf.DynamicDistanceManager dynamicDistance =
 			new studio.timeandtime.claimmap.perf.DynamicDistanceManager();
 	private static final studio.timeandtime.claimmap.perf.ClumpOptimizer clumpOptimizer =
@@ -118,6 +119,10 @@ public class ClaimMap implements ModInitializer {
 
 	public static studio.timeandtime.claimmap.status.EventJournal events() {
 		return staticEvents;
+	}
+
+	public static studio.timeandtime.claimmap.status.PlaytimeStore playtime() {
+		return staticPlaytime;
 	}
 
 	/** Silences vanilla 26.3's noisy "standing on air - force-sending blocks below" console spam. */
@@ -282,6 +287,8 @@ public class ClaimMap implements ModInitializer {
 		staticAntiXray = new studio.timeandtime.claimmap.antixray.AntiXrayEngine(config);
 		staticEvents = new studio.timeandtime.claimmap.status.EventJournal(
 				config.dataDir().resolve("events"), 30);
+		staticPlaytime = new studio.timeandtime.claimmap.status.PlaytimeStore(
+				config.dataDir().resolve("playtime.json"));
 		staticAntiCheat = new studio.timeandtime.claimmap.anticheat.AntiCheatManager(
 				config, config.dataDir().resolve("anticheat"));
 		staticAntiCheat.attachDiscord(discordBridge);
@@ -321,8 +328,30 @@ public class ClaimMap implements ModInitializer {
 			return net.minecraft.world.InteractionResult.PASS;
 		});
 		net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
-				(dispatcher, registryAccess, environment) ->
-						studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat));
+				(dispatcher, registryAccess, environment) -> {
+					studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat);
+					dispatcher.register(net.minecraft.commands.Commands.literal("playtime").executes(ctx -> {
+						var src = ctx.getSource();
+						if (src.getPlayer() != null && staticPlaytime != null) {
+							long sec = staticPlaytime.secondsOf(src.getPlayer().getUUID());
+							src.sendSuccess(() -> net.minecraft.network.chat.Component.literal(
+									"§6[เวลาเล่นของคุณ] §e" + studio.timeandtime.claimmap.status.PlaytimeStore.formatThai(sec)), false);
+						}
+						if (staticPlaytime != null) {
+							var top = staticPlaytime.top(10);
+							if (!top.isEmpty()) {
+								StringBuilder sb = new StringBuilder("§6[อันดับเวลาเล่นในเซิร์ฟ]");
+								int rank = 1;
+								for (var e : top) {
+									sb.append("\n§7").append(rank++).append(". §f").append(e.name)
+											.append(" §8— §e").append(studio.timeandtime.claimmap.status.PlaytimeStore.formatThai(e.seconds));
+								}
+								src.sendSuccess(() -> net.minecraft.network.chat.Component.literal(sb.toString()), false);
+							}
+						}
+						return 1;
+					}));
+				});
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register(
 				(handler, sender, srv) -> {
 					if (handler.player != null) {
@@ -354,6 +383,7 @@ public class ClaimMap implements ModInitializer {
 			if (groundItemCleaner != null) groundItemCleaner.tick(srv);
 			if (heldPriceTicker != null) heldPriceTicker.tick(srv);
 			if (staticAntiCheat != null) staticAntiCheat.tick(srv);
+			if (staticPlaytime != null) staticPlaytime.tick(srv);
 			dynamicDistance.tick(srv);
 			clumpOptimizer.tick(srv);
 			// Keep the per-player item JSON warm when items are used or picked up.
@@ -455,6 +485,7 @@ public class ClaimMap implements ModInitializer {
 				staticEvents.log("system", "SERVER_STOP", null, null, null, null, null, null, "stopping");
 				staticEvents.shutdown();
 			}
+			if (staticPlaytime != null) staticPlaytime.save();
 			if (autoRestart != null) autoRestart.shutdown();
 			if (discordBridge != null) discordBridge.stop();
 			if (statusHttpServer != null) statusHttpServer.stop();

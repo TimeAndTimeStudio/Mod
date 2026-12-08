@@ -334,6 +334,16 @@ public final class StatusHttpServer {
 					Map<String, String> q = query(exchange);
 					sendCsv(exchange, "timesmp-events.csv", ev.toCsv(5000, q.get("cat"), q.get("player")));
 				}
+				case "/api/playtime" -> {
+					var pt = studio.timeandtime.claimmap.ClaimMap.playtime();
+					if (pt == null) { send(exchange, 503, TEXT, "playtime api disabled"); break; }
+					send(exchange, 200, JSON, pt.toJson());
+				}
+				case "/api/playtime.csv" -> {
+					var pt = studio.timeandtime.claimmap.ClaimMap.playtime();
+					if (pt == null) { send(exchange, 503, TEXT, "playtime api disabled"); break; }
+					sendCsv(exchange, "timesmp-playtime.csv", pt.toCsv());
+				}
 				case "/api/mods/updates" -> {
 					if (modrinth == null) {
 						send(exchange, 503, TEXT, "modrinth api disabled");
@@ -480,6 +490,7 @@ public final class StatusHttpServer {
 				|| path.equals("/api/anticheat") || path.equals("/api/anticheat.csv")
 				|| path.equals("/api/pregen")
 				|| path.equals("/api/events") || path.equals("/api/events.csv")
+				|| path.equals("/api/playtime") || path.equals("/api/playtime.csv")
 				|| path.startsWith("/api/purchases")
 				|| path.startsWith("/api/market/activity")
 				|| path.equals("/api/mods/updates")
