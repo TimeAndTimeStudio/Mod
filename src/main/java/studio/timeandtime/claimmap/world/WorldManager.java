@@ -101,7 +101,7 @@ import java.util.concurrent.TimeoutException;
 public final class WorldManager {
 	/** The lobby spawn is a fixed contract, independent of runtime level data. */
 	/** Fixed lobby spawn: feet stand directly on top of the y=-63 floor. */
-	public static final BlockPos LOBBY_SPAWN = new BlockPos(0, -62, 0);
+	public static final BlockPos LOBBY_SPAWN = new BlockPos(0, 66, 0);
 	private static final Logger LOGGER = LoggerFactory.getLogger("timesmp-worlds");
 	private static final String DIMENSION_NAMESPACE = "timesmp";
 	/**

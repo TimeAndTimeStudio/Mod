@@ -113,7 +113,7 @@ public final class ClaimMapConfig {
 	 * from this point and the fixed lobby spawn (0,-62,0).
 	 */
 	public int lobbyFacingTargetX = 18;
-	public int lobbyFacingTargetY = -62;
+	public int lobbyFacingTargetY = 66;
 	public int lobbyFacingTargetZ = -30;
 	/** Optional explicit facing override in degrees. Empty = derive from the target above. */
 	public String lobbyFacingYaw = "";
