@@ -119,6 +119,15 @@ public final class Protection {
 			}
 			return InteractionResult.PASS;
 		}
+		// Never allow eating decorative cakes in the lobby (unless in creative mode).
+		if (level != null && studio.timeandtime.claimmap.world.WorldManager.isLobby(level)
+				&& !player.isCreative()) {
+			var block = level.getBlockState(targetPos).getBlock();
+			if (block instanceof net.minecraft.world.level.block.CakeBlock
+					|| block instanceof net.minecraft.world.level.block.CandleCakeBlock) {
+				return InteractionResult.FAIL;
+			}
+		}
 		// The lobby is adventure-like for building, but doors, fence gates and
 		// switches are furniture: players must be able to use them.
 		if (level != null && studio.timeandtime.claimmap.world.WorldManager.isLobby(level)
