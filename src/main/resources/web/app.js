@@ -524,7 +524,14 @@
     if (!priceCanvas || !shopCanvas || !volumeCanvas || !multCanvas) return;
     if (!d || !d.t || !d.t.length) {
       drawChart(priceCanvas, [], [], { empty: "ยังไม่มีข้อมูลราคาสำหรับไอเท็มนี้" });
-      drawChart(shopCanvas, [], [], { empty: "ยังไม่มีคนซื้อจากคลังสำหรับไอเท็มนี้" });
+      if (d && d.liveShopPrice > 0) {
+        var nowMs = Date.now();
+        drawChart(shopCanvas, [nowMs - 3600000, nowMs], [
+          { name: "ร้านคลัง (คำนวณสด)", color: "#ff8a5b", values: [d.liveShopPrice, d.liveShopPrice] }
+        ], { bridge: true, legendLast: true, unit: d.currency || "", min: 0 });
+      } else {
+        drawChart(shopCanvas, [], [], { empty: "ยังไม่มีข้อมูลราคาร้านคลังสำหรับไอเท็มนี้" });
+      }
       drawChart(volumeCanvas, [], [], { empty: "ยังไม่มีข้อมูลการขาย" });
       drawChart(multCanvas, [], [], { empty: "ยังไม่มีข้อมูลตัวคูณราคา" });
       return;
@@ -552,8 +559,13 @@
       drawChart(shopCanvas, d.t, [
         { name: "ร้านคลัง", color: "#ff8a5b", values: d.shop }
       ], { bridge: true, legendLast: true, unit: currency, min: 0 });
+    } else if (d.liveShopPrice > 0) {
+      var liveVals = d.t.map(function () { return d.liveShopPrice; });
+      drawChart(shopCanvas, d.t, [
+        { name: "ร้านคลัง (คำนวณสด)", color: "#ff8a5b", values: liveVals }
+      ], { bridge: true, legendLast: true, unit: currency, min: 0 });
     } else {
-      drawChart(shopCanvas, d.t, [], { empty: "ยังไม่มีคนซื้อจากคลังสำหรับไอเท็มนี้" });
+      drawChart(shopCanvas, d.t, [], { empty: "ยังไม่มีข้อมูลราคาร้านคลังสำหรับไอเท็มนี้" });
     }
     drawChart(volumeCanvas, d.t, [
       { name: "ชิ้นที่ขาย", color: "#5b8cff", values: d.count }
@@ -786,7 +798,7 @@
       .catch(function () {
         setHTML("fees-body", '<tr><td colspan="5" class="muted-cell">โหลดค่าธรรมเนียมไม่ได้</td></tr>');
         setHTML("fees-breakdown-body", '<tr><td colspan="5" class="muted-cell">โหลดค่าธรรมเนียมไม่ได้</td></tr>');
-        setHTML("fees-recent-body", '<tr><td colspan="6" class="muted-cell">โหลดค่าธรรมเนียมไม่ได้</td></tr>');
+        setHTML("fees-recent-body", '<tr><td colspan="7" class="muted-cell">โหลดค่าธรรมเนียมไม่ได้</td></tr>');
         drawChart($("c-fees"), [], [], { empty: "โหลดค่าธรรมเนียมไม่ได้" });
       });
   }
@@ -836,15 +848,19 @@
     setHTML("fees-recent-body", recent.length ? recent.map(function (r) {
       var item = esc(r.item || "-");
       if (r.item && r.count) item += ' <span class="muted">×' + esc(r.count) + '</span>';
+      var party = (r.buyer || r.seller)
+        ? esc(r.buyer || "?") + ' <span class="muted">→</span> ' + esc(r.seller || "?")
+        : '<span class="muted">-</span>';
       return '<tr>' +
         '<td class="muted-cell">' + esc(fmtDateTime(r.t)) + '</td>' +
         '<td>' + esc(r.label || r.source || "-") + '</td>' +
         '<td>' + item + '</td>' +
+        '<td>' + party + '</td>' +
         '<td class="num">' + esc(r.saleAmount != null ? fmtMoney(r.saleAmount, cur) : "-") + '</td>' +
         '<td class="num">' + esc(fmtMoney(r.amount || 0, cur)) + '</td>' +
         '<td class="muted-cell">' + esc(r.ref || "-") + '</td>' +
         '</tr>';
-    }).join("") : '<tr><td colspan="6" class="muted-cell">ยังไม่มีข้อมูลในช่วงนี้</td></tr>');
+    }).join("") : '<tr><td colspan="7" class="muted-cell">ยังไม่มีข้อมูลในช่วงนี้</td></tr>');
 
     drawFeesChart(d);
   }

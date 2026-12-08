@@ -148,6 +148,7 @@ public final class MarketWebApi {
 			if (b.buyN > 0) buy.add(round2(b.buySum / b.buyN));
 			else buy.add(JsonNull.INSTANCE);
 			if (b.shopN > 0) shop.add(round2(b.shopSum / b.shopN));
+			else if (b.priceN > 0) shop.add(round2((b.priceSum / b.priceN) * Math.max(1, config.warehouseShopMultiplier)));
 			else shop.add(JsonNull.INSTANCE);
 		}
 
@@ -168,6 +169,10 @@ public final class MarketWebApi {
 		root.add("multiplier", multiplier);
 		root.add("buy", buy);
 		root.add("shop", shop);
+		if (this.shop != null && !s.itemId().isEmpty()) {
+			long live = this.shop.unitPrice(s.itemId());
+			if (live > 0) root.addProperty("liveShopPrice", round2(Money.toEria(live)));
+		}
 		return root.toString();
 	}
 

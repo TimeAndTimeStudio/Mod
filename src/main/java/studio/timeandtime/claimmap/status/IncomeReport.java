@@ -44,7 +44,7 @@ public final class IncomeReport {
 	}
 
 	/** Buyer-side detail of the sale that produced a fee, matched by ledger {@code ref}. */
-	private record SaleInfo(String itemId, String label, int count, long spent) {
+	private record SaleInfo(String itemId, String label, int count, long spent, String buyer, String seller) {
 	}
 
 	private static final class Group {
@@ -357,6 +357,8 @@ public final class IncomeReport {
 	private static void addSale(JsonObject o, SaleInfo s) {
 		if (s.itemId() != null && !s.itemId().isBlank()) o.addProperty("itemId", s.itemId());
 		if (s.label() != null && !s.label().isBlank()) o.addProperty("item", s.label());
+		if (s.buyer() != null && !s.buyer().isBlank()) o.addProperty("buyer", s.buyer());
+		if (s.seller() != null && !s.seller().isBlank()) o.addProperty("seller", s.seller());
 		o.addProperty("count", s.count());
 		o.addProperty("saleAmount", round2(Money.toEria(s.spent())));
 	}
@@ -444,6 +446,8 @@ public final class IncomeReport {
 					if (t < fromMs || t > toMs) continue;
 					String itemId = o.has("itemId") ? o.get("itemId").getAsString() : "";
 					String label = o.has("label") ? o.get("label").getAsString() : itemId;
+					String buyer = o.has("buyer") ? o.get("buyer").getAsString() : "";
+					String seller = o.has("seller") ? o.get("seller").getAsString() : "";
 					int count = o.has("count") ? o.get("count").getAsInt() : 0;
 					long spent = o.has("spent") ? o.get("spent").getAsLong() : 0L;
 					long scale = o.has("scale") ? o.get("scale").getAsLong() : 1L;
@@ -454,7 +458,7 @@ public final class IncomeReport {
 							// keep the raw value when it cannot be rescaled
 						}
 					}
-					out.put(ref, new SaleInfo(itemId, label, count, spent));
+					out.put(ref, new SaleInfo(itemId, label, count, spent, buyer, seller));
 				} catch (RuntimeException ignored) {
 				}
 			}
