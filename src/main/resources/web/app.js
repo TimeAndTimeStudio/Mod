@@ -299,6 +299,16 @@
       ph.href = withToken("/api/players-history.csv?range=30d");
       ph.setAttribute("download", "timesmp-players-history-30d.csv");
     }
+    var ev = $("export-events");
+    if (ev) {
+      ev.href = withToken("/api/events.csv");
+      ev.setAttribute("download", "timesmp-events.csv");
+    }
+    var ac = $("export-anticheat");
+    if (ac) {
+      ac.href = withToken("/api/anticheat.csv");
+      ac.setAttribute("download", "timesmp-anticheat.csv");
+    }
     var en = $("export-energy");
     if (en) {
       en.href = withToken("/api/energy.csv");
