@@ -115,6 +115,26 @@ public class ClaimMap implements ModInitializer {
 		return staticAntiCheat;
 	}
 
+	/** Silences vanilla 26.3's noisy "standing on air - force-sending blocks below" console spam. */
+	private static void installStandingOnAirLogFilter() {
+		try {
+			var root = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getRootLogger();
+			root.addFilter(new org.apache.logging.log4j.core.filter.AbstractFilter() {
+				@Override
+				public Result filter(org.apache.logging.log4j.core.LogEvent event) {
+					if (event != null && event.getMessage() != null) {
+						String msg = event.getMessage().getFormattedMessage();
+						if (msg != null && msg.contains("standing on air - force-sending blocks below")) {
+							return Result.DENY;
+						}
+					}
+					return Result.NEUTRAL;
+				}
+			});
+		} catch (Throwable ignored) {
+		}
+	}
+
 	public WarehouseShop warehouseShop() {
 		return warehouseShop;
 	}
@@ -253,6 +273,7 @@ public class ClaimMap implements ModInitializer {
 		landPrices = new LandPriceService(config.dataDir().resolve("land-price.json"), regions.ownerMap().size());
 		heldPriceTicker = new HeldItemPriceTicker(config, prices, shop, warehouseShop);
 		staticConfig = config;
+		installStandingOnAirLogFilter();
 		staticAntiXray = new studio.timeandtime.claimmap.antixray.AntiXrayEngine(config);
 		staticAntiCheat = new studio.timeandtime.claimmap.anticheat.AntiCheatManager(
 				config, config.dataDir().resolve("anticheat"));
