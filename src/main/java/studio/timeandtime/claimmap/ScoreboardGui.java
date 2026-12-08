@@ -41,6 +41,7 @@ public final class ScoreboardGui {
 	public static final int PAGE_MONEY = 1;
 	public static final int PAGE_WALKED = 2;
 	public static final int PAGE_SALES = 3;
+	public static final int PAGE_PLAYTIME = 4;
 
 	private static final int PAGE_SIZE = 36;
 	private static final int FIRST_SLOT = 9;
@@ -50,6 +51,7 @@ public final class ScoreboardGui {
 	private static final int MONEY_SLOT = 46;
 	private static final int WALKED_SLOT = 47;
 	private static final int SALES_SLOT = 48;
+	private static final int PLAYTIME_SLOT = 49;
 
 	private ScoreboardGui() {
 	}
@@ -58,7 +60,7 @@ public final class ScoreboardGui {
 	}
 
 	public static int normalizePage(int page) {
-		return page >= PAGE_DEATHS && page <= PAGE_SALES ? page : PAGE_DEATHS;
+		return page >= PAGE_DEATHS && page <= PAGE_PLAYTIME ? page : PAGE_DEATHS;
 	}
 
 	public static String pageName(int page) {
@@ -66,6 +68,7 @@ public final class ScoreboardGui {
 			case PAGE_MONEY -> "เงินคงเหลือ";
 			case PAGE_WALKED -> "ระยะเดิน";
 			case PAGE_SALES -> "จำนวนการขาย (ชิ้น)";
+			case PAGE_PLAYTIME -> "เวลาเล่น (ชั่วโมง)";
 			default -> "จำนวนการตาย";
 		};
 	}
@@ -128,6 +131,15 @@ public final class ScoreboardGui {
 				),
 				Items.EMERALD));
 
+		container.setItem(PLAYTIME_SLOT, tabButton(
+				"§e§lเวลาเล่น (ชั่วโมง)", activePage == PAGE_PLAYTIME,
+				List.of(
+						Component.literal("§7จัดอันดับผู้เล่นตามเวลาออนไลน์สะสม"),
+						Component.literal("§7ผู้ที่เล่นนานที่สุดจะอยู่บนสุด"),
+						Component.literal(activePage == PAGE_PLAYTIME ? "§a▶ กำลังแสดงหน้านี้" : "§e[คลิก] เปิดหน้านี้")
+				),
+				Items.CLOCK));
+
 		if (start > 0) {
 			container.setItem(PREV_SLOT, GuiButtons.button(GuiButtons.BACK,
 					Component.literal("§e§l← หน้าก่อน"),
@@ -153,6 +165,8 @@ public final class ScoreboardGui {
 						open(sp, accounts, economy, config, sales, PAGE_WALKED, 0);
 					} else if (slotIndex == SALES_SLOT) {
 						open(sp, accounts, economy, config, sales, PAGE_SALES, 0);
+					} else if (slotIndex == PLAYTIME_SLOT) {
+						open(sp, accounts, economy, config, sales, PAGE_PLAYTIME, 0);
 					} else if (slotIndex == PREV_SLOT && start > 0) {
 						open(sp, accounts, economy, config, sales, activePage, start - PAGE_SIZE);
 					} else if (slotIndex == NEXT_SLOT && end < rows.size()) {
@@ -270,6 +284,8 @@ public final class ScoreboardGui {
 				lore.add(Component.literal("§7ขายแล้ว: §d" + row.value() + " ชิ้น"));
 				lore.add(Component.literal("§7ได้เงินรวม: §6" + Money.format(row.coins()) + " " + currency));
 			}
+			case PAGE_PLAYTIME -> lore.add(Component.literal(
+					"§7เวลาเล่น: §e" + studio.timeandtime.claimmap.status.PlaytimeStore.formatThai(row.value())));
 			default -> lore.add(Component.literal("§7จำนวนการตาย: §c" + row.value() + " ครั้ง"));
 		}
 		stack.set(DataComponents.LORE, new ItemLore(lore));
@@ -358,6 +374,10 @@ public final class ScoreboardGui {
 			long value;
 			long coins = 0L;
 			switch (page) {
+				case PAGE_PLAYTIME -> {
+					var pt = ClaimMap.playtime();
+					value = pt == null ? 0L : pt.secondsOf(id);
+				}
 				case PAGE_MONEY -> value = economy != null ? economy.balance(id) : 0L;
 				case PAGE_WALKED -> value = walkCm(server, id);
 				case PAGE_SALES -> {

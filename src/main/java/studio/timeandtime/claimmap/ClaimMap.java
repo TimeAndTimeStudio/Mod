@@ -328,30 +328,8 @@ public class ClaimMap implements ModInitializer {
 			return net.minecraft.world.InteractionResult.PASS;
 		});
 		net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
-				(dispatcher, registryAccess, environment) -> {
-					studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat);
-					dispatcher.register(net.minecraft.commands.Commands.literal("playtime").executes(ctx -> {
-						var src = ctx.getSource();
-						if (src.getPlayer() != null && staticPlaytime != null) {
-							long sec = staticPlaytime.secondsOf(src.getPlayer().getUUID());
-							src.sendSuccess(() -> net.minecraft.network.chat.Component.literal(
-									"§6[เวลาเล่นของคุณ] §e" + studio.timeandtime.claimmap.status.PlaytimeStore.formatThai(sec)), false);
-						}
-						if (staticPlaytime != null) {
-							var top = staticPlaytime.top(10);
-							if (!top.isEmpty()) {
-								StringBuilder sb = new StringBuilder("§6[อันดับเวลาเล่นในเซิร์ฟ]");
-								int rank = 1;
-								for (var e : top) {
-									sb.append("\n§7").append(rank++).append(". §f").append(e.name)
-											.append(" §8— §e").append(studio.timeandtime.claimmap.status.PlaytimeStore.formatThai(e.seconds));
-								}
-								src.sendSuccess(() -> net.minecraft.network.chat.Component.literal(sb.toString()), false);
-							}
-						}
-						return 1;
-					}));
-				});
+				(dispatcher, registryAccess, environment) ->
+						studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat));
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register(
 				(handler, sender, srv) -> {
 					if (handler.player != null) {
