@@ -90,7 +90,7 @@ public final class IncomeReport {
 		groups.put("fee", new Group("fee", "ค่าธรรมเนียม (ทุกประเภท)"));
 		groups.put("shop", new Group("shop", "ยอดขายร้านเซิร์ฟเวอร์"));
 		groups.put("server", new Group("server", "ยอดขายของเซิร์ฟเวอร์"));
-		groups.put("expense", new Group("expense", "รายจ่าย (รับซื้อ/แจก)"));
+		groups.put("expense", new Group("expense", "รายจ่าย (รับซื้อ)"));
 		groups.put("other", new Group("other", "อื่น ๆ"));
 
 		Map<String, TreeMap<Long, long[]>> series = new LinkedHashMap<>();
@@ -194,7 +194,7 @@ public final class IncomeReport {
 		labels.put("fee", "ค่าธรรมเนียม (ทุกประเภท)");
 		labels.put("shop", "ยอดขายร้านเซิร์ฟเวอร์");
 		labels.put("server", "ยอดขายของเซิร์ฟเวอร์");
-		labels.put("expense", "รายจ่าย (รับซื้อ/แจก)");
+		labels.put("expense", "รายจ่าย (รับซื้อ)");
 		labels.put("other", "อื่น ๆ");
 
 		StringBuilder out = new StringBuilder(256);
