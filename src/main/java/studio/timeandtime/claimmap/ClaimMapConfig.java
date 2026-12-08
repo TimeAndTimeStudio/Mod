@@ -138,6 +138,17 @@ public final class ClaimMapConfig {
 	public int handPriceActionbarSeconds = 1;
 	/** How long (seconds) the held-item price stays visible before it hides. */
 	public int handPriceActionbarShowSeconds = 3;
+	/** Server-side Anti-Xray (Mode 1 = hide ores, Mode 2 = hide + fake ores). */
+	public boolean antiXrayEnabled = true;
+	public int antiXrayMode = 2;
+	public int antiXrayMaxY = 64;
+	public int antiXrayUpdateRadius = 2;
+	public int antiXrayFakeDensity = 30;
+	public boolean antiXrayHideChests = true;
+	/** Server-side Anti-Cheat (monitor | enforce | off). */
+	public boolean antiCheatEnabled = true;
+	public String antiCheatMode = "enforce";
+	public int antiCheatKickVl = 25;
 	/** A creeper targeting a claim owner may break blocks inside that owner's claim. */
 	public boolean creeperBreaksOwnClaim = true;
 	/** Send resource pack push packet to connecting players automatically. */
@@ -417,6 +428,15 @@ public final class ClaimMapConfig {
 		handPriceActionbarEnabled = getBool("handPriceActionbarEnabled", handPriceActionbarEnabled);
 		handPriceActionbarSeconds = getInt("handPriceActionbarSeconds", handPriceActionbarSeconds, 1, 60);
 		handPriceActionbarShowSeconds = getInt("handPriceActionbarShowSeconds", handPriceActionbarShowSeconds, 1, 60);
+		antiXrayEnabled = getBool("antiXrayEnabled", antiXrayEnabled);
+		antiXrayMode = getInt("antiXrayMode", antiXrayMode, 0, 2);
+		antiXrayMaxY = getInt("antiXrayMaxY", antiXrayMaxY, -64, 320);
+		antiXrayUpdateRadius = getInt("antiXrayUpdateRadius", antiXrayUpdateRadius, 1, 3);
+		antiXrayFakeDensity = getInt("antiXrayFakeDensity", antiXrayFakeDensity, 5, 80);
+		antiXrayHideChests = getBool("antiXrayHideChests", antiXrayHideChests);
+		antiCheatEnabled = getBool("antiCheatEnabled", antiCheatEnabled);
+		antiCheatMode = props.getProperty("antiCheatMode", antiCheatMode).trim();
+		antiCheatKickVl = getInt("antiCheatKickVl", antiCheatKickVl, 5, 200);
 		itemClearWarnings = props.getProperty("itemClearWarnings", itemClearWarnings).trim();
 		itemClearMessage = props.getProperty("itemClearMessage", itemClearMessage);
 		if (itemClearMessage == null || itemClearMessage.isBlank()) {
@@ -528,6 +548,8 @@ public final class ClaimMapConfig {
 				"resourcePackUrl", "resourcePackHash", "resourcePackPrompt",
 				"itemClearEnabled", "itemClearSeconds", "itemClearWarnings", "itemClearMessage",
 				"handPriceActionbarEnabled", "handPriceActionbarSeconds", "handPriceActionbarShowSeconds",
+				"antiXrayEnabled", "antiXrayMode", "antiXrayMaxY", "antiXrayUpdateRadius", "antiXrayFakeDensity",
+				"antiXrayHideChests", "antiCheatEnabled", "antiCheatMode", "antiCheatKickVl",
 				"creeperBreaksOwnClaim",
 				"statusWebEnabled", "statusWebBind", "statusWebPort", "statusWebToken",
 				"statusWebWriteRatePerSec",
@@ -608,6 +630,15 @@ public final class ClaimMapConfig {
 					case "handPriceActionbarEnabled" -> Boolean.toString(handPriceActionbarEnabled);
 					case "handPriceActionbarSeconds" -> Integer.toString(handPriceActionbarSeconds);
 					case "handPriceActionbarShowSeconds" -> Integer.toString(handPriceActionbarShowSeconds);
+					case "antiXrayEnabled" -> Boolean.toString(antiXrayEnabled);
+					case "antiXrayMode" -> Integer.toString(antiXrayMode);
+					case "antiXrayMaxY" -> Integer.toString(antiXrayMaxY);
+					case "antiXrayUpdateRadius" -> Integer.toString(antiXrayUpdateRadius);
+					case "antiXrayFakeDensity" -> Integer.toString(antiXrayFakeDensity);
+					case "antiXrayHideChests" -> Boolean.toString(antiXrayHideChests);
+					case "antiCheatEnabled" -> Boolean.toString(antiCheatEnabled);
+					case "antiCheatMode" -> antiCheatMode;
+					case "antiCheatKickVl" -> Integer.toString(antiCheatKickVl);
 					case "creeperBreaksOwnClaim" -> Boolean.toString(creeperBreaksOwnClaim);
 					case "resourcePackAutoPush" -> Boolean.toString(resourcePackAutoPush);
 					case "resourcePackUrl" -> resourcePackUrl;
@@ -737,6 +768,15 @@ public final class ClaimMapConfig {
 		props.setProperty("handPriceActionbarEnabled", Boolean.toString(handPriceActionbarEnabled));
 		props.setProperty("handPriceActionbarSeconds", Integer.toString(handPriceActionbarSeconds));
 		props.setProperty("handPriceActionbarShowSeconds", Integer.toString(handPriceActionbarShowSeconds));
+		props.setProperty("antiXrayEnabled", Boolean.toString(antiXrayEnabled));
+		props.setProperty("antiXrayMode", Integer.toString(antiXrayMode));
+		props.setProperty("antiXrayMaxY", Integer.toString(antiXrayMaxY));
+		props.setProperty("antiXrayUpdateRadius", Integer.toString(antiXrayUpdateRadius));
+		props.setProperty("antiXrayFakeDensity", Integer.toString(antiXrayFakeDensity));
+		props.setProperty("antiXrayHideChests", Boolean.toString(antiXrayHideChests));
+		props.setProperty("antiCheatEnabled", Boolean.toString(antiCheatEnabled));
+		props.setProperty("antiCheatMode", antiCheatMode);
+		props.setProperty("antiCheatKickVl", Integer.toString(antiCheatKickVl));
 		props.setProperty("creeperBreaksOwnClaim", Boolean.toString(creeperBreaksOwnClaim));
 		props.setProperty("statusWebEnabled", Boolean.toString(statusWebEnabled));
 		props.setProperty("statusWebBind", statusWebBind);

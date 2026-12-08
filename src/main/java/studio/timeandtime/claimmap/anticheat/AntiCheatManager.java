@@ -1,0 +1,392 @@
+package studio.timeandtime.claimmap.anticheat;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import studio.timeandtime.claimmap.ClaimMap;
+import studio.timeandtime.claimmap.ClaimMapConfig;
+import studio.timeandtime.claimmap.DiscordBridge;
+
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Server-side Anti-Cheat engine with VL accumulation, decay, soft-cancel /
+ * rubberband, OP + Discord alerts, and automatic kick on threshold.
+ */
+public final class AntiCheatManager {
+	private static Set<Block> rareOres() {
+		return Set.of(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, Blocks.ANCIENT_DEBRIS);
+	}
+
+	private static Set<Block> baseStones() {
+		return Set.of(Blocks.STONE, Blocks.DEEPSLATE, Blocks.NETHERRACK, Blocks.TUFF,
+				Blocks.ANDESITE, Blocks.DIORITE, Blocks.GRANITE);
+	}
+
+	private final ClaimMapConfig config;
+	private final ViolationStore store;
+	private final Map<UUID, PlayerACData> players = new ConcurrentHashMap<>();
+	private volatile DiscordBridge discord;
+
+	public AntiCheatManager(ClaimMapConfig config, Path dir) {
+		this.config = config;
+		this.store = new ViolationStore(dir, 30);
+	}
+
+	public void attachDiscord(DiscordBridge discord) {
+		this.discord = discord;
+	}
+
+	public ViolationStore store() {
+		return store;
+	}
+
+	public PlayerACData data(UUID uuid) {
+		return players.computeIfAbsent(uuid, k -> new PlayerACData());
+	}
+
+	public void grantGrace(UUID uuid, long durationMs) {
+		if (uuid == null) return;
+		data(uuid).grantGrace(System.currentTimeMillis(), durationMs);
+	}
+
+	public void clearVl(UUID uuid) {
+		PlayerACData d = players.get(uuid);
+		if (d != null) d.vl = 0;
+	}
+
+	public int vlOf(UUID uuid) {
+		PlayerACData d = players.get(uuid);
+		return d == null ? 0 : d.vl;
+	}
+
+	/** Periodic decay (1 VL every 15s of clean play) and offline cleanup. */
+	public void tick(MinecraftServer server) {
+		long now = System.currentTimeMillis();
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			PlayerACData d = players.get(p.getUUID());
+			if (d == null || d.vl <= 0) continue;
+			if (now - d.lastViolationMs >= 15_000L && now - d.lastDecayMs >= 15_000L) {
+				d.vl = Math.max(0, d.vl - 1);
+				d.lastDecayMs = now;
+			}
+		}
+	}
+
+	public void onPlayerQuit(UUID uuid) {
+		players.remove(uuid);
+	}
+
+	private boolean isExempt(ServerPlayer player) {
+		if (!config.antiCheatEnabled || "off".equalsIgnoreCase(config.antiCheatMode)) return true;
+		if (player == null || player.isCreative() || player.isSpectator()) return true;
+		return false;
+	}
+
+	// ---- Movement & Packet Checks -------------------------------------------
+
+	/** @return true if the movement packet should be cancelled/rubberbanded. */
+	public boolean onMovePacket(ServerPlayer player, double x, double y, double z,
+			float yaw, float pitch, boolean onGround, boolean hasPos, boolean hasRot) {
+		if (isExempt(player)) return false;
+		long now = System.currentTimeMillis();
+		PlayerACData d = data(player.getUUID());
+
+		// 1. BadPackets (NaN / Infinity / invalid pitch)
+		if ((hasPos && (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)))
+				|| (hasRot && (!Float.isFinite(pitch) || !Float.isFinite(yaw) || Math.abs(pitch) > 90.05f))) {
+			flag(player, "BadPackets", 10, "invalid coords/pitch", true);
+			return true;
+		}
+
+		// 2. Timer check (rolling 2s window; normal = 40 pkt/2s, allow up to 54 for bursts)
+		if (d.moveWindowStartMs == 0 || now - d.moveWindowStartMs >= 2_000L) {
+			d.moveWindowStartMs = now;
+			d.movePacketsInWindow = 1;
+		} else {
+			d.movePacketsInWindow++;
+			if (d.movePacketsInWindow > 56 && !d.inGrace(now)) {
+				flag(player, "Timer", 4, d.movePacketsInWindow + " pkt/2s", false);
+			}
+		}
+
+		if (!hasPos) return false;
+		if (!d.hasLastPos) {
+			d.hasLastPos = true;
+			d.lastX = x; d.lastY = y; d.lastZ = z;
+			if (onGround) { d.safeX = x; d.safeY = y; d.safeZ = z; d.hasSafePos = true; }
+			return false;
+		}
+
+		double dx = x - d.lastX;
+		double dy = y - d.lastY;
+		double dz = z - d.lastZ;
+		double horiz = Math.hypot(dx, dz);
+
+		boolean skipPhysics = d.inGrace(now)
+				|| player.isFallFlying()
+				|| player.isPassenger()
+				|| player.isInWater()
+				|| player.isInLava()
+				|| player.onClimbable()
+				|| player.getAbilities().mayfly
+				|| player.hasEffect(MobEffects.LEVITATION)
+				|| player.hasEffect(MobEffects.SLOW_FALLING);
+
+		boolean cancel = false;
+		if (!skipPhysics) {
+			// 3. VClip / Impossible vertical jump
+			if (dy > 1.8 && !player.hasEffect(MobEffects.JUMP_BOOST)) {
+				cancel = flag(player, "VClip", 8, String.format("dy=%.2f", dy), true);
+			}
+
+			// 4. Speed check (generous survival cap: 0.95 blocks/tick + speed effect bonus)
+			double maxHoriz = 0.95;
+			var speedEff = player.getEffect(MobEffects.SPEED);
+			if (speedEff != null) maxHoriz += 0.25 * (speedEff.getAmplifier() + 1);
+			if (horiz > maxHoriz && horiz < 12.0) {
+				cancel = flag(player, "Speed", 5, String.format("h=%.2f > %.2f", horiz, maxHoriz), true) || cancel;
+			}
+
+			// 5. Fly / Hover check
+			if (!onGround && !isNearGround(player)) {
+				d.airTicks++;
+				if (d.airTicks > 18 && dy >= -0.02) {
+					cancel = flag(player, "Fly", 6, String.format("air=%d dy=%.2f", d.airTicks, dy), true) || cancel;
+				}
+			} else {
+				d.airTicks = 0;
+				if (onGround && isNearGround(player)) {
+					d.safeX = x; d.safeY = y; d.safeZ = z; d.hasSafePos = true;
+				}
+			}
+		} else {
+			d.airTicks = 0;
+		}
+
+		if (cancel && d.hasSafePos && isEnforce()) {
+			player.teleportTo(d.safeX, d.safeY, d.safeZ);
+			d.grantGrace(now, 1_000L);
+			return true;
+		}
+
+		d.lastX = x; d.lastY = y; d.lastZ = z;
+		return false;
+	}
+
+	private static boolean isNearGround(ServerPlayer player) {
+		AABB box = player.getBoundingBox().inflate(0.3, 0.0, 0.3).move(0, -0.5, 0);
+		return !player.level().noCollision(player, box);
+	}
+
+	// ---- Combat Checks ------------------------------------------------------
+
+	/** @return true if the attack should be cancelled. */
+	public boolean onAttackEntity(ServerPlayer player, Entity target) {
+		if (isExempt(player) || target == null) return false;
+		long now = System.currentTimeMillis();
+		PlayerACData d = data(player.getUUID());
+
+		// 1. Reach check (eye to closest point on target AABB; survival = 3.0, allow 3.85 for lag)
+		Vec3 eye = player.getEyePosition();
+		double dist = distanceToBox(eye, target.getBoundingBox().inflate(0.35));
+		if (dist > 3.85) {
+			if (flag(player, "Reach", 7, String.format("dist=%.2f", dist), true)) return true;
+		}
+
+		// 2. WallHit check (raycast eye -> target center)
+		Vec3 targetCenter = target.getBoundingBox().getCenter();
+		var hit = player.level().clip(new ClipContext(
+				eye, targetCenter, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+		if (hit.getType() == HitResult.Type.BLOCK) {
+			double hitDist = hit.getLocation().distanceTo(eye);
+			if (hitDist + 0.35 < eye.distanceTo(targetCenter)) {
+				BlockState bs = player.level().getBlockState(hit.getBlockPos());
+				if (bs.canOcclude()) {
+					if (flag(player, "WallHit", 8, "hit through " + bs.getBlock().getName().getString(), true)) {
+						return true;
+					}
+				}
+			}
+		}
+
+		// 3. MultiAura check (attacking 2 different entities in the exact same tick)
+		long tick = player.level().getGameTime();
+		if (d.lastAttackTick == tick && d.lastTargetEntityId != -1 && d.lastTargetEntityId != target.getId()) {
+			if (flag(player, "MultiAura", 8, "multi-target in 1 tick", true)) return true;
+		}
+		d.lastAttackTick = tick;
+		d.lastTargetEntityId = target.getId();
+
+		// 4. AutoClicker check (> 22 CPS in 1s window)
+		if (d.clickWindowStartMs == 0 || now - d.clickWindowStartMs >= 1_000L) {
+			d.clickWindowStartMs = now;
+			d.clicksInWindow = 1;
+		} else {
+			d.clicksInWindow++;
+			if (d.clicksInWindow > 22) {
+				if (flag(player, "AutoClicker", 5, d.clicksInWindow + " CPS", true)) return true;
+			}
+		}
+		return false;
+	}
+
+	// ---- World / Mining Checks ----------------------------------------------
+
+	/** @return true if the block break action should be cancelled. */
+	public boolean onBlockBreakAction(ServerPlayer player, ServerLevel level, BlockPos pos,
+			ServerboundPlayerActionPacket.Action action) {
+		if (isExempt(player) || pos == null) return false;
+		PlayerACData d = data(player.getUUID());
+		long now = System.currentTimeMillis();
+
+		// Reach check on block interaction (> 5.6 blocks)
+		double dist = player.getEyePosition().distanceTo(Vec3.atCenterOf(pos));
+		if (dist > 5.6) {
+			return flag(player, "ReachBreak", 6, String.format("dist=%.2f", dist), true);
+		}
+
+		if (action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK) {
+			d.breakStartMs = now;
+			d.breakStartPos = pos.immutable();
+		} else if (action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
+			if (d.breakStartPos != null && d.breakStartPos.equals(pos)) {
+				BlockState state = level.getBlockState(pos);
+				float progressPerTick = state.getDestroyProgress(player, level, pos);
+				if (progressPerTick > 0f && progressPerTick < 0.5f) {
+					long expectedMs = (long) ((1.0f / progressPerTick) * 50.0f);
+					long actualMs = now - d.breakStartMs;
+					// Allow 35% tolerance for lag/timing jitter
+					if (expectedMs > 300 && actualMs < (long) (expectedMs * 0.65)) {
+						return flag(player, "FastBreak", 7,
+								String.format("%dms < %dms", actualMs, expectedMs), true);
+					}
+				}
+			}
+		}
+		return false;
+	}
+
+	public void onBlockBroken(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state) {
+		if (isExempt(player) || state == null) return;
+		PlayerACData d = data(player.getUUID());
+		long tick = level.getGameTime();
+		float progress = state.getDestroyProgress(player, level, pos);
+
+		// Nuker check: breaking >= 3 non-instamine blocks in a single tick
+		if (progress < 1.0f) {
+			if (d.lastBreakTick == tick) {
+				d.breaksThisTick++;
+				if (d.breaksThisTick >= 3) {
+					flag(player, "Nuker", 8, d.breaksThisTick + " breaks/tick", false);
+				}
+			} else {
+				d.lastBreakTick = tick;
+				d.breaksThisTick = 1;
+			}
+		}
+
+		// MiningAnalytics (X-Ray behavior alert — alert only, never auto-kick)
+		long now = System.currentTimeMillis();
+		if (d.miningWindowStartMs == 0 || now - d.miningWindowStartMs > 15 * 60_000L) {
+			d.miningWindowStartMs = now;
+			d.rareOresMined = 0;
+			d.stoneMined = 0;
+		}
+		Block b = state.getBlock();
+		if (rareOres().contains(b)) d.rareOresMined++;
+		else if (baseStones().contains(b)) d.stoneMined++;
+
+		if (d.rareOresMined >= 12 && d.stoneMined >= 20) {
+			double ratio = (double) d.rareOresMined / (d.rareOresMined + d.stoneMined);
+			if (ratio > 0.12 && now - d.lastMiningAlertMs > 5 * 60_000L) {
+				d.lastMiningAlertMs = now;
+				String detail = String.format("rare=%d stone=%d (%.1f%%)", d.rareOresMined, d.stoneMined, ratio * 100);
+				store.append(new ViolationStore.Record(now, player.getUUID().toString(),
+						player.getScoreboardName(), "XRayRatio", d.vl, "alert", detail));
+				notifyAlerts(player.getScoreboardName(), "XRayRatio", d.vl, detail, false);
+			}
+		}
+	}
+
+	// ---- VL & Enforcement ---------------------------------------------------
+
+	private boolean isEnforce() {
+		return "enforce".equalsIgnoreCase(config.antiCheatMode);
+	}
+
+	private boolean flag(ServerPlayer player, String check, int weight, String detail, boolean canCancel) {
+		long now = System.currentTimeMillis();
+		PlayerACData d = data(player.getUUID());
+		d.vl += weight;
+		d.lastViolationMs = now;
+
+		boolean enforce = isEnforce();
+		boolean shouldKick = enforce && d.vl >= Math.max(10, config.antiCheatKickVl);
+		String action = shouldKick ? "kick" : (enforce && canCancel ? "cancel" : "monitor");
+
+		store.append(new ViolationStore.Record(now, player.getUUID().toString(),
+				player.getScoreboardName(), check, d.vl, action, detail));
+		ClaimMap.LOGGER.warn("[anticheat] {} failed {} (VL={}, action={}): {}",
+				player.getScoreboardName(), check, d.vl, action, detail);
+
+		if (shouldKick) {
+			notifyAlerts(player.getScoreboardName(), check, d.vl, detail, true);
+			d.vl = 0;
+			player.connection.disconnect(Component.literal(
+					"§c[TimeSMP Anti-Cheat]\n§fตรวจพบพฤติกรรมผิดปกติ: §e" + check
+							+ "\n§7(" + detail + ")"));
+			return true;
+		}
+
+		if (d.vl >= 8 && now - d.lastAlertMs >= 30_000L) {
+			d.lastAlertMs = now;
+			notifyAlerts(player.getScoreboardName(), check, d.vl, detail, false);
+		}
+		return enforce && canCancel;
+	}
+
+	private void notifyAlerts(String playerName, String check, int vl, String detail, boolean kicked) {
+		String prefix = kicked ? "§c[AC-KICK]" : "§e[AC-ALERT]";
+		String gameMsg = prefix + " §f" + playerName + " §7» §e" + check + " §7(VL " + vl + ") §8" + detail;
+		MinecraftServer server = ClaimMap.getServer();
+		if (server != null) {
+			for (ServerPlayer op : server.getPlayerList().getPlayers()) {
+				if (op.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER)) {
+					op.sendSystemMessage(Component.literal(gameMsg));
+				}
+			}
+		}
+		DiscordBridge dc = this.discord;
+		if (dc != null) {
+			String dcMsg = kicked
+					? "🚨 **[Anti-Cheat KICK]** `" + playerName + "` ถูกเตะออก (`" + check + "`, VL " + vl + " — " + detail + ")"
+					: "⚠️ **[Anti-Cheat]** `" + playerName + "` น่าสงสัย `" + check + "` (VL " + vl + " — " + detail + ")";
+			dc.sendAlert(dcMsg);
+		}
+	}
+
+	/** Pure distance from point to AABB (unit-tested). */
+	public static double distanceToBox(Vec3 p, AABB box) {
+		double dx = Math.max(box.minX - p.x, Math.max(0.0, p.x - box.maxX));
+		double dy = Math.max(box.minY - p.y, Math.max(0.0, p.y - box.maxY));
+		double dz = Math.max(box.minZ - p.z, Math.max(0.0, p.z - box.maxZ));
+		return Math.sqrt(dx * dx + dy * dy + dz * dz);
+	}
+}

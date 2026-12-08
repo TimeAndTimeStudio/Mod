@@ -95,6 +95,22 @@ public class ClaimMap implements ModInitializer {
 		return playerMarket;
 	}
 
+	private static volatile ClaimMapConfig staticConfig;
+	private static volatile studio.timeandtime.claimmap.antixray.AntiXrayEngine staticAntiXray;
+	private static volatile studio.timeandtime.claimmap.anticheat.AntiCheatManager staticAntiCheat;
+
+	public static ClaimMapConfig activeConfig() {
+		return staticConfig;
+	}
+
+	public static studio.timeandtime.claimmap.antixray.AntiXrayEngine antiXray() {
+		return staticAntiXray;
+	}
+
+	public static studio.timeandtime.claimmap.anticheat.AntiCheatManager antiCheat() {
+		return staticAntiCheat;
+	}
+
 	public WarehouseShop warehouseShop() {
 		return warehouseShop;
 	}
@@ -232,6 +248,20 @@ public class ClaimMap implements ModInitializer {
 		tabListManager = new TabListManager();
 		landPrices = new LandPriceService(config.dataDir().resolve("land-price.json"), regions.ownerMap().size());
 		heldPriceTicker = new HeldItemPriceTicker(config, prices, shop, warehouseShop);
+		staticConfig = config;
+		staticAntiXray = new studio.timeandtime.claimmap.antixray.AntiXrayEngine(config);
+		staticAntiCheat = new studio.timeandtime.claimmap.anticheat.AntiCheatManager(
+				config, config.dataDir().resolve("anticheat"));
+		staticAntiCheat.attachDiscord(discordBridge);
+		net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
+				(dispatcher, registryAccess, environment) ->
+						studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat));
+		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
+				(handler, srv) -> {
+					if (staticAntiCheat != null && handler.player != null) {
+						staticAntiCheat.onPlayerQuit(handler.player.getUUID());
+					}
+				});
 
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(srv -> {
 			studio.timeandtime.claimmap.world.PregenManager.instance().tick(srv);
@@ -241,6 +271,7 @@ public class ClaimMap implements ModInitializer {
 			if (worldManager != null) worldManager.tick();
 			if (groundItemCleaner != null) groundItemCleaner.tick(srv);
 			if (heldPriceTicker != null) heldPriceTicker.tick(srv);
+			if (staticAntiCheat != null) staticAntiCheat.tick(srv);
 			// Keep the per-player item JSON warm when items are used or picked up.
 			// Every 5 seconds, only carried stacks are re-read; container rows stay
 			// until the next full item scan.
@@ -321,6 +352,8 @@ public class ClaimMap implements ModInitializer {
 			}
 			worldManager.start(server);
 			ItemRegistryAdapter.init(server);
+			if (staticAntiXray != null) staticAntiXray.initPalette();
+			if (staticAntiCheat != null) staticAntiCheat.store().pruneOld();
 			auctions.closeExpired(System.currentTimeMillis());
 			if (statusCollector != null) statusCollector.attach(server);
 			if (statusHttpServer != null) statusHttpServer.start();

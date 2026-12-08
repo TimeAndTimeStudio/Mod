@@ -196,6 +196,13 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 				"**" + escape(message.player()) + "** › " + escape(message.text()));
 	}
 
+	/** Sends an anti-cheat or system alert to the main Discord chat channel. */
+	public void sendAlert(String message) {
+		if (!config.discordEnabled || !"connected".equals(state)) return;
+		if (config.discordChatChannelId.isBlank() || message == null || message.isBlank()) return;
+		rest.sendMessage(config.discordChatChannelId, message);
+	}
+
 	private CompletableFuture<Webhook> ensureWebhook(String player) {
 		if (player == null || player.isBlank()) return CompletableFuture.completedFuture(null);
 		String key = player.toLowerCase(Locale.ROOT);

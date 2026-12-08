@@ -23,7 +23,10 @@
 		"DistanceManagerMixin",
 		"PlayerListWhitelistMixin",
 		"ServerLoginPacketListenerImplMixin",
-		"PlayerListLobbyMixin"
+		"PlayerListLobbyMixin",
+		"AntiXrayChunkPacketMixin",
+		"AntiXrayBlockBreakMixin",
+		"AntiCheatPacketMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
