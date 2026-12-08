@@ -32,9 +32,13 @@ public abstract class AntiXrayChunkPacketMixin {
 		LevelChunkSection[] copy = new LevelChunkSection[orig.length];
 		boolean anyChanged = false;
 		for (int i = 0; i < orig.length; i++) {
-			LevelChunkSection obf = engine.obfuscateSection(chunk, orig[i], i);
-			copy[i] = obf;
-			if (obf != orig[i]) anyChanged = true;
+			try {
+				LevelChunkSection obf = engine.obfuscateSection(chunk, orig[i], i);
+				copy[i] = obf;
+				if (obf != orig[i]) anyChanged = true;
+			} catch (RuntimeException e) {
+				copy[i] = orig[i];
+			}
 		}
 		if (anyChanged) {
 			TIMESMP_OBFUSCATED.set(copy);

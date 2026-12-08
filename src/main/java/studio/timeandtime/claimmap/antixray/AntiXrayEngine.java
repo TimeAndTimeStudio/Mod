@@ -103,7 +103,9 @@ public final class AntiXrayEngine {
 					}
 
 					if (copy == null) copy = section.copy();
-					copy.setBlockState(lx, ly, lz, replacement, false);
+					// Write directly into the copied PalettedContainer to bypass LevelChunkSection.setBlockState
+					// mixins (e.g. Lithium's RandomTickingSectionData) which are not initialized on section copies.
+					copy.getStates().set(lx, ly, lz, replacement);
 				}
 			}
 		}
