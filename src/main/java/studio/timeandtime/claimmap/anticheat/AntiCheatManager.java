@@ -274,19 +274,32 @@ public final class AntiCheatManager {
 			if (flag(player, "Reach", 7, String.format("dist=%.2f", dist), true)) return true;
 		}
 
-		// 2. WallHit check (raycast eye -> target center)
-		Vec3 targetCenter = target.getBoundingBox().getCenter();
-		var hit = player.level().clip(new ClipContext(
-				eye, targetCenter, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-		if (hit.getType() == HitResult.Type.BLOCK) {
-			double hitDist = hit.getLocation().distanceTo(eye);
-			if (hitDist + 0.35 < eye.distanceTo(targetCenter)) {
-				BlockState bs = player.level().getBlockState(hit.getBlockPos());
-				if (bs.canOcclude()) {
-					if (flag(player, "WallHit", 8, "hit through " + bs.getBlock().getName().getString(), true)) {
-						return true;
-					}
-				}
+		// 2. WallHit check (raycast eye -> bottom/center/top of target; only flag if ALL 3 rays hit full solid opaque cubes)
+		AABB tb = target.getBoundingBox();
+		Vec3[] targets = new Vec3[] {
+				tb.getCenter(),
+				new Vec3(tb.getCenter().x, tb.minY + 0.2, tb.getCenter().z),
+				new Vec3(tb.getCenter().x, tb.maxY - 0.2, tb.getCenter().z)
+		};
+		BlockState blocking = null;
+		boolean allBlocked = true;
+		for (Vec3 pt : targets) {
+			var hit = player.level().clip(new ClipContext(
+					eye, pt, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+			if (hit.getType() != HitResult.Type.BLOCK || hit.getLocation().distanceTo(eye) + 0.35 >= eye.distanceTo(pt)) {
+				allBlocked = false;
+				break;
+			}
+			BlockState bs = player.level().getBlockState(hit.getBlockPos());
+			if (!bs.isSolidRender() || !Block.isShapeFullBlock(bs.getOcclusionShape())) {
+				allBlocked = false;
+				break;
+			}
+			blocking = bs;
+		}
+		if (allBlocked && blocking != null) {
+			if (flag(player, "WallHit", 8, "hit through " + blocking.getBlock().getName().getString(), true)) {
+				return true;
 			}
 		}
 
