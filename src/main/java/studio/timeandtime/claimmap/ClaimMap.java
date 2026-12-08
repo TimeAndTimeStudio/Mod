@@ -307,6 +307,19 @@ public class ClaimMap implements ModInitializer {
 						state.getBlock().getDescriptionId());
 			}
 		});
+		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((p, lvl, hand, hit) -> {
+			if (staticEvents != null && hand == net.minecraft.world.InteractionHand.MAIN_HAND
+					&& p instanceof net.minecraft.server.level.ServerPlayer sp && hit != null) {
+				var pos = hit.getBlockPos();
+				var state = lvl.getBlockState(pos);
+				var held = sp.getItemInHand(hand);
+				String detail = state.getBlock().getDescriptionId()
+						+ (held.isEmpty() ? "" : " item=" + ItemCodecs.idOf(held));
+				staticEvents.log("player", "BLOCK_USE", sp.getScoreboardName(), sp.getUUID().toString(),
+						lvl.dimension().toString(), pos.getX(), pos.getY(), pos.getZ(), detail);
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
 		net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
 				(dispatcher, registryAccess, environment) ->
 						studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat));
