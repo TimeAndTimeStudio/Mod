@@ -207,7 +207,7 @@ public final class HelpGui {
 		container.setItem(20, zoneButton(GuiButtons.TAG, "§e§lราคากลาง §f(/price)",
 				List.of(
 						Component.literal("§e/price §7- ดูราคารับซื้อแยกหมวด"),
-						Component.literal("§7ราคาไอเท็มในมือแสดงใต้ hotbar อัตโนมัติ"),
+						Component.literal("§7ราคาไอเท็มในมือแสดงใต้ hotbar ~3 วิ เมื่อเปลี่ยนของ"),
 						Component.literal("§8[คลิก] เปิดหน้าต่างราคา"))));
 		container.setItem(22, zoneButton(GuiButtons.CART, "§a§lขายของ §f(/sell)",
 				List.of(

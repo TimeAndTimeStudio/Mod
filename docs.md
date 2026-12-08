@@ -259,7 +259,8 @@ discordChatChannelId=
 | ตลาด | `auctionFeePercent` | `5` | ค่าธรรมเนียมประมูล |
 | ตลาด | `auctionHistoryDays` / `marketHistoryDays` | `30` | เก็บรายการปิดแล้วกี่วัน |
 | ราคา | `handPriceActionbarEnabled` | `true` | แสดงราคาไอเท็มในมือใต้ hotbar |
-| ราคา | `handPriceActionbarSeconds` | `1` | รอบ refresh ข้อความราคา (วินาที) |
+| ราคา | `handPriceActionbarSeconds` | `1` | รอบตรวจข้อความราคา (วินาที) |
+| ราคา | `handPriceActionbarShowSeconds` | `3` | ให้ราคาค้างกี่วินาทีแล้วดับ |
 | ที่ดิน | `cellSize` | `500` | ขนาดแปลง |
 | บ้าน | `homeFreeCount` | `5` | บ้านฟรี |
 

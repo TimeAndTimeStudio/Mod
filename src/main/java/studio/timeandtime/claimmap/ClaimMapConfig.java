@@ -136,6 +136,8 @@ public final class ClaimMapConfig {
 	public boolean handPriceActionbarEnabled = true;
 	/** How often (seconds) the held-item price is refreshed on the action bar. */
 	public int handPriceActionbarSeconds = 1;
+	/** How long (seconds) the held-item price stays visible before it hides. */
+	public int handPriceActionbarShowSeconds = 3;
 	/** A creeper targeting a claim owner may break blocks inside that owner's claim. */
 	public boolean creeperBreaksOwnClaim = true;
 	/** Send resource pack push packet to connecting players automatically. */
@@ -414,6 +416,7 @@ public final class ClaimMapConfig {
 		itemClearSeconds = getInt("itemClearSeconds", itemClearSeconds, 10, 86_400);
 		handPriceActionbarEnabled = getBool("handPriceActionbarEnabled", handPriceActionbarEnabled);
 		handPriceActionbarSeconds = getInt("handPriceActionbarSeconds", handPriceActionbarSeconds, 1, 60);
+		handPriceActionbarShowSeconds = getInt("handPriceActionbarShowSeconds", handPriceActionbarShowSeconds, 1, 60);
 		itemClearWarnings = props.getProperty("itemClearWarnings", itemClearWarnings).trim();
 		itemClearMessage = props.getProperty("itemClearMessage", itemClearMessage);
 		if (itemClearMessage == null || itemClearMessage.isBlank()) {
@@ -524,7 +527,7 @@ public final class ClaimMapConfig {
 				"zoneAnnouncements", "resourcePackAutoPush",
 				"resourcePackUrl", "resourcePackHash", "resourcePackPrompt",
 				"itemClearEnabled", "itemClearSeconds", "itemClearWarnings", "itemClearMessage",
-				"handPriceActionbarEnabled", "handPriceActionbarSeconds",
+				"handPriceActionbarEnabled", "handPriceActionbarSeconds", "handPriceActionbarShowSeconds",
 				"creeperBreaksOwnClaim",
 				"statusWebEnabled", "statusWebBind", "statusWebPort", "statusWebToken",
 				"statusWebWriteRatePerSec",
@@ -604,6 +607,7 @@ public final class ClaimMapConfig {
 					case "itemClearMessage" -> itemClearMessage;
 					case "handPriceActionbarEnabled" -> Boolean.toString(handPriceActionbarEnabled);
 					case "handPriceActionbarSeconds" -> Integer.toString(handPriceActionbarSeconds);
+					case "handPriceActionbarShowSeconds" -> Integer.toString(handPriceActionbarShowSeconds);
 					case "creeperBreaksOwnClaim" -> Boolean.toString(creeperBreaksOwnClaim);
 					case "resourcePackAutoPush" -> Boolean.toString(resourcePackAutoPush);
 					case "resourcePackUrl" -> resourcePackUrl;
@@ -732,6 +736,7 @@ public final class ClaimMapConfig {
 		props.setProperty("itemClearMessage", itemClearMessage);
 		props.setProperty("handPriceActionbarEnabled", Boolean.toString(handPriceActionbarEnabled));
 		props.setProperty("handPriceActionbarSeconds", Integer.toString(handPriceActionbarSeconds));
+		props.setProperty("handPriceActionbarShowSeconds", Integer.toString(handPriceActionbarShowSeconds));
 		props.setProperty("creeperBreaksOwnClaim", Boolean.toString(creeperBreaksOwnClaim));
 		props.setProperty("statusWebEnabled", Boolean.toString(statusWebEnabled));
 		props.setProperty("statusWebBind", statusWebBind);
