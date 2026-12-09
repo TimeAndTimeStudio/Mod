@@ -389,15 +389,26 @@ public final class AntiCheatManager {
 			d.stoneMined = 0;
 		}
 		Block b = state.getBlock();
-		if (rareOres().contains(b)) d.rareOresMined++;
-		else if (baseStones().contains(b)) d.stoneMined++;
+		if (rareOres().contains(b)) {
+			// Only count buried/tunnel-mined ores (>= 4 solid neighbors); ignore exposed cave ores
+			int solidNeighbors = 0;
+			if (level.getBlockState(pos.above()).isSolidRender()) solidNeighbors++;
+			if (level.getBlockState(pos.below()).isSolidRender()) solidNeighbors++;
+			if (level.getBlockState(pos.north()).isSolidRender()) solidNeighbors++;
+			if (level.getBlockState(pos.south()).isSolidRender()) solidNeighbors++;
+			if (level.getBlockState(pos.east()).isSolidRender()) solidNeighbors++;
+			if (level.getBlockState(pos.west()).isSolidRender()) solidNeighbors++;
+			if (solidNeighbors >= 4) d.rareOresMined++;
+		} else if (baseStones().contains(b)) {
+			d.stoneMined++;
+		}
 
-		if (d.rareOresMined >= 6 && (d.rareOresMined + d.stoneMined) >= 12) {
+		if (d.rareOresMined >= 14 && (d.rareOresMined + d.stoneMined) >= 100) {
 			double ratio = (double) d.rareOresMined / (d.rareOresMined + d.stoneMined);
-			if (ratio > 0.15 && now - d.lastMiningAlertMs > 60_000L) {
+			if (ratio > 0.25 && now - d.lastMiningAlertMs > 60_000L) {
 				d.lastMiningAlertMs = now;
 				String detail = String.format("rare=%d stone=%d (%.1f%%)", d.rareOresMined, d.stoneMined, ratio * 100);
-				flag(player, "XRayRatio", 20, detail, false);
+				flag(player, "XRayRatio", 10, detail, false);
 			}
 		}
 	}
