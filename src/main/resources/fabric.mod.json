@@ -15,6 +15,9 @@
 	"entrypoints": {
 		"main": [
 			"studio.timeandtime.claimmap.ClaimMap"
+		],
+		"client": [
+			"studio.timeandtime.claimmap.client.TimeSmpClient"
 		]
 	},
 	"mixins": [
