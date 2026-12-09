@@ -59,7 +59,25 @@ public final class TabListManager {
 		}
 		// Forget players that logged out so a re-join starts clean.
 		lastSent.keySet().removeIf(uuid -> server.getPlayerList().getPlayer(uuid) == null);
+		updateDaylightCycle(server);
 		broadcastWorldTimes(server);
+	}
+
+	/** Pauses world time whenever no player is in any non-lobby world (lobby uses real-world clock). */
+	private static void updateDaylightCycle(MinecraftServer server) {
+		boolean anyNonLobbyPlayer = false;
+		for (ServerLevel lvl : server.getAllLevels()) {
+			if (studio.timeandtime.claimmap.world.WorldManager.isLobby(lvl)) continue;
+			if (!lvl.players().isEmpty()) {
+				anyNonLobbyPlayer = true;
+				break;
+			}
+		}
+		var rules = server.getGameRules();
+		boolean current = Boolean.TRUE.equals(rules.get(net.minecraft.world.level.gamerules.GameRules.ADVANCE_TIME));
+		if (current != anyNonLobbyPlayer) {
+			rules.set(net.minecraft.world.level.gamerules.GameRules.ADVANCE_TIME, anyNonLobbyPlayer, server);
+		}
 	}
 
 	private static String lastTabKey = "";
