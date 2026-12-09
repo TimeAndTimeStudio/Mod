@@ -16,19 +16,20 @@ public final class DiscordCommands {
 
 		JsonObject sb = new JsonObject();
 		sb.addProperty("name", "sb");
-		sb.addProperty("description", "ดูกระดานคะแนน Time SMP (4 หน้า)");
+		sb.addProperty("description", "ดูกระดานคะแนน Time SMP (5 หน้า)");
 		JsonArray sbOptions = new JsonArray();
 
 		JsonObject page = new JsonObject();
 		page.addProperty("type", 3); // STRING
 		page.addProperty("name", "page");
-		page.addProperty("description", "เลือกหน้า: deaths, money, walked, sales");
+		page.addProperty("description", "เลือกหน้า: deaths, money, walked, sales, playtime");
 		page.addProperty("required", false);
 		JsonArray choices = new JsonArray();
 		choices.add(choice("deaths", "จำนวนการตาย"));
 		choices.add(choice("money", "เงินคงเหลือ"));
 		choices.add(choice("walked", "ระยะเดิน"));
 		choices.add(choice("sales", "จำนวนชิ้นที่ขาย"));
+		choices.add(choice("playtime", "เวลาเล่น (ชั่วโมง)"));
 		page.add("choices", choices);
 		sbOptions.add(page);
 
@@ -202,11 +203,12 @@ public final class DiscordCommands {
 			case "money", "bal", "balance" -> ScoreboardGui.PAGE_MONEY;
 			case "walked", "walk", "distance" -> ScoreboardGui.PAGE_WALKED;
 			case "sales", "sell", "sold" -> ScoreboardGui.PAGE_SALES;
+			case "playtime", "time", "hours" -> ScoreboardGui.PAGE_PLAYTIME;
 			default -> ScoreboardGui.PAGE_DEATHS;
 		};
 	}
 
 	public static List<String> pageChoices() {
-		return List.of("deaths", "money", "walked", "sales");
+		return List.of("deaths", "money", "walked", "sales", "playtime");
 	}
 }

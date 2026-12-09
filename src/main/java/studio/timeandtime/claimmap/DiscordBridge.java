@@ -599,6 +599,8 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 					String value;
 					if (page == ScoreboardGui.PAGE_SALES) {
 						value = row.value() + " ชิ้น (" + Money.format(row.coins()) + " " + currency + ")";
+					} else if (page == ScoreboardGui.PAGE_PLAYTIME) {
+						value = studio.timeandtime.claimmap.status.PlaytimeStore.formatThai(row.value());
 					} else {
 						value = ScoreboardGui.valueText(page, row, currency);
 					}

@@ -123,7 +123,7 @@ public final class AntiCheatManager {
 			d.timerFlaggedThisWindow = false;
 		} else {
 			d.movePacketsInWindow++;
-			if (d.movePacketsInWindow > 54 && !d.timerFlaggedThisWindow && !d.inGrace(now)) {
+			if (d.movePacketsInWindow > 75 && !d.timerFlaggedThisWindow && !d.inGrace(now)) {
 				d.timerFlaggedThisWindow = true;
 				flag(player, "Timer", 4, d.movePacketsInWindow + " pkt/2s", false);
 			}
