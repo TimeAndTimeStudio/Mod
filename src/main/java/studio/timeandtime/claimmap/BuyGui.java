@@ -49,10 +49,20 @@ public final class BuyGui {
 				displayStack.setCount(Math.min(l.count, displayStack.getMaxStackSize()));
 			}
 
-			displayStack.set(DataComponents.CUSTOM_NAME, Component.literal("§f" + l.label + (l.count > 1 ? " §7x" + l.count : "")));
+			Component existingCustomName = displayStack.get(DataComponents.CUSTOM_NAME);
+			if (existingCustomName != null) {
+				if (l.count > 1) {
+					displayStack.set(DataComponents.CUSTOM_NAME, existingCustomName.copy().append(Component.literal(" §7x" + l.count)));
+				}
+			} else {
+				displayStack.set(DataComponents.CUSTOM_NAME, Component.literal("§f" + l.label + (l.count > 1 ? " §7x" + l.count : "")));
+			}
 
 			List<Component> lore = new ArrayList<>();
 			lore.add(Component.literal("§7------------------------"));
+			if (existingCustomName != null) {
+				lore.add(Component.literal("§7ชนิดไอเท็ม: §f" + l.label));
+			}
 			lore.add(Component.literal("§eผู้ลงขาย: §f" + l.sellerName));
 			lore.add(Component.literal("§eราคา: §6" + Money.format(l.price) + " " + currency));
 			lore.add(Component.literal("§7------------------------"));
