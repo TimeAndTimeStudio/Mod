@@ -555,14 +555,10 @@
     // dynamically priced, so the multiplier/adjusted-price lines are empty.
     var currency = d.currency || "";
     var priceSeries = [];
-    if (hasSeriesData(d.buy)) {
-      priceSeries.push({ name: "ซื้อจากร้าน", color: "#5b8cff", values: d.buy });
-    }
     if (hasSeriesData(d.price)) {
-      priceSeries.push({ name: "รับซื้อ", color: "#f4c44e", values: d.price });
-    }
-    if (hasSeriesData(d.unitPrice)) {
-      priceSeries.push({ name: "ขายได้จริง", color: "#3ddc97", values: d.unitPrice });
+      priceSeries.push({ name: "รับซื้อ", color: "#ff7a2f", values: d.price });
+    } else if (hasSeriesData(d.unitPrice)) {
+      priceSeries.push({ name: "ขายได้จริง", color: "#ff7a2f", values: d.unitPrice });
     }
     drawChart(priceCanvas, d.t, priceSeries, {
       bridge: true, legendLast: true, unit: currency,
