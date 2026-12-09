@@ -823,66 +823,79 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			return;
 		}
 		final String contentText = sb.toString();
-		final int maxAttach = Math.min(10, list.size());
 		worker.execute(() -> {
 			try {
-				String boundary = "----TimeSmpBoundary" + System.nanoTime();
-				JsonObject payload = new JsonObject();
-				payload.addProperty("content", contentText);
-				JsonArray embeds = new JsonArray();
-				var baos = new java.io.ByteArrayOutputStream();
 				var utf8 = java.nio.charset.StandardCharsets.UTF_8;
-				int idx = 0;
-				var attachedFiles = new java.util.ArrayList<java.util.AbstractMap.SimpleEntry<String, byte[]>>();
-				for (int i = list.size() - 1; i >= 0 && idx < maxAttach; i--) {
-					var m = list.get(i);
-					java.nio.file.Path imgPath = store.imagePath(m.id());
-					if (!java.nio.file.Files.isRegularFile(imgPath)) continue;
-					byte[] bytes = java.nio.file.Files.readAllBytes(imgPath);
-					String fname = "img_" + m.id() + ".png";
-					attachedFiles.add(new java.util.AbstractMap.SimpleEntry<>(fname, bytes));
-					JsonObject emb = new JsonObject();
-					emb.addProperty("title", "รูป #" + m.id() + " (" + m.tilesW() + "×" + m.tilesH() + ")");
-					emb.addProperty("description", "รับในเกม: `/img get " + m.id() + "` | ลบ: `/deleteimage id:" + m.id() + "`");
-					emb.addProperty("color", 0xF5A623);
-					JsonObject imgObj = new JsonObject();
-					imgObj.addProperty("url", "attachment://" + fname);
-					emb.add("image", imgObj);
-					embeds.add(emb);
-					idx++;
-				}
-				if (attachedFiles.isEmpty()) {
-					editOriginal(event, contentText, null);
-					return;
-				}
-				payload.add("embeds", embeds);
-				baos.write(("--" + boundary + "\r\n").getBytes(utf8));
-				baos.write("Content-Disposition: form-data; name=\"payload_json\"\r\n".getBytes(utf8));
-				baos.write("Content-Type: application/json\r\n\r\n".getBytes(utf8));
-				baos.write(payload.toString().getBytes(utf8));
-				baos.write("\r\n".getBytes(utf8));
-				for (int i = 0; i < attachedFiles.size(); i++) {
-					var entry = attachedFiles.get(i);
-					baos.write(("--" + boundary + "\r\n").getBytes(utf8));
-					baos.write(("Content-Disposition: form-data; name=\"files[" + i + "]\"; filename=\"" + entry.getKey() + "\"\r\n").getBytes(utf8));
-					baos.write("Content-Type: image/png\r\n\r\n".getBytes(utf8));
-					baos.write(entry.getValue());
-					baos.write("\r\n".getBytes(utf8));
-				}
-				baos.write(("--" + boundary + "--\r\n").getBytes(utf8));
 				var client = java.net.http.HttpClient.newBuilder()
 						.connectTimeout(java.time.Duration.ofSeconds(15))
 						.build();
-				var req = java.net.http.HttpRequest.newBuilder()
-						.uri(java.net.URI.create("https://discord.com/api/v10/webhooks/" + appId + "/" + token + "/messages/@original"))
-						.timeout(java.time.Duration.ofSeconds(25))
-						.header("Content-Type", "multipart/form-data; boundary=" + boundary)
-						.method("PATCH", java.net.http.HttpRequest.BodyPublishers.ofByteArray(baos.toByteArray()))
-						.build();
-				var resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
-				if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-					ClaimMap.LOGGER.warn("[timesmp] Discord /myimages multipart failed HTTP {}: {}", resp.statusCode(), resp.body());
-					editOriginal(event, contentText, null);
+				// Discord allows up to 10 embeds/files per message; send in batches of 10 so all 20 images are shown!
+				int batchNum = 0;
+				for (int start = 0; start < list.size(); start += 10) {
+					int end = Math.min(list.size(), start + 10);
+					String boundary = "----TimeSmpBoundary" + System.nanoTime();
+					JsonObject payload = new JsonObject();
+					if (batchNum == 0) {
+						payload.addProperty("content", contentText);
+					} else {
+						payload.addProperty("content", "**รูปตัวอย่างเพิ่มเติม (" + (start + 1) + "–" + end + ")**");
+						payload.addProperty("flags", 64); // Ephemeral follow-up
+					}
+					JsonArray embeds = new JsonArray();
+					var attachedFiles = new java.util.ArrayList<java.util.AbstractMap.SimpleEntry<String, byte[]>>();
+					for (int i = start; i < end; i++) {
+						var m = list.get(i);
+						java.nio.file.Path imgPath = store.imagePath(m.id());
+						if (!java.nio.file.Files.isRegularFile(imgPath)) continue;
+						byte[] bytes = java.nio.file.Files.readAllBytes(imgPath);
+						String fname = "img_" + m.id() + ".png";
+						attachedFiles.add(new java.util.AbstractMap.SimpleEntry<>(fname, bytes));
+						JsonObject emb = new JsonObject();
+						emb.addProperty("title", "รูป #" + m.id() + " (" + m.tilesW() + "×" + m.tilesH() + ")");
+						emb.addProperty("description", "รับในเกม: `/img get " + m.id() + "` | ลบ: `/deleteimage id:" + m.id() + "`");
+						emb.addProperty("color", 0xF5A623);
+						JsonObject imgObj = new JsonObject();
+						imgObj.addProperty("url", "attachment://" + fname);
+						emb.add("image", imgObj);
+						embeds.add(emb);
+					}
+					if (attachedFiles.isEmpty()) {
+						if (batchNum == 0) editOriginal(event, contentText, null);
+						batchNum++;
+						continue;
+					}
+					payload.add("embeds", embeds);
+					var baos = new java.io.ByteArrayOutputStream();
+					baos.write(("--" + boundary + "\r\n").getBytes(utf8));
+					baos.write("Content-Disposition: form-data; name=\"payload_json\"\r\n".getBytes(utf8));
+					baos.write("Content-Type: application/json\r\n\r\n".getBytes(utf8));
+					baos.write(payload.toString().getBytes(utf8));
+					baos.write("\r\n".getBytes(utf8));
+					for (int i = 0; i < attachedFiles.size(); i++) {
+						var entry = attachedFiles.get(i);
+						baos.write(("--" + boundary + "\r\n").getBytes(utf8));
+						baos.write(("Content-Disposition: form-data; name=\"files[" + i + "]\"; filename=\"" + entry.getKey() + "\"\r\n").getBytes(utf8));
+						baos.write("Content-Type: image/png\r\n\r\n".getBytes(utf8));
+						baos.write(entry.getValue());
+						baos.write("\r\n".getBytes(utf8));
+					}
+					baos.write(("--" + boundary + "--\r\n").getBytes(utf8));
+					String url = batchNum == 0
+							? "https://discord.com/api/v10/webhooks/" + appId + "/" + token + "/messages/@original"
+							: "https://discord.com/api/v10/webhooks/" + appId + "/" + token;
+					String method = batchNum == 0 ? "PATCH" : "POST";
+					var req = java.net.http.HttpRequest.newBuilder()
+							.uri(java.net.URI.create(url))
+							.timeout(java.time.Duration.ofSeconds(25))
+							.header("Content-Type", "multipart/form-data; boundary=" + boundary)
+							.method(method, java.net.http.HttpRequest.BodyPublishers.ofByteArray(baos.toByteArray()))
+							.build();
+					var resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
+					if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+						ClaimMap.LOGGER.warn("[timesmp] Discord /myimages batch {} failed HTTP {}: {}", batchNum, resp.statusCode(), resp.body());
+						if (batchNum == 0) editOriginal(event, contentText, null);
+					}
+					batchNum++;
 				}
 			} catch (Exception e) {
 				ClaimMap.LOGGER.warn("[timesmp] Discord /myimages preview error: {}", e.toString());
