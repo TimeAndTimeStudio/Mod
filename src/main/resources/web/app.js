@@ -1272,7 +1272,7 @@
   ["c-tps", "c-mspt", "c-cpu", "c-syscpu", "c-mem", "c-power", "c-worlds"].forEach(function (id) {
     attachHover($(id));
   });
-  ["c-price", "c-shop", "c-volume", "c-mult"].forEach(function (id) {
+  ["c-price", "c-shop", "c-volume", "c-mult", "c-income", "c-fees"].forEach(function (id) {
     attachHover($(id));
   });
 
