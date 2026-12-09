@@ -71,7 +71,7 @@ public final class AntiXrayEngine {
 		LevelChunkSection above = sectionIndex + 1 < allSections.length ? allSections[sectionIndex + 1] : null;
 
 		int maxLocalY = isNether ? 15 : Math.min(15, config.antiXrayMaxY - sectionBottomY);
-		int density = Math.max(5, Math.min(25, config.antiXrayFakeDensity));
+		int density = Math.max(5, Math.min(40, config.antiXrayFakeDensity));
 		LevelChunkSection copy = null;
 
 		for (int ly = 0; ly <= maxLocalY; ly++) {
