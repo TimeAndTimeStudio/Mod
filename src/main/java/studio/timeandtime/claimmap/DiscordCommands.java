@@ -161,6 +161,24 @@ public final class DiscordCommands {
 		uploadImg.add("options", imgOpts);
 		commands.add(uploadImg);
 
+		JsonObject myImages = new JsonObject();
+		myImages.addProperty("name", "myimages");
+		myImages.addProperty("description", "ดูรายการรูปภาพทั้งหมดในบัญชีของคุณ (เห็นเฉพาะคุณ)");
+		commands.add(myImages);
+
+		JsonObject deleteImg = new JsonObject();
+		deleteImg.addProperty("name", "deleteimage");
+		deleteImg.addProperty("description", "ลบรูปภาพออกจากบัญชีของคุณ (ใส่เลขรูป หรือพิมพ์ all เพื่อลบทั้งหมด)");
+		JsonArray delOpts = new JsonArray();
+		JsonObject idOpt = new JsonObject();
+		idOpt.addProperty("type", 3); // STRING
+		idOpt.addProperty("name", "id");
+		idOpt.addProperty("description", "เลขรูปที่ต้องการลบ เช่น 1 หรือพิมพ์ all เพื่อลบทั้งหมด");
+		idOpt.addProperty("required", true);
+		delOpts.add(idOpt);
+		deleteImg.add("options", delOpts);
+		commands.add(deleteImg);
+
 		return commands;
 	}
 
