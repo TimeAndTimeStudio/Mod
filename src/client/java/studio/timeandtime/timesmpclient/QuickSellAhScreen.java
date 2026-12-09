@@ -77,7 +77,7 @@ public final class QuickSellAhScreen extends Screen {
 				.bounds(cx + 32, bottomY, 34, 22).build());
 
 		this.addRenderableWidget(Button.builder(Component.literal("§7กลับ"), btn -> {
-			if (this.minecraft != null) this.minecraft.setScreen(parent);
+			TimeSmpClient.openScreen(this.minecraft, parent);
 		}).bounds(cx + 68, bottomY, 34, 22).build());
 	}
 

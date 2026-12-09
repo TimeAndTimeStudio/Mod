@@ -64,7 +64,7 @@ public final class QuickPayScreen extends Screen {
 		}).bounds(cx - 100, bottomY, 96, 22).build());
 
 		this.addRenderableWidget(Button.builder(Component.literal("§7ย้อนกลับ"), btn -> {
-			if (this.minecraft != null) this.minecraft.setScreen(parent);
+			TimeSmpClient.openScreen(this.minecraft, parent);
 		}).bounds(cx + 4, bottomY, 96, 22).build());
 	}
 

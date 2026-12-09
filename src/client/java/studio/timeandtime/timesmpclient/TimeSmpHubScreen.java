@@ -34,7 +34,7 @@ public final class TimeSmpHubScreen extends Screen {
 		// Row 2: Quick List (Sell/AH) / Mail / Price
 		int r2 = top + bh + gapY;
 		this.addRenderableWidget(Button.builder(Component.literal("§a§lตั้งราคาขาย/AH"), btn -> {
-			if (this.minecraft != null) this.minecraft.setScreen(new QuickSellAhScreen(this));
+			TimeSmpClient.openScreen(this.minecraft, new QuickSellAhScreen(this));
 		}).bounds(left, r2, bw, bh).build());
 		addCmd(mid, r2, bw, bh, "§bกล่องพัสดุ (/mail)", "mail");
 		addCmd(right, r2, bw, bh, "§6เช็คราคา (/price)", "price");
@@ -50,7 +50,7 @@ public final class TimeSmpHubScreen extends Screen {
 		addCmd(left, r4, bw, bh, "§6อันดับ (/sb)", "sb");
 		addCmd(mid, r4, bw, bh, "§dรูปภาพ (/img)", "img");
 		this.addRenderableWidget(Button.builder(Component.literal("§dโอนเงินด่วน (/pay)"), btn -> {
-			if (this.minecraft != null) this.minecraft.setScreen(new QuickPayScreen(this));
+			TimeSmpClient.openScreen(this.minecraft, new QuickPayScreen(this));
 		}).bounds(right, r4, bw, bh).build());
 	}
 
