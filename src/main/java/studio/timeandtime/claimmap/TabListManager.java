@@ -73,7 +73,7 @@ public final class TabListManager {
 
 		ServerLevel overworld = server.overworld();
 		if (overworld != null) {
-			footer.append("  §8|  §aMain: §f").append(formatMcTime(overworld.getDefaultClockTime()));
+			footer.append("\n§aMain: §f").append(formatMcTime(overworld.getDefaultClockTime()));
 		}
 		for (ServerLevel lvl : server.getAllLevels()) {
 			if (lvl == overworld) continue;
@@ -82,14 +82,14 @@ public final class TabListManager {
 					|| label.contains("nether") || label.contains("end")) {
 				continue;
 			}
-			footer.append("  §8|  §b").append(label).append(": §f").append(formatMcTime(lvl.getDefaultClockTime()));
+			footer.append("\n§b").append(label).append(": §f").append(formatMcTime(lvl.getDefaultClockTime()));
 		}
 
 		long clearSec = GroundItemCleaner.secondsLeft();
 		if (clearSec > 0) {
 			long mins = clearSec / 60;
 			long secs = clearSec % 60;
-			footer.append("\n§7ล้างไอเท็มในอีก §6").append(mins).append(" นาที ").append(secs).append(" วิ");
+			footer.append("\n\n§7ล้างไอเท็มในอีก §6").append(mins).append(" นาที ").append(secs).append(" วิ");
 		}
 
 		String headerStr = "§6§lTime SMP §7(" + server.getPlayerList().getPlayerCount() + " ออนไลน์)";

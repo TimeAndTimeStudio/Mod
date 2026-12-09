@@ -64,7 +64,22 @@ public final class WarehouseShopGui {
 			lore.add(Component.literal("§7------------------------"));
 			lore.add(Component.literal("§eคงเหลือในคลัง: §f" + row.count()));
 			lore.add(Component.literal("§eราคา/ชิ้น: §6" + Money.format(unit) + " " + currency));
-			if (row.fromName() != null && !row.fromName().isBlank()) {
+			var sellers = cm.warehouse() == null ? java.util.Map.<String, Long>of() : cm.warehouse().sellersFor(row.key());
+			if (!sellers.isEmpty()) {
+				lore.add(Component.literal("§7ผู้ลงขายเข้าคลัง:"));
+				int shown = 0;
+				for (var se : sellers.entrySet()) {
+					if (shown < 8) {
+						lore.add(Component.literal("§f- " + se.getKey() + " §7(x" + se.getValue() + ")"));
+						shown++;
+					} else {
+						break;
+					}
+				}
+				if (sellers.size() > shown) {
+					lore.add(Component.literal("§7... และอีก " + (sellers.size() - shown) + " คน"));
+				}
+			} else if (row.fromName() != null && !row.fromName().isBlank()) {
 				lore.add(Component.literal("§7ผู้ขายเข้าคลัง: §f" + row.fromName()));
 			}
 			lore.add(Component.literal("§7(ราคาปรับขึ้นเมื่อมีคนซื้อเยอะ)"));

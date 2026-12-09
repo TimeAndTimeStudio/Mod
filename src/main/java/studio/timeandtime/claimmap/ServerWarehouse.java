@@ -62,6 +62,7 @@ public final class ServerWarehouse {
 	private final Object lock = new Object();
 
 	private final Map<String, Row> stock = new LinkedHashMap<>();
+	private final Map<String, LinkedHashMap<String, Long>> sellersByKey = new HashMap<>();
 	private final Map<String, List<ReserveLine>> reservedByRef = new HashMap<>();
 	private final Map<String, Long> totalsByItem = new HashMap<>();
 
@@ -303,6 +304,16 @@ public final class ServerWarehouse {
 		}
 	}
 
+	/** Ordered map of active sellers (remaining count > 0) for a warehouse row key. */
+	public Map<String, Long> sellersFor(String key) {
+		if (key == null) return Map.of();
+		synchronized (lock) {
+			LinkedHashMap<String, Long> map = sellersByKey.get(key);
+			if (map == null || map.isEmpty()) return Map.of();
+			return new LinkedHashMap<>(map);
+		}
+	}
+
 	public Map<String, Long> totalsByItem() {
 		synchronized (lock) {
 			Map<String, Long> out = new HashMap<>();
@@ -370,8 +381,33 @@ public final class ServerWarehouse {
 				fromName == null || fromName.isBlank() ? (cur == null ? "" : cur.fromName()) : fromName);
 		if (next <= 0) {
 			stock.remove(key);
+			sellersByKey.remove(key);
 		} else {
 			stock.put(key, row);
+			if (delta > 0) {
+				if (fromName != null && !fromName.isBlank()) {
+					sellersByKey.computeIfAbsent(key, k -> new LinkedHashMap<>())
+							.merge(fromName, (long) delta, Long::sum);
+				}
+			} else if (delta < 0) {
+				LinkedHashMap<String, Long> sellers = sellersByKey.get(key);
+				if (sellers != null && !sellers.isEmpty()) {
+					long rem = -delta;
+					var it = sellers.entrySet().iterator();
+					while (rem > 0 && it.hasNext()) {
+						var e = it.next();
+						long have = e.getValue();
+						if (have <= rem) {
+							rem -= have;
+							it.remove();
+						} else {
+							e.setValue(have - rem);
+							rem = 0;
+						}
+					}
+					if (sellers.isEmpty()) sellersByKey.remove(key);
+				}
+			}
 		}
 		long total = Math.max(0, totalsByItem.getOrDefault(itemId, 0L) + delta);
 		if (total <= 0) totalsByItem.remove(itemId);
