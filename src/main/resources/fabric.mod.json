@@ -11,13 +11,10 @@
 		"sources": "https://github.com/TimeAndTimeStudio/Mod"
 	},
 	"license": "MIT",
-	"environment": "*",
+	"environment": "server",
 	"entrypoints": {
 		"main": [
 			"studio.timeandtime.claimmap.ClaimMap"
-		],
-		"client": [
-			"studio.timeandtime.claimmap.client.TimeSmpClient"
 		]
 	},
 	"mixins": [
