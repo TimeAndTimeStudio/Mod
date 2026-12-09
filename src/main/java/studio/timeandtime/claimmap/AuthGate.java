@@ -289,6 +289,9 @@ public final class AuthGate {
 		State state = new State();
 		state.phase = Phase.AUTHED;
 		states.put(uuid, state);
+		if (player.isDeadOrDying() || player.getHealth() <= 0.0f) {
+			player.setHealth(player.getMaxHealth());
+		}
 		economy.ensureAccount(uuid);
 		// A skin saved during the configuration dialog exists on disk but the
 		// GameProfile was created before it. Apply it on the first tick after

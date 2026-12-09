@@ -29,6 +29,12 @@ public final class GroundItemCleaner {
 	private String cachedWarningSpec;
 	private int[] cachedWarnings = new int[0];
 
+	private static volatile long lastSecondsLeft = -1L;
+
+	public static long secondsLeft() {
+		return lastSecondsLeft;
+	}
+
 	public GroundItemCleaner(ClaimMapConfig cfg) {
 		this.cfg = cfg;
 	}
@@ -49,6 +55,7 @@ public final class GroundItemCleaner {
 		// Remaining seconds rounded up, so a warning fires once when the
 		// countdown reaches (or just passes) its threshold.
 		long secondsLeft = (intervalTicks - remainder + 19L) / 20L;
+		lastSecondsLeft = secondsLeft;
 		for (int warning : warnings()) {
 			if (warning > 0 && secondsLeft <= warning && warned.add(warning)) {
 				String message = String.format(cfg.itemClearMessage, warning);

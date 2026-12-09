@@ -85,6 +85,13 @@ public final class TabListManager {
 			footer.append("  §8|  §b").append(label).append(": §f").append(formatMcTime(lvl.getDefaultClockTime()));
 		}
 
+		long clearSec = GroundItemCleaner.secondsLeft();
+		if (clearSec > 0) {
+			long mins = clearSec / 60;
+			long secs = clearSec % 60;
+			footer.append("\n§7ล้างไอเท็มในอีก §6").append(mins).append(" นาที ").append(secs).append(" วิ");
+		}
+
 		String headerStr = "§6§lTime SMP §7(" + server.getPlayerList().getPlayerCount() + " ออนไลน์)";
 		String footerStr = footer.toString();
 		String key = headerStr + "\n" + footerStr;
