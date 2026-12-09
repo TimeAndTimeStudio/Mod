@@ -337,7 +337,7 @@ public class ClaimMap implements ModInitializer {
 		net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
 				(dispatcher, registryAccess, environment) -> {
 					studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat);
-					studio.timeandtime.claimmap.image.ImageCommands.register(dispatcher, staticImages, economy, config);
+					studio.timeandtime.claimmap.image.ImageCommands.register(dispatcher, staticImages, economy, config, mailbox);
 				});
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register(
 				(handler, sender, srv) -> {

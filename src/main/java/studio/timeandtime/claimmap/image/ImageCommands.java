@@ -9,6 +9,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import studio.timeandtime.claimmap.ClaimMapConfig;
 import studio.timeandtime.claimmap.EconomyManager;
+import studio.timeandtime.claimmap.ItemCodecs;
+import studio.timeandtime.claimmap.MailboxManager;
 import studio.timeandtime.claimmap.Money;
 import studio.timeandtime.claimmap.TxResult;
 
@@ -25,14 +27,14 @@ public final class ImageCommands {
 	}
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher,
-			ImageStore store, EconomyManager economy, ClaimMapConfig config) {
+			ImageStore store, EconomyManager economy, ClaimMapConfig config, MailboxManager mailbox) {
 		dispatcher.register(Commands.literal("img")
 				.requires(src -> src.getPlayer() != null)
 				.executes(ctx -> listOwned(ctx.getSource(), store, config))
 				.then(Commands.literal("list").executes(ctx -> listOwned(ctx.getSource(), store, config)))
 				.then(Commands.literal("get")
 						.then(Commands.argument("id", IntegerArgumentType.integer(1))
-								.executes(ctx -> getOwned(ctx.getSource(), store, economy, config,
+								.executes(ctx -> getOwned(ctx.getSource(), store, economy, config, mailbox,
 										IntegerArgumentType.getInteger(ctx, "id")))))
 				.then(Commands.literal("delete")
 						.then(Commands.argument("id", IntegerArgumentType.integer(1))
@@ -67,7 +69,7 @@ public final class ImageCommands {
 	}
 
 	private static int getOwned(CommandSourceStack src, ImageStore store, EconomyManager economy,
-			ClaimMapConfig config, int id) {
+			ClaimMapConfig config, MailboxManager mailbox, int id) {
 		ServerPlayer p = src.getPlayer();
 		if (p == null || store == null) return 0;
 		ImageStore.ImageMeta meta = store.getOwned(id, p.getUUID());
@@ -85,13 +87,30 @@ public final class ImageCommands {
 		}
 		try {
 			List<ItemStack> tiles = MapArtConverter.createMapTiles(p.level(), store.imagePath(p.getUUID(), id), meta);
+			int mailed = 0;
+			int tileIdx = 0;
+			long now = System.currentTimeMillis();
 			for (ItemStack s : tiles) {
+				tileIdx++;
 				if (!p.getInventory().add(s)) {
-					p.spawnAtLocation(p.level(), s, 0.5f);
+					boolean sentMail = false;
+					if (mailbox != null) {
+						String itemJson = ItemCodecs.encode(s, p.level().registryAccess());
+						String mailId = "mb_img_" + id + "_" + now + "_" + tileIdx;
+						String label = "รูป #" + id + " (แผ่น " + tileIdx + "/" + tiles.size() + ")";
+						sentMail = mailbox.add(p.getUUID(), new MailboxManager.MailEntry(
+								mailId, itemJson, "minecraft:filled_map", s.getCount(), label, "image:" + id, now));
+					}
+					if (sentMail) {
+						mailed++;
+					} else {
+						p.spawnAtLocation(p.level(), s, 0.5f);
+					}
 				}
 			}
+			String extra = mailed > 0 ? " §e(กระเป๋าเต็ม — ส่งเข้า /mail จำนวน " + mailed + " แผ่น)" : "";
 			p.sendSystemMessage(Component.literal("§a[รูปภาพ] §fสร้างรูป §e#" + id + " (" + meta.tilesW() + "×" + meta.tilesH()
-					+ ") §fแล้ว หักเงิน §610,000 " + cur + " §7(นำไปวางบน Item Frame ได้เลย)"));
+					+ ") §fแล้ว หักเงิน §610,000 " + cur + " §7(นำไปวางบน Item Frame ได้เลย)" + extra));
 			return 1;
 		} catch (Exception e) {
 			economy.deposit(p.getUUID(), costUnits, "image.refund", "img_refund_" + id);
