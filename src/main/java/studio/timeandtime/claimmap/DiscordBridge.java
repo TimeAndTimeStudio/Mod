@@ -517,6 +517,8 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			case "m" -> handleMoney(event, data);
 			case "pay" -> handlePay(event, data);
 			case "uploadimage" -> handleUploadImage(event, data);
+			case "myimages" -> handleMyImages(event);
+			case "deleteimage" -> handleDeleteImage(event, data);
 			case "help" -> handleHelp(event, data);
 			default -> respondEphemeral(event, "ไม่รู้จักคำสั่งนี้");
 		}
@@ -777,6 +779,98 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 				}
 			}
 		});
+	}
+
+	private void handleMyImages(JsonObject event) {
+		defer(event, true);
+		String channelId = string(event, "channel_id");
+		if (!config.discordImageChannelId.isBlank() && !config.discordImageChannelId.equals(channelId)) {
+			editOriginal(event, "กรุณาใช้คำสั่ง `/myimages` ในห้อง <#" + config.discordImageChannelId + "> เท่านั้น", null);
+			return;
+		}
+		String userId = discordUserId(event);
+		String linked = userId.isBlank() ? null : config.discordLinksById().get(userId);
+		if (linked == null || linked.isBlank()) {
+			editOriginal(event, "บัญชี Discord ของคุณยังไม่ได้เชื่อมกับบัญชีในเกม", null);
+			return;
+		}
+		Optional<UUID> uuidOpt = accounts.anyUuidOf(linked);
+		if (uuidOpt.isEmpty()) {
+			editOriginal(event, "ไม่พบบัญชีในเกมของ **" + linked + "**", null);
+			return;
+		}
+		var store = ClaimMap.images();
+		if (store == null) {
+			editOriginal(event, "ระบบรูปภาพยังไม่พร้อมใช้งาน", null);
+			return;
+		}
+		var list = store.listOwned(uuidOpt.get());
+		if (list.isEmpty()) {
+			editOriginal(event, "คุณยังไม่มีรูปภาพในบัญชี (ใช้ `/uploadimage` เพื่ออัปโหลด)", null);
+			return;
+		}
+		StringBuilder sb = new StringBuilder("**รายการรูปภาพของ " + linked + " (" + list.size() + "/"
+				+ studio.timeandtime.claimmap.image.ImageStore.MAX_PER_PLAYER + ")**\n");
+		for (var m : list) {
+			sb.append("• **#").append(m.id()).append("** — ขนาด `").append(m.tilesW()).append("×").append(m.tilesH())
+					.append("` — รับในเกม: `/img get ").append(m.id()).append("` | ลบ: `/deleteimage id:").append(m.id()).append("`\n");
+		}
+		sb.append("\nพิมพ์ `/deleteimage id:all` เพื่อลบรูปทั้งหมด");
+		editOriginal(event, sb.toString(), null);
+	}
+
+	private void handleDeleteImage(JsonObject event, JsonObject data) {
+		defer(event, true);
+		String channelId = string(event, "channel_id");
+		if (!config.discordImageChannelId.isBlank() && !config.discordImageChannelId.equals(channelId)) {
+			editOriginal(event, "กรุณาใช้คำสั่ง `/deleteimage` ในห้อง <#" + config.discordImageChannelId + "> เท่านั้น", null);
+			return;
+		}
+		String userId = discordUserId(event);
+		String linked = userId.isBlank() ? null : config.discordLinksById().get(userId);
+		if (linked == null || linked.isBlank()) {
+			editOriginal(event, "บัญชี Discord ของคุณยังไม่ได้เชื่อมกับบัญชีในเกม", null);
+			return;
+		}
+		Optional<UUID> uuidOpt = accounts.anyUuidOf(linked);
+		if (uuidOpt.isEmpty()) {
+			editOriginal(event, "ไม่พบบัญชีในเกมของ **" + linked + "**", null);
+			return;
+		}
+		var store = ClaimMap.images();
+		if (store == null) {
+			editOriginal(event, "ระบบรูปภาพยังไม่พร้อมใช้งาน", null);
+			return;
+		}
+		String raw = DiscordCommands.stringOption(data, "id");
+		if (raw == null || raw.isBlank()) {
+			editOriginal(event, "กรุณาระบุเลขรูป เช่น `1` หรือ `all`", null);
+			return;
+		}
+		UUID owner = uuidOpt.get();
+		if (raw.trim().equalsIgnoreCase("all")) {
+			var list = store.listOwned(owner);
+			int removed = 0;
+			for (var m : list) {
+				if (store.deleteOwned(m.id(), owner)) removed++;
+			}
+			editOriginal(event, removed > 0
+					? "ลบรูปภาพทั้งหมด **" + removed + " รูป** ออกจากบัญชีของคุณแล้ว"
+					: "คุณไม่มีรูปภาพในบัญชี", null);
+			return;
+		}
+		int id;
+		try {
+			id = Integer.parseInt(raw.trim().replace("#", ""));
+		} catch (NumberFormatException e) {
+			editOriginal(event, "เลขรูปไม่ถูกต้อง กรุณาใส่ตัวเลข เช่น `1` หรือ `all`", null);
+			return;
+		}
+		if (store.deleteOwned(id, owner)) {
+			editOriginal(event, "ลบรูป **#" + id + "** ออกจากบัญชีของคุณแล้ว", null);
+		} else {
+			editOriginal(event, "ไม่พบรูป **#" + id + "** ในบัญชีของคุณ (ไม่สามารถลบรูปของคนอื่นได้)", null);
+		}
 	}
 
 	private void handleUploadImage(JsonObject event, JsonObject data) {
