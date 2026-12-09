@@ -137,8 +137,6 @@ public final class AntiXrayEngine {
 		} else if (west != null) {
 			LevelChunkSection ws = west.getSections()[sectionIndex];
 			if (ws == null || ws.hasOnlyAir() || !pal.isOpaque(ws.getBlockState(15, y, z))) return false;
-		} else {
-			return false;
 		}
 		// X+
 		if (x < 15) {
@@ -146,8 +144,6 @@ public final class AntiXrayEngine {
 		} else if (east != null) {
 			LevelChunkSection es = east.getSections()[sectionIndex];
 			if (es == null || es.hasOnlyAir() || !pal.isOpaque(es.getBlockState(0, y, z))) return false;
-		} else {
-			return false;
 		}
 		// Z-
 		if (z > 0) {
@@ -155,8 +151,6 @@ public final class AntiXrayEngine {
 		} else if (north != null) {
 			LevelChunkSection ns = north.getSections()[sectionIndex];
 			if (ns == null || ns.hasOnlyAir() || !pal.isOpaque(ns.getBlockState(x, y, 15))) return false;
-		} else {
-			return false;
 		}
 		// Z+
 		if (z < 15) {
@@ -164,8 +158,6 @@ public final class AntiXrayEngine {
 		} else if (south != null) {
 			LevelChunkSection ss = south.getSections()[sectionIndex];
 			if (ss == null || ss.hasOnlyAir() || !pal.isOpaque(ss.getBlockState(x, y, 0))) return false;
-		} else {
-			return false;
 		}
 		return true;
 	}
