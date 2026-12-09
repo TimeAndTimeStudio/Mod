@@ -78,9 +78,7 @@ public final class ImageCommands {
 		try {
 			List<ItemStack> tiles = MapArtConverter.createMapTiles(p.level(), store.imagePath(id), meta);
 			for (ItemStack s : tiles) {
-				if (!p.getInventory().add(s)) {
-					p.drop(s, false, false);
-				}
+				p.getInventory().placeItemBackInInventory(s);
 			}
 			p.sendSystemMessage(Component.literal("§a[รูปภาพ] §fสร้างรูป §e#" + id + " (" + meta.tilesW() + "×" + meta.tilesH()
 					+ ") §fแล้ว หักเงิน §610,000 " + cur + " §7(นำไปวางบน Item Frame ได้เลย)"));

@@ -31,19 +31,21 @@ public final class TimeSmpHubScreen extends Screen {
 		addCmd(mid, top, bw, bh, "§6ตลาด & คลัง (/buy)", "buy");
 		addCmd(right, top, bw, bh, "§eประมูล (/ah)", "ah");
 
-		// Row 2: Mailbox / Pay / Money
+		// Row 2: Quick List (Sell/AH) / Mail / Pay
 		int r2 = top + bh + gapY;
-		addCmd(left, r2, bw, bh, "§bกล่องพัสดุ (/mailbox)", "mailbox");
+		this.addRenderableWidget(Button.builder(Component.literal("§a§lตั้งราคาขาย/AH"), btn -> {
+			if (this.minecraft != null) this.minecraft.setScreen(new QuickSellAhScreen(this));
+		}).bounds(left, r2, bw, bh).build());
+		addCmd(mid, r2, bw, bh, "§bกล่องพัสดุ (/mail)", "mail");
 		this.addRenderableWidget(Button.builder(Component.literal("§dโอนเงินด่วน (/pay)"), btn -> {
 			if (this.minecraft != null) this.minecraft.setScreen(new QuickPayScreen(this));
-		}).bounds(mid, r2, bw, bh).build());
-		addCmd(right, r2, bw, bh, "§aเช็กเงิน (/m)", "m");
+		}).bounds(right, r2, bw, bh).build());
 
-		// Row 3: Travel
+		// Row 3: Travel & Money
 		int r3 = r2 + bh + gapY;
 		addCmd(left, r3, bw, bh, "§eบ้านของฉัน (/home)", "home");
 		addCmd(mid, r3, bw, bh, "§bเลือกโลก (/wo)", "wo");
-		addCmd(right, r3, bw, bh, "§aเซฟบ้าน (/sethome)", "sethome");
+		addCmd(right, r3, bw, bh, "§aเช็กเงิน (/m)", "m");
 
 		// Row 4: Info & Images
 		int r4 = r3 + bh + gapY;
