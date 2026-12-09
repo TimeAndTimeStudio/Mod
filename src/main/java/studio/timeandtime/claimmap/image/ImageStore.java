@@ -41,8 +41,12 @@ public final class ImageStore {
 
 	private final Path dir;
 	private final Path indexFile;
-	private final Map<Integer, ImageMeta> items = new ConcurrentHashMap<>();
-	private final AtomicInteger nextId = new AtomicInteger(1);
+	/** Key = ownerUuid + ":" + id (per-player independent IDs 1..MAX_PER_PLAYER). */
+	private final Map<String, ImageMeta> items = new ConcurrentHashMap<>();
+
+	private static String key(String ownerUuid, int id) {
+		return ownerUuid + ":" + id;
+	}
 
 	public ImageStore(Path dir) {
 		this.dir = dir;
@@ -54,24 +58,22 @@ public final class ImageStore {
 		if (!Files.exists(indexFile)) return;
 		try {
 			JsonObject root = JsonParser.parseString(Files.readString(indexFile, StandardCharsets.UTF_8)).getAsJsonObject();
-			int max = 0;
 			JsonArray arr = root.getAsJsonArray("images");
 			if (arr != null) {
 				for (JsonElement el : arr) {
 					if (!el.isJsonObject()) continue;
 					JsonObject o = el.getAsJsonObject();
 					int id = o.get("id").getAsInt();
-					max = Math.max(max, id);
-					items.put(id, new ImageMeta(
+					String ownerUuid = o.get("ownerUuid").getAsString();
+					items.put(key(ownerUuid, id), new ImageMeta(
 							id,
-							o.get("ownerUuid").getAsString(),
+							ownerUuid,
 							o.get("ownerName").getAsString(),
 							o.has("tilesW") ? o.get("tilesW").getAsInt() : 1,
 							o.has("tilesH") ? o.get("tilesH").getAsInt() : 1,
 							o.has("createdAt") ? o.get("createdAt").getAsLong() : 0L));
 				}
 			}
-			nextId.set(max + 1);
 		} catch (Exception e) {
 			ClaimMap.LOGGER.warn("[images] Failed to load index.json: {}", e.getMessage());
 		}
@@ -129,16 +131,34 @@ public final class ImageStore {
 			src = resized;
 		}
 
-		int id = nextId.getAndIncrement();
+		// Find lowest available per-player ID starting from 1 (reuses deleted slots)
+		int id = -1;
+		for (int cand = 1; cand <= MAX_PER_PLAYER; cand++) {
+			if (!items.containsKey(key(ownerStr, cand))) {
+				id = cand;
+				break;
+			}
+		}
+		if (id < 0) {
+			throw new IOException("คุณมีรูปครบโควตาแล้ว (" + MAX_PER_PLAYER + " รูป) กรุณาลบรูปเก่าด้วย /deleteimage หรือ /img del <id>");
+		}
 		Files.createDirectories(dir);
-		Path out = imagePath(id);
+		Path out = dir.resolve(ownerStr + "_" + id + ".png");
 		ImageIO.write(src, "png", out.toFile());
 
 		ImageMeta meta = new ImageMeta(id, ownerStr, ownerName,
 				Math.max(1, Math.min(4, tilesW)), Math.max(1, Math.min(4, tilesH)), System.currentTimeMillis());
-		items.put(id, meta);
+		items.put(key(ownerStr, id), meta);
 		saveIndex();
 		return meta;
+	}
+
+	public Path imagePath(UUID ownerUuid, int id) {
+		if (ownerUuid != null) {
+			Path perPlayer = dir.resolve(ownerUuid + "_" + id + ".png");
+			if (Files.exists(perPlayer)) return perPlayer;
+		}
+		return dir.resolve(id + ".png");
 	}
 
 	public Path imagePath(int id) {
@@ -146,9 +166,8 @@ public final class ImageStore {
 	}
 
 	public ImageMeta getOwned(int id, UUID playerUuid) {
-		ImageMeta m = items.get(id);
-		if (m == null || playerUuid == null) return null;
-		return m.ownerUuid().equals(playerUuid.toString()) ? m : null;
+		if (playerUuid == null) return null;
+		return items.get(key(playerUuid.toString(), id));
 	}
 
 	public List<ImageMeta> listOwned(UUID playerUuid) {
@@ -165,9 +184,10 @@ public final class ImageStore {
 	public synchronized boolean deleteOwned(int id, UUID playerUuid) {
 		ImageMeta m = getOwned(id, playerUuid);
 		if (m == null) return false;
-		items.remove(id);
+		items.remove(key(playerUuid.toString(), id));
 		try {
-			Files.deleteIfExists(imagePath(id));
+			Files.deleteIfExists(dir.resolve(playerUuid + "_" + id + ".png"));
+			Files.deleteIfExists(dir.resolve(id + ".png"));
 		} catch (IOException ignored) {
 		}
 		saveIndex();

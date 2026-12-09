@@ -84,7 +84,7 @@ public final class ImageCommands {
 			return 0;
 		}
 		try {
-			List<ItemStack> tiles = MapArtConverter.createMapTiles(p.level(), store.imagePath(id), meta);
+			List<ItemStack> tiles = MapArtConverter.createMapTiles(p.level(), store.imagePath(p.getUUID(), id), meta);
 			for (ItemStack s : tiles) {
 				if (!p.getInventory().add(s)) {
 					p.spawnAtLocation(p.level(), s, 0.5f);

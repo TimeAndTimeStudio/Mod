@@ -845,7 +845,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 					var attachedFiles = new java.util.ArrayList<java.util.AbstractMap.SimpleEntry<String, byte[]>>();
 					for (int i = start; i < end; i++) {
 						var m = list.get(i);
-						java.nio.file.Path imgPath = store.imagePath(m.id());
+						java.nio.file.Path imgPath = store.imagePath(uuidOpt.get(), m.id());
 						if (!java.nio.file.Files.isRegularFile(imgPath)) continue;
 						byte[] bytes = java.nio.file.Files.readAllBytes(imgPath);
 						String fname = "img_" + m.id() + ".png";
