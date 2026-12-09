@@ -87,30 +87,31 @@ public final class ImageCommands {
 		}
 		try {
 			List<ItemStack> tiles = MapArtConverter.createMapTiles(p.level(), store.imagePath(p.getUUID(), id), meta);
+			if (mailbox == null) {
+				economy.deposit(p.getUUID(), costUnits, "image.refund", "img_refund_" + id);
+				p.sendSystemMessage(Component.literal("§cระบบกล่องพัสดุ (/mail) ยังไม่พร้อมใช้งาน (คืนเงินแล้ว)"));
+				return 0;
+			}
 			int mailed = 0;
 			int tileIdx = 0;
 			long now = System.currentTimeMillis();
 			for (ItemStack s : tiles) {
 				tileIdx++;
-				if (!p.getInventory().add(s)) {
-					boolean sentMail = false;
-					if (mailbox != null) {
-						String itemJson = ItemCodecs.encode(s, p.level().registryAccess());
-						String mailId = "mb_img_" + id + "_" + now + "_" + tileIdx;
-						String label = "รูป #" + id + " (แผ่น " + tileIdx + "/" + tiles.size() + ")";
-						sentMail = mailbox.add(p.getUUID(), new MailboxManager.MailEntry(
-								mailId, itemJson, "minecraft:filled_map", s.getCount(), label, "image:" + id, now));
-					}
-					if (sentMail) {
-						mailed++;
-					} else {
-						p.spawnAtLocation(p.level(), s, 0.5f);
-					}
+				String itemJson = ItemCodecs.encode(s, p.level().registryAccess());
+				String mailId = "mb_img_" + id + "_" + now + "_" + tileIdx;
+				String label = "รูป #" + id + " (แผ่น " + tileIdx + "/" + tiles.size() + ")";
+				if (mailbox.add(p.getUUID(), new MailboxManager.MailEntry(
+						mailId, itemJson, "minecraft:filled_map", s.getCount(), label, "image:" + id, now))) {
+					mailed++;
 				}
 			}
-			String extra = mailed > 0 ? " §e(กระเป๋าเต็ม — ส่งเข้า /mail จำนวน " + mailed + " แผ่น)" : "";
+			if (mailed == 0) {
+				economy.deposit(p.getUUID(), costUnits, "image.refund", "img_refund_" + id);
+				p.sendSystemMessage(Component.literal("§cกล่องพัสดุ (/mail) เต็ม ไม่สามารถส่งรูปได้ (คืนเงินแล้ว)"));
+				return 0;
+			}
 			p.sendSystemMessage(Component.literal("§a[รูปภาพ] §fสร้างรูป §e#" + id + " (" + meta.tilesW() + "×" + meta.tilesH()
-					+ ") §fแล้ว หักเงิน §610,000 " + cur + " §7(นำไปวางบน Item Frame ได้เลย)" + extra));
+					+ ") §fแล้ว หักเงิน §610,000 " + cur + " §e— ส่งเข้ากล่องพัสดุ /mail จำนวน " + mailed + " แผ่นแล้ว"));
 			return 1;
 		} catch (Exception e) {
 			economy.deposit(p.getUUID(), costUnits, "image.refund", "img_refund_" + id);
