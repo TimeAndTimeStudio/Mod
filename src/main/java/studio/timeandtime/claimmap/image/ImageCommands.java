@@ -37,7 +37,13 @@ public final class ImageCommands {
 				.then(Commands.literal("delete")
 						.then(Commands.argument("id", IntegerArgumentType.integer(1))
 								.executes(ctx -> deleteOwned(ctx.getSource(), store,
-										IntegerArgumentType.getInteger(ctx, "id"))))));
+										IntegerArgumentType.getInteger(ctx, "id")))))
+				.then(Commands.literal("del")
+						.then(Commands.argument("id", IntegerArgumentType.integer(1))
+								.executes(ctx -> deleteOwned(ctx.getSource(), store,
+										IntegerArgumentType.getInteger(ctx, "id")))))
+				.then(Commands.literal("clear")
+						.executes(ctx -> clearOwned(ctx.getSource(), store))));
 	}
 
 	private static int listOwned(CommandSourceStack src, ImageStore store, ClaimMapConfig config) {
@@ -52,8 +58,10 @@ public final class ImageCommands {
 		StringBuilder sb = new StringBuilder("§6[รูปภาพของคุณ (" + list.size() + "/" + ImageStore.MAX_PER_PLAYER + ")] §7(ค่าสร้าง 10,000 " + cur + "/รูป)");
 		for (ImageStore.ImageMeta m : list) {
 			sb.append("\n§e#").append(m.id()).append(" §fขนาด ").append(m.tilesW()).append("×").append(m.tilesH())
-					.append(" §7— พิมพ์ §a/img get ").append(m.id());
+					.append(" §7— รับรูป: §a/img get ").append(m.id())
+					.append(" §7| ลบ: §c/img del ").append(m.id());
 		}
+		sb.append("\n§7(ลบทั้งหมด: §c/img clear§7)");
 		p.sendSystemMessage(Component.literal(sb.toString()));
 		return 1;
 	}
@@ -101,5 +109,21 @@ public final class ImageCommands {
 		}
 		p.sendSystemMessage(Component.literal("§cไม่พบรูป #" + id + " ในบัญชีของคุณ"));
 		return 0;
+	}
+
+	private static int clearOwned(CommandSourceStack src, ImageStore store) {
+		ServerPlayer p = src.getPlayer();
+		if (p == null || store == null) return 0;
+		List<ImageStore.ImageMeta> list = store.listOwned(p.getUUID());
+		if (list.isEmpty()) {
+			p.sendSystemMessage(Component.literal("§7คุณไม่มีรูปภาพในบัญชี"));
+			return 1;
+		}
+		int removed = 0;
+		for (ImageStore.ImageMeta m : list) {
+			if (store.deleteOwned(m.id(), p.getUUID())) removed++;
+		}
+		p.sendSystemMessage(Component.literal("§aลบรูปทั้งหมด §e" + removed + " §aรูปออกจากบัญชีของคุณแล้ว"));
+		return 1;
 	}
 }
