@@ -343,14 +343,16 @@ public final class AntiCheatManager {
 			d.breakStartMs = now;
 			d.breakStartPos = pos.immutable();
 		} else if (action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
-			if (d.breakStartPos != null && d.breakStartPos.equals(pos) && player.onGround()) {
+			boolean samePos = d.breakStartPos != null && d.breakStartPos.equals(pos);
+			d.breakStartPos = null;
+			if (samePos && player.onGround()) {
 				BlockState state = level.getBlockState(pos);
 				float progressPerTick = state.getDestroyProgress(player, level, pos);
 				if (progressPerTick > 0f && progressPerTick < 0.35f) {
 					long expectedMs = (long) ((1.0f / progressPerTick) * 50.0f);
 					long actualMs = now - d.breakStartMs;
-					// Allow generous tolerance for ping jitter / tool-switch / edge-standing
-					if (expectedMs > 600 && actualMs < (long) (expectedMs * 0.45)) {
+					// Ignore <50ms (same-tick lag burst) and allow generous tolerance for ping jitter
+					if (expectedMs > 600 && actualMs >= 50 && actualMs < (long) (expectedMs * 0.45)) {
 						return flag(player, "FastBreak", 7,
 								String.format("%dms < %dms", actualMs, expectedMs), true);
 					}

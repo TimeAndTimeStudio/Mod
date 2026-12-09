@@ -8,10 +8,10 @@ import studio.timeandtime.claimmap.ClaimMap;
  * based on rolling MSPT so the server stays at a steady 20 TPS as player count grows.
  */
 public final class DynamicDistanceManager {
-	private static final int MIN_VIEW = 5;
-	private static final int MAX_VIEW = 10;
+	private static final int MIN_VIEW = 4;
+	private static final int MAX_VIEW = 7;
 	private static final int MIN_SIM = 3;
-	private static final int MAX_SIM = 5;
+	private static final int MAX_SIM = 4;
 
 	private int lastAdjustTick;
 
