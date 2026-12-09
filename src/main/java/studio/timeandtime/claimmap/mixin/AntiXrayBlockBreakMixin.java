@@ -2,6 +2,7 @@ package studio.timeandtime.claimmap.mixin;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,7 +37,22 @@ public abstract class AntiXrayBlockBreakMixin {
 		}
 		AntiCheatManager ac = ClaimMap.antiCheat();
 		if (ac != null && ac.onBlockBreakAction(player, level, pos, action)) {
+			player.connection.send(new ClientboundBlockUpdatePacket(pos, level.getBlockState(pos)));
 			ci.cancel();
+		}
+	}
+
+	@Inject(method = "handleBlockBreakAction", at = @At("RETURN"))
+	private void timesmp$resyncOnBreakReturn(BlockPos pos, ServerboundPlayerActionPacket.Action action,
+			Direction dir, int maxBuildHeight, int seq, CallbackInfo ci) {
+		// Prevent Ghost Blocks on high-jitter/mobile connections when STOP/ABORT_DESTROY_BLOCK
+		// mismatches or fails server-side while the client predicted the block broken.
+		if (action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK
+				|| action == ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK) {
+			BlockState current = level.getBlockState(pos);
+			if (!current.isAir()) {
+				player.connection.send(new ClientboundBlockUpdatePacket(pos, current));
+			}
 		}
 	}
 

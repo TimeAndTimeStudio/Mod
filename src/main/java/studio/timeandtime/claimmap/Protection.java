@@ -100,6 +100,9 @@ public final class Protection {
 			return InteractionResult.FAIL;
 		}
 		if (allowed(level, player, pos)) return InteractionResult.PASS;
+		if (player instanceof net.minecraft.server.level.ServerPlayer sp && level != null) {
+			sp.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(pos, level.getBlockState(pos)));
+		}
 		deny(player);
 		return InteractionResult.FAIL;
 	}
