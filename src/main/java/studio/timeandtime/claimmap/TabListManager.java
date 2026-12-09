@@ -62,8 +62,11 @@ public final class TabListManager {
 		broadcastWorldTimes(server);
 	}
 
-	/** Sends a Tab list header/footer showing the current time of each world. */
+	private static String lastTabKey = "";
+
+	/** Sends a Tab list header/footer showing the current time of each world (only when changed). */
 	private static void broadcastWorldTimes(MinecraftServer server) {
+		if (server.getPlayerList().getPlayerCount() == 0) return;
 		StringBuilder footer = new StringBuilder();
 		String realTime = ZonedDateTime.now(BANGKOK).format(REAL_CLOCK);
 		footer.append("§eLobby: §f").append(realTime);
@@ -82,8 +85,12 @@ public final class TabListManager {
 			footer.append("  §8|  §b").append(label).append(": §f").append(formatMcTime(lvl.getDefaultClockTime()));
 		}
 
-		Component header = Component.literal("§6§lTime SMP §7(" + server.getPlayerList().getPlayerCount() + " ออนไลน์)");
-		server.getPlayerList().broadcastAll(new ClientboundTabListPacket(header, Component.literal(footer.toString())));
+		String headerStr = "§6§lTime SMP §7(" + server.getPlayerList().getPlayerCount() + " ออนไลน์)";
+		String footerStr = footer.toString();
+		String key = headerStr + "\n" + footerStr;
+		if (key.equals(lastTabKey)) return;
+		lastTabKey = key;
+		server.getPlayerList().broadcastAll(new ClientboundTabListPacket(Component.literal(headerStr), Component.literal(footerStr)));
 	}
 
 	private static String formatMcTime(long dayTime) {

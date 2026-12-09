@@ -54,7 +54,7 @@ public final class AntiXrayEngine {
 
 		int mode = config.antiXrayMode;
 		boolean hideChests = config.antiXrayHideChests;
-		if (mode == 1 && !section.maybeHas(s -> pal.isHidden(s, hideChests))) {
+		if (!section.maybeHas(s -> pal.isHidden(s, hideChests) || (mode >= 2 && pal.isReplaceableBase(s)))) {
 			return section;
 		}
 
@@ -71,7 +71,7 @@ public final class AntiXrayEngine {
 		LevelChunkSection above = sectionIndex + 1 < allSections.length ? allSections[sectionIndex + 1] : null;
 
 		int maxLocalY = isNether ? 15 : Math.min(15, config.antiXrayMaxY - sectionBottomY);
-		int density = Math.max(5, Math.min(80, config.antiXrayFakeDensity));
+		int density = Math.max(5, Math.min(25, config.antiXrayFakeDensity));
 		LevelChunkSection copy = null;
 
 		for (int ly = 0; ly <= maxLocalY; ly++) {
