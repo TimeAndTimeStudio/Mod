@@ -140,7 +140,15 @@ public final class Protection {
 				&& isLobbyInteraction(level.getBlockState(targetPos))) {
 			return InteractionResult.PASS;
 		}
-		if (allowed(level, player, targetPos)) return InteractionResult.PASS;
+		BlockPos placePos = targetPos.relative(hit.getDirection());
+		if (allowed(level, player, targetPos) && allowed(level, player, placePos)) return InteractionResult.PASS;
+		if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+			if (level != null) {
+				sp.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(targetPos, level.getBlockState(targetPos)));
+				sp.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(placePos, level.getBlockState(placePos)));
+			}
+			sp.inventoryMenu.sendAllDataToRemote();
+		}
 		deny(player);
 		return InteractionResult.FAIL;
 	}
