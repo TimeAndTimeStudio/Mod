@@ -781,6 +781,11 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 
 	private void handleUploadImage(JsonObject event, JsonObject data) {
 		defer(event, true); // Ephemeral: ONLY the uploader sees the response!
+		String channelId = string(event, "channel_id");
+		if (!config.discordImageChannelId.isBlank() && !config.discordImageChannelId.equals(channelId)) {
+			editOriginal(event, "กรุณาใช้คำสั่ง `/uploadimage` ในห้อง <#" + config.discordImageChannelId + "> เท่านั้น", null);
+			return;
+		}
 		String userId = interactionUserId(event);
 		String linked = userId.isBlank() ? null : config.discordLinksById().get(userId);
 		if (linked == null || linked.isBlank()) {

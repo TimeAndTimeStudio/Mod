@@ -218,6 +218,7 @@ public final class ClaimMapConfig {
 	public String discordBotToken = "";
 	public String discordGuildId = "";
 	public String discordChatChannelId = "";
+	public String discordImageChannelId = "";
 	/** Comma separated channel ids allowed to run slash commands (empty = every channel in the guild). */
 	public String discordCommandChannelIds = "";
 	public boolean discordBridgeGameToDiscord = true;
@@ -486,6 +487,7 @@ public final class ClaimMapConfig {
 		discordBotToken = props.getProperty("discordBotToken", discordBotToken).trim();
 		discordGuildId = props.getProperty("discordGuildId", discordGuildId).trim();
 		discordChatChannelId = props.getProperty("discordChatChannelId", discordChatChannelId).trim();
+		discordImageChannelId = props.getProperty("discordImageChannelId", discordImageChannelId).trim();
 		discordCommandChannelIds = props.getProperty("discordCommandChannelIds", discordCommandChannelIds).trim();
 		discordBridgeGameToDiscord = getBool("discordBridgeGameToDiscord", discordBridgeGameToDiscord);
 		discordBridgeDiscordToGame = getBool("discordBridgeDiscordToGame", discordBridgeDiscordToGame);
@@ -810,6 +812,7 @@ public final class ClaimMapConfig {
 		props.setProperty("discordBotToken", discordBotToken);
 		props.setProperty("discordGuildId", discordGuildId);
 		props.setProperty("discordChatChannelId", discordChatChannelId);
+		props.setProperty("discordImageChannelId", discordImageChannelId);
 		props.setProperty("discordCommandChannelIds", discordCommandChannelIds);
 		props.setProperty("discordBridgeGameToDiscord", Boolean.toString(discordBridgeGameToDiscord));
 		props.setProperty("discordBridgeDiscordToGame", Boolean.toString(discordBridgeDiscordToGame));
