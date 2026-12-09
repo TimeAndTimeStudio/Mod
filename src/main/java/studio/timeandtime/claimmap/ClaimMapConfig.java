@@ -140,7 +140,7 @@ public final class ClaimMapConfig {
 	public int handPriceActionbarShowSeconds = 3;
 	/** Server-side Anti-Xray (Mode 1 = hide ores, Mode 2 = hide + fake ores). */
 	public boolean antiXrayEnabled = true;
-	public int antiXrayMode = 2;
+	public int antiXrayMode = 1;
 	public int antiXrayMaxY = 256;
 	public int antiXrayUpdateRadius = 2;
 	public int antiXrayFakeDensity = 45;

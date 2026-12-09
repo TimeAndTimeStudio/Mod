@@ -52,9 +52,9 @@ public final class AntiXrayEngine {
 			return section;
 		}
 
-		int mode = config.antiXrayMode;
 		boolean hideChests = config.antiXrayHideChests;
-		if (!section.maybeHas(s -> pal.isHidden(s, hideChests) || (mode >= 2 && pal.isReplaceableBase(s)))) {
+		// Mode 1 (Hide Ores): skip any section that contains no hidden ores or containers.
+		if (!section.maybeHas(s -> pal.isHidden(s, hideChests))) {
 			return section;
 		}
 
@@ -71,41 +71,25 @@ public final class AntiXrayEngine {
 		LevelChunkSection above = sectionIndex + 1 < allSections.length ? allSections[sectionIndex + 1] : null;
 
 		int maxLocalY = isNether ? 15 : Math.min(15, config.antiXrayMaxY - sectionBottomY);
-		int density = Math.max(5, Math.min(40, config.antiXrayFakeDensity));
 		LevelChunkSection copy = null;
 
 		for (int ly = 0; ly <= maxLocalY; ly++) {
 			int wy = sectionBottomY + ly;
+			BlockState baseStone = pal.baseStone(isNether, wy);
 			for (int lz = 0; lz < 16; lz++) {
-				int wz = (cz << 4) + lz;
 				for (int lx = 0; lx < 16; lx++) {
 					BlockState state = section.getBlockState(lx, ly, lz);
-					boolean hidden = pal.isHidden(state, hideChests);
-					boolean replaceable = mode >= 2 && !hidden && pal.isReplaceableBase(state);
-					if (!hidden && !replaceable) continue;
+					if (!pal.isHidden(state, hideChests)) continue;
 
 					if (!allSixNeighborsOpaque(pal, section, below, above, north, south, west, east,
 							sectionIndex, lx, ly, lz)) {
 						continue;
 					}
 
-					int wx = (cx << 4) + lx;
-					BlockState replacement;
-					if (mode >= 2) {
-						int h = mixHash(wx, wy, wz);
-						if (hidden || Math.floorMod(h, 100) < density) {
-							replacement = pal.fakeOre(isNether, wy, h >>> 8);
-						} else {
-							continue;
-						}
-					} else {
-						replacement = pal.baseStone(isNether, wy);
-					}
-
 					if (copy == null) copy = section.copy();
 					// Write directly into the copied PalettedContainer to bypass LevelChunkSection.setBlockState
 					// mixins (e.g. Lithium's RandomTickingSectionData) which are not initialized on section copies.
-					copy.getStates().set(lx, ly, lz, replacement);
+					copy.getStates().set(lx, ly, lz, baseStone);
 				}
 			}
 		}
