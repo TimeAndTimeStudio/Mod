@@ -10,7 +10,9 @@ import net.minecraft.world.level.ServerExplosion;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import studio.timeandtime.claimmap.ClaimMap;
 import studio.timeandtime.claimmap.ClaimMapConfig;
 import studio.timeandtime.claimmap.RegionManager;
@@ -86,5 +88,13 @@ public abstract class ServerExplosionMixin {
 			return filtered;
 		}
 		return positions;
+	}
+
+	@Inject(method = "interactWithBlocks", at = @At("RETURN"))
+	private void timesmp$revealAfterExplosion(List<BlockPos> positions, CallbackInfo ci) {
+		if (this.level == null || positions == null || positions.isEmpty()) return;
+		for (BlockPos pos : positions) {
+			studio.timeandtime.claimmap.antixray.AntiXrayUpdater.revealAround(this.level, pos, 1);
+		}
 	}
 }
