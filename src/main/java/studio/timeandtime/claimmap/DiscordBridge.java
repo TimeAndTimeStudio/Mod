@@ -786,7 +786,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			editOriginal(event, "กรุณาใช้คำสั่ง `/uploadimage` ในห้อง <#" + config.discordImageChannelId + "> เท่านั้น", null);
 			return;
 		}
-		String userId = interactionUserId(event);
+		String userId = discordUserId(event);
 		String linked = userId.isBlank() ? null : config.discordLinksById().get(userId);
 		if (linked == null || linked.isBlank()) {
 			editOriginal(event, "บัญชี Discord ของคุณยังไม่ได้เชื่อมกับบัญชีในเกม", null);
@@ -802,8 +802,8 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			editOriginal(event, "ระบบรูปภาพยังไม่พร้อมใช้งาน", null);
 			return;
 		}
-		String fileId = optionString(data, "file");
-		String sizeStr = optionString(data, "size");
+		String fileId = DiscordCommands.stringOption(data, "file");
+		String sizeStr = DiscordCommands.stringOption(data, "size");
 		int tw = 1, th = 1;
 		if (sizeStr != null && sizeStr.contains("x")) {
 			String[] parts = sizeStr.split("x", 2);

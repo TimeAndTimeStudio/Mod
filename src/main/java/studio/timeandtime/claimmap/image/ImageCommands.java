@@ -79,7 +79,7 @@ public final class ImageCommands {
 			List<ItemStack> tiles = MapArtConverter.createMapTiles(p.level(), store.imagePath(id), meta);
 			for (ItemStack s : tiles) {
 				if (!p.getInventory().add(s)) {
-					p.drop(s, false);
+					p.drop(s, false, false);
 				}
 			}
 			p.sendSystemMessage(Component.literal("§a[รูปภาพ] §fสร้างรูป §e#" + id + " (" + meta.tilesW() + "×" + meta.tilesH()

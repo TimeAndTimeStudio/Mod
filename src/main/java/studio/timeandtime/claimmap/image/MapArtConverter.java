@@ -55,7 +55,7 @@ public final class MapArtConverter {
 						data.colors[y * 128 + x] = colorId;
 					}
 				}
-				data.locked = true;
+				data = data.locked();
 				data.setDirty();
 				level.setMapData(mapId, data);
 
