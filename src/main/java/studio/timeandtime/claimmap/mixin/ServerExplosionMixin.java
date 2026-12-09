@@ -60,41 +60,6 @@ public abstract class ServerExplosionMixin {
 			return filtered;
 		}
 
-		if (!RegionManager.isClaimableWorld(this.level)) {
-			return positions;
-		}
-		Entity direct = this.getDirectSourceEntity();
-		LivingEntity indirect = this.getIndirectSourceEntity();
-		Creeper creeper = direct instanceof Creeper c ? c
-				: (indirect instanceof Creeper c2 ? c2 : null);
-		if (creeper != null && ClaimMap.instance() != null && ClaimMap.instance().regions() != null) {
-			RegionManager rm = ClaimMap.instance().regions();
-			ClaimMapConfig config = ClaimMap.instance().config();
-			boolean allowOwnClaim = config == null || config.creeperBreaksOwnClaim;
-			LivingEntity target = creeper.getTarget();
-			UUID owner = null;
-			if (allowOwnClaim) {
-				if (target instanceof ServerPlayer player) {
-					owner = player.getUUID();
-				} else {
-					var nearest = this.level.getNearestPlayer(creeper, 10.0);
-					if (nearest != null) owner = nearest.getUUID();
-				}
-			}
-
-			List<BlockPos> filtered = new ArrayList<>(positions.size());
-			for (BlockPos pos : positions) {
-				String cellId = rm.cellIdAt(this.level, pos.getX(), pos.getZ());
-				RegionManager.CellData cell = rm.get(cellId);
-				if (cell == null) {
-					filtered.add(pos);        // wilderness always breaks
-				} else if (owner != null && owner.toString().equals(cell.ownerUuid)) {
-					filtered.add(pos);        // creeper targeted this claim's owner
-				}
-				// all other claimed cells stay protected
-			}
-			return filtered;
-		}
 		return positions;
 	}
 
