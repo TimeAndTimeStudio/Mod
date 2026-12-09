@@ -556,6 +556,12 @@
     var currency = d.currency || "";
     var priceSeries = [];
     if (hasSeriesData(d.price)) {
+      var baseVals = d.price.map(function (p, idx) {
+        if (p == null || isNaN(p)) return null;
+        var m = d.multiplier && d.multiplier[idx];
+        return (m != null && m > 0) ? Math.round((p / m) * 100) / 100 : p;
+      });
+      priceSeries.push({ name: "ราคาปกติ", color: "#8e93a4", values: baseVals });
       priceSeries.push({ name: "รับซื้อ", color: "#ff7a2f", values: d.price });
     } else if (hasSeriesData(d.unitPrice)) {
       priceSeries.push({ name: "ขายได้จริง", color: "#ff7a2f", values: d.unitPrice });
