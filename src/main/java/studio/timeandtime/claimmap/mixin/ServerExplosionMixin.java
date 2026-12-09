@@ -72,7 +72,15 @@ public abstract class ServerExplosionMixin {
 			ClaimMapConfig config = ClaimMap.instance().config();
 			boolean allowOwnClaim = config == null || config.creeperBreaksOwnClaim;
 			LivingEntity target = creeper.getTarget();
-			UUID owner = allowOwnClaim && target instanceof ServerPlayer player ? player.getUUID() : null;
+			UUID owner = null;
+			if (allowOwnClaim) {
+				if (target instanceof ServerPlayer player) {
+					owner = player.getUUID();
+				} else {
+					var nearest = this.level.getNearestPlayer(creeper, 10.0);
+					if (nearest != null) owner = nearest.getUUID();
+				}
+			}
 
 			List<BlockPos> filtered = new ArrayList<>(positions.size());
 			for (BlockPos pos : positions) {
