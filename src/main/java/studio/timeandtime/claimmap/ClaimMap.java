@@ -154,6 +154,10 @@ public class ClaimMap implements ModInitializer {
 		return warehouseShop;
 	}
 
+	public ServerWarehouse warehouse() {
+		return warehouse;
+	}
+
 	public WorldSpawnProtection spawnProtection() {
 		return spawnProtection;
 	}
