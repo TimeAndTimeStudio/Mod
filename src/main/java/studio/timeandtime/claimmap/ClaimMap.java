@@ -100,6 +100,7 @@ public class ClaimMap implements ModInitializer {
 	private static volatile studio.timeandtime.claimmap.anticheat.AntiCheatManager staticAntiCheat;
 	private static volatile studio.timeandtime.claimmap.status.EventJournal staticEvents;
 	private static volatile studio.timeandtime.claimmap.status.PlaytimeStore staticPlaytime;
+	private static volatile studio.timeandtime.claimmap.image.ImageStore staticImages;
 	private static final studio.timeandtime.claimmap.perf.DynamicDistanceManager dynamicDistance =
 			new studio.timeandtime.claimmap.perf.DynamicDistanceManager();
 	private static final studio.timeandtime.claimmap.perf.ClumpOptimizer clumpOptimizer =
@@ -123,6 +124,10 @@ public class ClaimMap implements ModInitializer {
 
 	public static studio.timeandtime.claimmap.status.PlaytimeStore playtime() {
 		return staticPlaytime;
+	}
+
+	public static studio.timeandtime.claimmap.image.ImageStore images() {
+		return staticImages;
 	}
 
 	/** Silences vanilla 26.3's noisy "standing on air - force-sending blocks below" console spam. */
@@ -289,6 +294,8 @@ public class ClaimMap implements ModInitializer {
 				config.dataDir().resolve("events"), 30);
 		staticPlaytime = new studio.timeandtime.claimmap.status.PlaytimeStore(
 				config.dataDir().resolve("playtime.json"));
+		staticImages = new studio.timeandtime.claimmap.image.ImageStore(
+				config.dataDir().resolve("images"));
 		staticAntiCheat = new studio.timeandtime.claimmap.anticheat.AntiCheatManager(
 				config, config.dataDir().resolve("anticheat"));
 		staticAntiCheat.attachDiscord(discordBridge);
@@ -328,8 +335,10 @@ public class ClaimMap implements ModInitializer {
 			return net.minecraft.world.InteractionResult.PASS;
 		});
 		net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
-				(dispatcher, registryAccess, environment) ->
-						studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat));
+				(dispatcher, registryAccess, environment) -> {
+					studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat);
+					studio.timeandtime.claimmap.image.ImageCommands.register(dispatcher, staticImages, economy, config);
+				});
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register(
 				(handler, sender, srv) -> {
 					if (handler.player != null) {

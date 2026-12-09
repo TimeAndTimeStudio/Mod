@@ -516,6 +516,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			case "skin" -> handleSkin(event, data);
 			case "m" -> handleMoney(event, data);
 			case "pay" -> handlePay(event, data);
+			case "uploadimage" -> handleUploadImage(event, data);
 			case "help" -> handleHelp(event, data);
 			default -> respondEphemeral(event, "ไม่รู้จักคำสั่งนี้");
 		}
@@ -774,6 +775,78 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 						}
 					});
 				}
+			}
+		});
+	}
+
+	private void handleUploadImage(JsonObject event, JsonObject data) {
+		defer(event, true); // Ephemeral: ONLY the uploader sees the response!
+		String userId = interactionUserId(event);
+		String linked = userId.isBlank() ? null : config.discordLinksById().get(userId);
+		if (linked == null || linked.isBlank()) {
+			editOriginal(event, "บัญชี Discord ของคุณยังไม่ได้เชื่อมกับบัญชีในเกม", null);
+			return;
+		}
+		Optional<UUID> uuidOpt = accounts.anyUuidOf(linked);
+		if (uuidOpt.isEmpty()) {
+			editOriginal(event, "ไม่พบบัญชีในเกมของ **" + linked + "**", null);
+			return;
+		}
+		var store = ClaimMap.images();
+		if (store == null) {
+			editOriginal(event, "ระบบรูปภาพยังไม่พร้อมใช้งาน", null);
+			return;
+		}
+		String fileId = optionString(data, "file");
+		String sizeStr = optionString(data, "size");
+		int tw = 1, th = 1;
+		if (sizeStr != null && sizeStr.contains("x")) {
+			String[] parts = sizeStr.split("x", 2);
+			try {
+				tw = Math.max(1, Math.min(4, Integer.parseInt(parts[0].trim())));
+				th = Math.max(1, Math.min(4, Integer.parseInt(parts[1].trim())));
+			} catch (NumberFormatException ignored) {
+			}
+		}
+		String url = null;
+		if (data.has("resolved") && data.get("resolved").isJsonObject()) {
+			JsonObject res = data.getAsJsonObject("resolved");
+			if (res.has("attachments") && res.get("attachments").isJsonObject()) {
+				JsonObject atts = res.getAsJsonObject("attachments");
+				if (fileId != null && atts.has(fileId) && atts.get(fileId).isJsonObject()) {
+					url = string(atts.getAsJsonObject(fileId), "url");
+				}
+			}
+		}
+		if (url == null || url.isBlank()) {
+			editOriginal(event, "ไม่พบไฟล์รูปที่แนบมา กรุณาลองใหม่", null);
+			return;
+		}
+		final String dlUrl = url;
+		final int fTw = tw, fTh = th;
+		final UUID ownerUuid = uuidOpt.get();
+		worker.execute(() -> {
+			try {
+				var client = java.net.http.HttpClient.newBuilder()
+						.connectTimeout(java.time.Duration.ofSeconds(10))
+						.followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+						.build();
+				var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(dlUrl))
+						.timeout(java.time.Duration.ofSeconds(20))
+						.header("User-Agent", "TimeSMP-Server/1.0")
+						.GET().build();
+				var resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+				if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+					editOriginal(event, "ดาวน์โหลดรูปไม่สำเร็จ (HTTP " + resp.statusCode() + ")", null);
+					return;
+				}
+				var meta = store.store(ownerUuid, linked, resp.body(), fTw, fTh);
+				editOriginal(event, "✅ อัปโหลดรูปส่วนตัว **#" + meta.id() + "** (ขนาด **"
+						+ meta.tilesW() + "×" + meta.tilesH() + "**) สำหรับ **" + linked + "** สำเร็จ!\n"
+						+ "พิมพ์ `/img get " + meta.id() + "` ในเกมเพื่อรับ (ค่าสร้าง **10,000 " + config.currencyName + "**)\n"
+						+ "_หมายเหตุ: รูปนี้ผูกกับบัญชีคุณเท่านั้น คนอื่นไม่สามารถดึงไปใช้ได้_", null);
+			} catch (Exception e) {
+				editOriginal(event, "อัปโหลดรูปไม่สำเร็จ: " + e.getMessage(), null);
 			}
 		});
 	}
