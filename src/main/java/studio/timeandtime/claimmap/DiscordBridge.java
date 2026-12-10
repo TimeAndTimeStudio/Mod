@@ -59,8 +59,12 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 	private volatile String state = "disabled";
 	private volatile String lastError = "";
 	private volatile long lastEventAt;
-	private volatile long lastDiscordToGameAt;
 	private volatile boolean announcedStart;
+	/** Recent Discord message ids, so gateway replays are not relayed twice. */
+	private final Set<String> seenDiscordIds = new LinkedHashSet<>();
+	/** Serializes Discord→webhook reposts so a burst keeps its original order. */
+	private final Object repostLock = new Object();
+	private CompletableFuture<Void> repostChain = CompletableFuture.completedFuture(null);
 
 	public DiscordBridge(ClaimMapConfig config, AccountManager accounts, EconomyManager economy,
 			SalesTracker sales) {
@@ -409,6 +413,8 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 				? event.getAsJsonObject("author") : null;
 		if (author == null) return;
 		if (author.has("bot") && author.get("bot").getAsBoolean()) return;
+		String messageId = string(event, "id");
+		if (!markSeen(messageId)) return;
 		if (hasNonTextContent(event)) {
 			rejectNonTextMessage(event, channel, author);
 			return;
@@ -417,11 +423,9 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		if (content.isBlank() || content.startsWith("/")) return;
 		String cleaned = cleanGameText(content, config.discordMessageMaxLength);
 		if (cleaned.isBlank()) return;
-		long now = System.currentTimeMillis();
-		synchronized (this) {
-			if (now - lastDiscordToGameAt < 1_000L) return;
-			lastDiscordToGameAt = now;
-		}
+		// Every message is relayed, in arrival order; there is deliberately no
+		// time-based drop here (it used to silently swallow messages typed
+		// within a second of each other, so they were never converted/reposted).
 		// Prefer the linked in-game name so players see a name they recognise.
 		String authorId = string(author, "id");
 		String linked = authorId.isBlank() ? null : config.discordLinksById().get(authorId);
@@ -439,22 +443,57 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		// Needs Manage Messages; if the delete is denied the message is left
 		// exactly as the user typed it, so nothing is ever lost.
 		if (linked != null && !linked.isBlank() && config.discordWebhookChat && config.discordRepostAsPlayer) {
-			final String mcName = linked;
-			String messageId = string(event, "id");
-			rest.deleteMessage(channel, messageId).thenCompose(deleted -> {
-				if (deleted == null) return CompletableFuture.completedFuture(null);
-				return ensureWebhook(mcName).thenCompose(webhook -> {
-					if (webhook == null) return CompletableFuture.completedFuture(null);
-					JsonObject payload = new JsonObject();
-					payload.addProperty("content", cleaned);
-					payload.addProperty("username", webhookUsername(mcName));
-					JsonObject mentions = new JsonObject();
-					mentions.add("parse", new JsonArray());
-					payload.add("allowed_mentions", mentions);
-					return rest.executeWebhook(webhook.id(), webhook.token(), payload);
-				});
-			});
+			// Serialize the delete+repost steps so a burst typed in Discord is
+			// converted in the same order it was sent; earlier messages are never
+			// skipped or reordered.
+			repostInOrder(linked, channel, messageId, cleaned);
 		}
+	}
+
+	/**
+	 * Remembers a Discord message id so a gateway replay after a reconnect is
+	 * not relayed to game twice. Keeps the most recent 1000 ids.
+	 */
+	private boolean markSeen(String messageId) {
+		if (messageId == null || messageId.isBlank()) return true;
+		synchronized (seenDiscordIds) {
+			if (!seenDiscordIds.add(messageId)) return false;
+			if (seenDiscordIds.size() > 1000) {
+				java.util.Iterator<String> it = seenDiscordIds.iterator();
+				if (it.hasNext()) {
+					it.next();
+					it.remove();
+				}
+			}
+			return true;
+		}
+	}
+
+	/** Runs one delete+repost step after the previous one, preserving order. */
+	private void repostInOrder(String mcName, String channel, String messageId, String cleaned) {
+		synchronized (repostLock) {
+			repostChain = repostChain.exceptionally(error -> null)
+					.thenCompose(ignored -> deleteAndRepost(mcName, channel, messageId, cleaned));
+		}
+	}
+
+	/** Deletes the raw Discord message and reposts it through the player's webhook. */
+	private CompletableFuture<Void> deleteAndRepost(String mcName, String channel, String messageId,
+			String cleaned) {
+		return rest.deleteMessage(channel, messageId).thenCompose(deleted -> {
+			if (deleted == null) return CompletableFuture.completedFuture(null);
+			return ensureWebhook(mcName).thenCompose(webhook -> {
+				if (webhook == null) return CompletableFuture.completedFuture(null);
+				JsonObject payload = new JsonObject();
+				payload.addProperty("content", cleaned);
+				payload.addProperty("username", webhookUsername(mcName));
+				JsonObject mentions = new JsonObject();
+				mentions.add("parse", new JsonArray());
+				payload.add("allowed_mentions", mentions);
+				return rest.executeWebhook(webhook.id(), webhook.token(), payload)
+						.thenApply(result -> (Void) null);
+			});
+		});
 	}
 
 	/** True when the message carries files/images/stickers instead of plain text. */
