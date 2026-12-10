@@ -34,7 +34,7 @@ public final class HelpGui {
 
 	private static final List<String> NAMES = List.of(
 			"help", "wo", "main",
-			"m", "pay", "price", "sell", "buy", "ah",
+			"pay", "price", "sell", "buy", "ah",
 			"map", "claim", "home", "sethome", "delhome",
 			"mail", "tpa", "sb", "skin",
 			"worlds", "twhite", "timesmp");
@@ -78,18 +78,10 @@ public final class HelpGui {
 					List.of("/main"),
 					"วาร์ปกลับโลกหลัก (main) ณ ตำแหน่งเดิมของคุณ",
 					"ฟรี", "รอวาร์ป 5 วินาที", "/main", List.of("wo"));
-			case "bal" -> new CommandInfo("bal", "เศรษฐกิจ",
-					List.of("/bal", "/balance"),
-					"เช็คยอดเงินคงเหลือในกระเป๋าของคุณ",
-					"ฟรี", "ไม่มี", "/bal", List.of("pay"));
-			case "m" -> new CommandInfo("m", "เศรษฐกิจ",
-					List.of("/m", "/m <ชื่อผู้เล่น>"),
-					"ดูยอดเงินของตนเอง หรือของผู้เล่นคนอื่นตามชื่อ",
-					"ฟรี", "ไม่มี", "/m Steve", List.of("bal", "pay"));
 			case "pay" -> new CommandInfo("pay", "เศรษฐกิจ",
 					List.of("/pay <ชื่อผู้เล่น> <จำนวน>"),
 					"โอนเงินให้ผู้เล่นคนอื่น (ใส่ทศนิยมได้ 2 ตำแหน่ง)",
-					"ตามจำนวนที่โอน (ไม่มีค่าธรรมเนียม)", "ไม่มี", "/pay Steve 1000", List.of("bal"));
+					"ตามจำนวนที่โอน (ไม่มีค่าธรรมเนียม)", "ไม่มี", "/pay Steve 1000", List.of("sb"));
 			case "price" -> new CommandInfo("price", "เศรษฐกิจ",
 					List.of("/price"),
 					"ดูราคารับซื้อของเซิร์ฟเวอร์ แยกตามหมวดหมู่ (ถือไอเท็มในมือเพื่อดูรายละเอียดทันที)",
@@ -140,7 +132,7 @@ public final class HelpGui {
 			case "sb" -> new CommandInfo("sb", "สังคม & เดินทาง",
 					List.of("/sb", "/sb deaths", "/sb money", "/sb walked", "/sb sales"),
 					"กระดานคะแนน 4 หน้า: จำนวนการตาย, เงินคงเหลือ, ระยะเดิน, จำนวนชิ้นที่ขาย",
-					"ฟรี", "ไม่มี", "/sb walked", List.of("bal"));
+					"ฟรี", "ไม่มี", "/sb walked", List.of("pay"));
 			case "skin" -> new CommandInfo("skin", "สังคม & เดินทาง",
 					List.of("/skin url <ลิงก์ PNG> [steve|alex]", "/skin model steve|alex"),
 					"เปลี่ยนสกินจากลิงก์รูป PNG (ใน Discord ใช้ /skin url ได้เช่นกัน)",
@@ -198,12 +190,12 @@ public final class HelpGui {
 						Component.literal("§8[คลิก] ดูรายละเอียด /main"))));
 
 		// ---- zone 2: economy ----------------------------------------------
-		container.setItem(18, zoneButton(GuiButtons.COIN, "§6§lการเงิน §f(/bal, /pay)",
+		container.setItem(18, zoneButton(GuiButtons.COIN, "§6§lการเงิน §f(/pay)",
 				List.of(
-						Component.literal("§e/bal §7- เช็คยอดเงิน"),
 						Component.literal("§e/pay <ชื่อ> <จำนวน> §7- โอนเงิน"),
+						Component.literal("§7พิมพ์ §b/pay §7เพื่อเลือกชื่อผู้รับจากรายชื่อ"),
 						Component.literal("§7ตัวอย่าง: §b/pay Steve 1000"),
-						Component.literal("§8[คลิก] เช็คยอดเงิน"))));
+						Component.literal("§8[คลิก] ดูรายละเอียด /pay"))));
 		container.setItem(20, zoneButton(GuiButtons.TAG, "§e§lราคากลาง §f(/price)",
 				List.of(
 						Component.literal("§e/price §7- ดูราคารับซื้อแยกหมวด"),
@@ -321,7 +313,7 @@ public final class HelpGui {
 						case 10 -> openDetail(sp, "help", config);
 						case 12 -> runCommand(sp, "wo");
 						case 14 -> openDetail(sp, "main", config);
-						case 18 -> runCommand(sp, "m");
+						case 18 -> openDetail(sp, "pay", config);
 						case 20 -> runCommand(sp, "price");
 						case 22 -> runCommand(sp, "sell");
 						case 24 -> runCommand(sp, "buy");
