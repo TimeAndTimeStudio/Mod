@@ -108,23 +108,35 @@
 - lobby ถูก preload ตั้งแต่เปิดเซิร์ฟเวอร์และไม่ถูก auto-unload (`worldIdleUnloadSeconds=0`) — ความช้าที่เห็นส่วนใหญ่คือ client โหลด chunk ของแมพ
 - retry teleport (ข้อ 4.1) กันการเกิดบนฟ้า/ค้างระหว่างโหลด
 
-### 4.6 ปิด Nether และ End (main เท่านั้นที่เปิดได้)
+### 4.6 Nether และ End แยกตามโลก
 - **ไม่มีสวิตช์ใน `setting.json` แล้ว** — ไฟล์นั้นเหลือแค่ค่า backup
-- เซิร์ฟเวอร์มีเนเธอร์/เอนด์ **ชุดเดียว** → สวิตช์อยู่ที่ `world/world.json`:
+- **main world** ใช้เนเธอร์/เอนด์ **แบบ vanilla ที่แชร์ทั้งเซิร์ฟเวอร์** (`minecraft:the_nether` / `minecraft:the_end`)
+  สวิตช์อยู่ที่ `world/world.json`:
   ```json
   { "nether": false, "end": false }
   ```
-  คีย์ที่รองรับ: `nether` / `the_nether` / `allow_nether` และ `end` / `the_end` / `allow_end`
-- ค่าเริ่มต้น = **ปิด**; เปิดด้วย `true`
-- **เฉพาะ main world เท่านั้นที่เปิด/ปิดได้** ผ่าน `world/world.json`
-- **โลกอื่นทั้งหมด (lobby, find, โลกใหม่) = ปิดตาย ไม่มีเปิด** — `world.json` ของโลกนั้นไม่มีผลกับเรื่องนี้
+- **โลกที่มอดจัดการ (lobby, find, โลกใหม่) มีเนเธอร์/เอนด์ของตัวเองได้ แยกจาก main และแยกจากกัน**:
+  - เนเธอร์ของโลก `<ชื่อ>` = `timesmp:<ชื่อ>_nether`
+  - เอนด์ของโลก `<ชื่อ>` = `timesmp:<ชื่อ>_end`
+  - สวิตช์อยู่ที่ `world.json` ของโลกนั้น ๆ (เดียวกันกับ gamemode/random_spawn)
+  - เปิดแล้ว portal ในโลกนั้นจะพาไปมิติของโลกนั้น ไม่ปนกับ main หรือโลกอื่น
+  - ถ้าปิด (ค่าเริ่มต้น) = ประตูใช้ไม่ได้ (บล็อกเหมือนเดิม)
+- คีย์ที่รองรับใน `world.json`: `gamemode`, `random_spawn`, `random_spawn_radius`, `nether`, `end`
+  (เนเธอร์/เอนด์รับ `nether`/`the_nether`/`allow_nether` และ `end`/`the_end`/`allow_end`)
+- ค่าเริ่มต้น = **ปิดทุกโลก**
 - ออกจากเนเธอร์/เอนด์ผ่าน "ประตูออก" ได้เสมอ แม้ประตูเข้าปิดอยู่ (กันคนติดค้าง)
 - `PortalGate` + `PortalGateMixin` บล็อกเมื่อปิด:
   - Nether: จุดไฟ obsidian ด้วย flint & steel / fire charge ไม่ได้ + เดินเข้าประตูไม่ได้
   - End: ใส่ eye of ender ใน End Portal Frame ไม่ได้ + ผ่านประตู End ไม่ได้
   - `PortalGateMixin` ยกเลิก `Entity#setAsInsidePortal` ตั้งแต่ต้น → ประตูไม่เริ่มเปลี่ยนมิติเลย
   - ถ้าผู้เล่นหลุดเข้าไปได้ จะถูกเด้งกลับโลกต้นทางพร้อมข้อความ
-- ไฟล์ตั้งค่าที่ใช้จริง: **`world/world.json` ไฟล์เดียว** (ปัจจุบันปิดทั้งคู่)
+- การพาไปมิติทำผ่าน mixin ที่ `NetherPortalBlock#getPortalDestination` และ
+  `EndPortalBlock#getPortalDestination` (reuse logic สร้าง/ค้นประตูของ vanilla)
+- **ที่เก็บข้อมูล**: โลกที่มอดจัดการเป็น save เต็มในตัว (`worlds/<ชื่อ>/`) เนเธอร์/เอนด์ของโลกนั้น
+  เก็บใต้ `worlds/<ชื่อ>/dimensions/timesmp/<ชื่อ>_nether|_end`;
+  ถ้า save ที่ import มามี `dimensions/minecraft/the_nether` / `the_end` อยู่แล้ว จะใช้โฟลเดอร์นั้น
+  เพื่อคงภูมิประเทศเดิม
+- ไฟล์ตั้งค่า: main = `world/world.json`; โลกอื่น = `worlds/<ชื่อ>/world.json`
 
 ### 4.6.1 บ้านแยกตามมิติ (`/sethome`, `/home`)
 - บ้านของแต่ละผู้เล่นถูกเก็บ **แยกชุดตามมิติ**: main / nether / end (และโลกอื่น เช่น `find`) คนละชุด
@@ -155,8 +167,8 @@
 | สิ่ง | ตำแหน่ง |
 | :--- | :--- |
 | ตั้งค่า lobby/เวลา/อากาศ | `config/timesmp/timesmp.properties` |
-| เปิด/ปิด Nether/End (เฉพาะ main) | `world/world.json` (`nether`, `end`) |
-| โลกอื่น (lobby/find/ใหม่) | ปิด Nether/End ตายตัว ไม่มีสวิตช์ |
+| เปิด/ปิด Nether/End ของ main (vanilla shared) | `world/world.json` (`nether`, `end`) |
+| เปิด/ปิด Nether/End ของโลกอื่น (แยกมิติของตัวเอง) | `worlds/<ชื่อ>/world.json` (`nether`, `end`) |
 | ข้อมูลบ้าน (แยกตามมิติ) | `config/timesmp/homes.json` |
 | ค่า mobcap/spawn interval | `config/servercore/config.yml` |
 | โค้ดจัดการโลก/เวลา/mob | `src/main/java/studio/timeandtime/claimmap/world/WorldManager.java` |

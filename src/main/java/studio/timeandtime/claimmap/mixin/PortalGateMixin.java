@@ -11,9 +11,10 @@ import studio.timeandtime.claimmap.PortalGate;
 
 /**
  * Stops an entity from entering the Nether/The End when access is closed.
- * Only the main world can open them ({@code world/world.json}); every other
- * world is permanently closed. Leaving the Nether/End through the exit portal
- * is not blocked.
+ * The main world uses {@code world/world.json} and the vanilla shared
+ * dimensions; a managed world uses its own {@code world.json} and its own
+ * {@code timesmp:<name>_nether} / {@code timesmp:<name>_end} dimensions.
+ * Leaving the Nether/End through the exit portal is not blocked.
  *
  * <p>Cancelling at {@code HEAD} never sets the entity's portal processor, so
  * the transition timer never starts and no teleport happens. The decision is

@@ -54,6 +54,7 @@ import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.storage.DerivedLevelData;
 import net.minecraft.world.level.storage.LevelDataAndDimensions;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.storage.WorldData;
@@ -123,6 +124,7 @@ public final class WorldManager {
 	}
 	private final WorldScanner scanner = new WorldScanner();
 	private final Map<String, WorldDefinition> worlds = new LinkedHashMap<>();
+	private final Object dimensionLock = new Object();
 	private volatile MinecraftServer server;
 	private volatile Path directory;
 	private volatile LevelStorageSource storageSource;
@@ -178,7 +180,7 @@ public final class WorldManager {
 		if (level == null) return null;
 		synchronized (worlds) {
 			for (WorldDefinition def : worlds.values()) {
-				if (def.level() == level) {
+				if (def.level() == level || def.netherLevel() == level || def.endLevel() == level) {
 					WorldConfig cfg = def.config();
 					if (cfg == null) {
 						def.reloadConfig();
@@ -188,8 +190,26 @@ public final class WorldManager {
 				}
 			}
 		}
-		if (level.dimension() == Level.OVERWORLD) {
+		if (level.dimension() == Level.OVERWORLD
+				|| level.dimension() == Level.NETHER
+				|| level.dimension() == Level.END) {
 			return mainWorldConfig();
+		}
+		return null;
+	}
+
+	/**
+	 * The managed world that owns the given live level (overworld, own Nether or
+	 * own End), or {@code null} for the main/vanilla dimensions.
+	 */
+	public WorldDefinition definitionOf(Level level) {
+		if (level == null) return null;
+		synchronized (worlds) {
+			for (WorldDefinition def : worlds.values()) {
+				if (def.level() == level || def.netherLevel() == level || def.endLevel() == level) {
+					return def;
+				}
+			}
 		}
 		return null;
 	}
@@ -467,6 +487,8 @@ public final class WorldManager {
 				}
 				def.storageAccess = null;
 				def.level = null;
+				def.netherLevel = null;
+				def.endLevel = null;
 				def.state = WorldState.UNLOADED;
 			}
 		}
@@ -663,7 +685,7 @@ public final class WorldManager {
 		LevelStorageSource.LevelStorageAccess access = null;
 		try {
 			access = storageSource.createAccess("worlds/" + def.folderName());
-			WorldStoragePaths.markManaged(access);
+			WorldStoragePaths.markManaged(access, def.name());
 
 			Path datapacksDir = def.folder().resolve("datapacks");
 			if (!Files.exists(datapacksDir)) {
@@ -736,6 +758,25 @@ public final class WorldManager {
 			def.state = WorldState.LOADED;
 			def.lastEmptyTick = s.getTickCount();
 
+			// Per-world Nether/End. A managed world can own a separate pair
+			// (timesmp:<name>_nether / timesmp:<name>_end), enabled through its
+			// world.json. The main world keeps the vanilla shared dimensions.
+			try {
+				Registry<LevelStem> worldStems = loaded.dimensions().dimensions();
+				WorldConfig cfg = def.config;
+				if (cfg != null && cfg.netherEnabled()) {
+					def.netherLevel = createCustomLevel(def, access, data, seed, worldStems,
+							LevelStem.NETHER, def.netherKey(), true);
+				}
+				if (cfg != null && cfg.endEnabled()) {
+					def.endLevel = createCustomLevel(def, access, data, seed, worldStems,
+							LevelStem.END, def.endKey(), false);
+				}
+			} catch (Throwable e) {
+				LOGGER.error("[worlds] Could not create own Nether/End for {}: {}",
+						def.name(), e.getMessage(), e);
+			}
+
 			// Lobby world: no natural mob spawning and permanently morning.
 			if ("lobby".equalsIgnoreCase(def.name())) {
 				s.execute(() -> applyLobbyEnvironment(level));
@@ -774,6 +815,84 @@ public final class WorldManager {
 			}
 			LOGGER.error("[worlds] Failed to load {}: {}", def.name(), def.error, e);
 			throw new IllegalStateException("โหลดโลก " + def.name() + " ไม่สำเร็จ: " + def.error, e);
+		}
+	}
+
+	/**
+	 * Creates one of a managed world's own dimensions (Nether or End) on the
+	 * world's storage session. The world's own {@link LevelStem} is used when
+	 * available (so an imported save keeps its generator settings), otherwise
+	 * the server's vanilla stem is used.
+	 */
+	private ServerLevel createCustomLevel(WorldDefinition def, LevelStorageSource.LevelStorageAccess access,
+			WorldData data, long seed, Registry<LevelStem> worldStems,
+			ResourceKey<LevelStem> stemKey, ResourceKey<Level> dimensionKey, boolean nether) {
+		MinecraftServer s = server;
+		LevelStem stem = worldStems == null ? null : worldStems.getValue(stemKey);
+		if (stem == null) {
+			Registry<LevelStem> serverStems = s.registryAccess().lookupOrThrow(Registries.LEVEL_STEM);
+			stem = serverStems.getValue(stemKey);
+		}
+		if (stem == null) {
+			throw new IllegalStateException("ไม่พบ LevelStem " + stemKey.identifier());
+		}
+		ServerLevel level = new ServerLevel(s, ((ServerLevelsAccessor) s).claimmap$executor(), access,
+				new DerivedLevelData(data, data.overworldData()), dimensionKey, stem, false, seed,
+				List.of(), false);
+		((ServerLevelsAccessor) s).claimmap$levels().put(dimensionKey, level);
+		try {
+			level.getWorldBorder().setAbsoluteMaxSize(s.getAbsoluteMaxWorldSize());
+			s.getPlayerList().addWorldborderListener(level);
+		} catch (Throwable e) {
+			LOGGER.warn("[worlds] Could not attach world border for {}: {}",
+					dimensionKey.identifier(), e.getMessage());
+		}
+		LOGGER.info("[worlds] Created {} dimension {} for {}", nether ? "Nether" : "End",
+				dimensionKey.identifier(), def.name());
+		return level;
+	}
+
+	/**
+	 * Lazily creates the world's own Nether level when its config allows it but
+	 * the level has not been created yet (for example after editing world.json
+	 * without unloading the world).
+	 */
+	public boolean ensureNether(WorldDefinition def) {
+		if (def == null) return false;
+		if (def.netherLevel != null) return true;
+		WorldConfig cfg = def.config();
+		if (cfg == null || !cfg.netherEnabled() || !def.loaded()) return false;
+		synchronized (dimensionLock) {
+			if (def.netherLevel != null) return true;
+			if (def.level == null || def.storageAccess == null || def.worldData == null) return false;
+			try {
+				def.netherLevel = createCustomLevel(def, def.storageAccess, def.worldData,
+						def.level.getSeed(), null, LevelStem.NETHER, def.netherKey(), true);
+				return true;
+			} catch (Throwable e) {
+				LOGGER.error("[worlds] Could not create Nether for {}: {}", def.name(), e.getMessage(), e);
+				return false;
+			}
+		}
+	}
+
+	/** Lazily creates the world's own End level (see {@link #ensureNether}). */
+	public boolean ensureEnd(WorldDefinition def) {
+		if (def == null) return false;
+		if (def.endLevel != null) return true;
+		WorldConfig cfg = def.config();
+		if (cfg == null || !cfg.endEnabled() || !def.loaded()) return false;
+		synchronized (dimensionLock) {
+			if (def.endLevel != null) return true;
+			if (def.level == null || def.storageAccess == null || def.worldData == null) return false;
+			try {
+				def.endLevel = createCustomLevel(def, def.storageAccess, def.worldData,
+						def.level.getSeed(), null, LevelStem.END, def.endKey(), false);
+				return true;
+			} catch (Throwable e) {
+				LOGGER.error("[worlds] Could not create End for {}: {}", def.name(), e.getMessage(), e);
+				return false;
+			}
 		}
 	}
 
@@ -1081,12 +1200,18 @@ public final class WorldManager {
 		if (!def.loaded()) return;
 		ServerLevel level = def.level;
 		if (level == null) return;
-		if (!level.players().isEmpty()) {
+		if (!level.players().isEmpty()
+				|| (def.netherLevel != null && !def.netherLevel.players().isEmpty())
+				|| (def.endLevel != null && !def.endLevel.players().isEmpty())) {
 			throw new IllegalStateException("ยังมีผู้เล่นอยู่ในโลกนี้");
 		}
 		def.state = WorldState.UNLOADING;
 		try {
 			level.save(null, true, false);
+			unloadCustomLevel(def.netherLevel, def.netherKey());
+			unloadCustomLevel(def.endLevel, def.endKey());
+			def.netherLevel = null;
+			def.endLevel = null;
 			if (def.worldData != null && def.storageAccess != null) {
 				def.storageAccess.saveDataTag(def.worldData, null);
 			}
@@ -1106,6 +1231,18 @@ public final class WorldManager {
 			def.error = "ปิดโลกไม่สำเร็จ: " + e.getMessage();
 			LOGGER.error("[worlds] Failed to unload {}", def.name(), e);
 			throw new IllegalStateException(def.error, e);
+		}
+	}
+
+	/** Saves and removes one of a managed world's own Nether/End levels. */
+	private void unloadCustomLevel(ServerLevel level, ResourceKey<Level> key) {
+		if (level == null) return;
+		try {
+			level.save(null, true, false);
+			((ServerLevelsAccessor) server).claimmap$levels().remove(key, level);
+			level.close();
+		} catch (Exception e) {
+			LOGGER.warn("[worlds] Could not close dimension {}: {}", key.identifier(), e.getMessage());
 		}
 	}
 

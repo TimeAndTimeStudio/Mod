@@ -32,6 +32,8 @@ public final class WorldDefinition {
 	private final String folderName;
 	private final Path folder;
 	private final ResourceKey<Level> dimensionKey;
+	private final ResourceKey<Level> netherKey;
+	private final ResourceKey<Level> endKey;
 
 	volatile WorldState state = WorldState.DISCOVERED;
 	volatile String error;
@@ -40,6 +42,8 @@ public final class WorldDefinition {
 	volatile String commandConflict;
 	volatile long lastEmptyTick;
 	volatile ServerLevel level;
+	volatile ServerLevel netherLevel;
+	volatile ServerLevel endLevel;
 	volatile LevelStorageSource.LevelStorageAccess storageAccess;
 	volatile WorldData worldData;
 	volatile WorldConfig config;
@@ -54,6 +58,8 @@ public final class WorldDefinition {
 		this.folderName = folderName;
 		this.folder = folder;
 		this.dimensionKey = dimensionKey;
+		this.netherKey = PortalRouting.netherKey(name);
+		this.endKey = PortalRouting.endKey(name);
 		this.positionsFile = folder.resolve(".saved_positions.json");
 		loadSavedPositions();
 	}
@@ -165,6 +171,14 @@ public final class WorldDefinition {
 		return dimensionKey;
 	}
 
+	public ResourceKey<Level> netherKey() {
+		return netherKey;
+	}
+
+	public ResourceKey<Level> endKey() {
+		return endKey;
+	}
+
 	public WorldState state() {
 		return state;
 	}
@@ -187,6 +201,16 @@ public final class WorldDefinition {
 
 	public ServerLevel level() {
 		return level;
+	}
+
+	/** The world's own Nether dimension, or {@code null} when closed/not loaded. */
+	public ServerLevel netherLevel() {
+		return netherLevel;
+	}
+
+	/** The world's own End dimension, or {@code null} when closed/not loaded. */
+	public ServerLevel endLevel() {
+		return endLevel;
 	}
 
 	public WorldConfig config() {

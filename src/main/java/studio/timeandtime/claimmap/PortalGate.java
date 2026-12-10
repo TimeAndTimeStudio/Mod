@@ -21,21 +21,25 @@ import net.minecraft.world.level.block.NetherPortalBlock;
 import net.minecraft.world.level.block.Portal;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import studio.timeandtime.claimmap.world.PortalRouting;
 import studio.timeandtime.claimmap.world.WorldConfig;
+import studio.timeandtime.claimmap.world.WorldDefinition;
 import studio.timeandtime.claimmap.world.WorldManager;
 
 /**
- * Enforces Nether/The End access.
- * <p><b>Main world only</b> can open them, via {@code world/world.json}
+ * Enforces Nether/The End access per world.
+ * <p>The main overworld uses the vanilla shared {@code minecraft:the_nether}
+ * / {@code minecraft:the_end}, switched by {@code world/world.json}
  * ({@code "nether": true} / {@code "end": true}, see {@link WorldConfig}).
- * <b>Every other world</b> (lobby, find, future worlds) is permanently closed —
- * their {@code world.json} does not matter for this. Default is <b>closed</b>.
- * <p>If Nether is closed in the current world:
+ * A managed world can own a separate pair of dimensions
+ * ({@code timesmp:<name>_nether} / {@code timesmp:<name>_end}) switched by its
+ * own {@code world.json}. Default is <b>closed</b> everywhere.
+ * <p>If Nether is closed in a world:
  * <ul>
  *   <li>Cannot ignite obsidian with flint and steel / fire charge</li>
  *   <li>Nether portals do not transport players (entering)</li>
  * </ul>
- * <p>If The End is closed in the current world:
+ * <p>If The End is closed in a world:
  * <ul>
  *   <li>Cannot insert eye of ender into end portal frame</li>
  *   <li>End portals do not transport players (entering)</li>
@@ -63,17 +67,16 @@ public final class PortalGate {
 		// 1. Block igniting obsidian or placing fire adjacent to obsidian if Nether is disabled
 		UseBlockCallback.EVENT.register(this::onUseBlock);
 
-		// 2. Block portal teleportation when the shared Nether/End master switch
-		//    (main world's world/world.json) is closed. The mixin already stops
-		//    the transition; this listener is a safety net for anything that
-		//    changes dimension without a portal.
+		// 2. Safety net for dimension changes that bypass the portal block.
+		//    Each world decides for itself: the main world uses world/world.json,
+		//    a managed world uses its own world.json (and its own dimension).
 		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) -> {
 			var destDim = destination.dimension();
-			if (destDim == Level.NETHER && netherBlocked(origin)) {
-				player.sendSystemMessage(Component.literal("§c[!] มิติเนเธอร์ (The Nether) ยังไม่เปิดให้บริการในขณะนี้"));
+			if (PortalRouting.isNetherDimension(destDim) && netherBlocked(origin)) {
+				player.sendSystemMessage(Component.literal("§c[!] มิติเนเธอร์ (The Nether) ยังไม่เปิดให้บริการในโลกนี้"));
 				returnPlayer(player, origin, destination);
-			} else if (destDim == Level.END && endBlocked(origin)) {
-				player.sendSystemMessage(Component.literal("§c[!] มิติแดนเดอะเอนด์ (The End) ยังไม่เปิดให้บริการในขณะนี้"));
+			} else if (PortalRouting.isEndDimension(destDim) && endBlocked(origin)) {
+				player.sendSystemMessage(Component.literal("§c[!] มิติแดนเดอะเอนด์ (The End) ยังไม่เปิดให้บริการในโลกนี้"));
 				returnPlayer(player, origin, destination);
 			}
 		});
@@ -106,29 +109,47 @@ public final class PortalGate {
 	}
 
 	/**
-	 * Only the main world can open the Nether. Every other world (lobby,
-	 * find, future worlds) is closed permanently. Passing through the exit
-	 * portal inside the Nether is never blocked, so players can always return.
+	 * Whether a Nether portal in {@code level} must be blocked.
+	 * <ul>
+	 *   <li>Inside the Nether (vanilla or a world's own): never blocked — this
+	 *       is the exit portal, players must always be able to leave.</li>
+	 *   <li>Main overworld: follows {@code world/world.json}.</li>
+	 *   <li>A managed world: follows its own {@code world.json} and needs its
+	 *       own {@code timesmp:<name>_nether} dimension.</li>
+	 *   <li>Unknown dimension: closed.</li>
+	 * </ul>
 	 */
 	private boolean netherBlocked(Level level) {
-		if (level.dimension() == Level.NETHER) return false;
-		if (level.dimension() != Level.OVERWORLD) return true;
-		WorldConfig cfg = masterConfig();
-		return cfg != null && !cfg.netherEnabled();
+		if (level.dimension() == Level.NETHER || PortalRouting.isCustomNether(level.dimension())) return false;
+		if (level.dimension() == Level.OVERWORLD) {
+			WorldConfig cfg = masterConfig();
+			return cfg != null && !cfg.netherEnabled();
+		}
+		WorldDefinition def = worldManager == null ? null : worldManager.definitionOf(level);
+		if (def == null) return true;
+		WorldConfig cfg = def.config();
+		if (cfg == null || !cfg.netherEnabled()) return true;
+		return !worldManager.ensureNether(def);
 	}
 
 	/**
-	 * Only the main world can open The End. Every other world is closed
-	 * permanently. The exit portal inside The End is never blocked.
+	 * Whether an End portal in {@code level} must be blocked. Same rules as
+	 * {@link #netherBlocked(Level)}; the End exit portal is never blocked.
 	 */
 	private boolean endBlocked(Level level) {
-		if (level.dimension() == Level.END) return false;
-		if (level.dimension() != Level.OVERWORLD) return true;
-		WorldConfig cfg = masterConfig();
-		return cfg != null && !cfg.endEnabled();
+		if (level.dimension() == Level.END || PortalRouting.isCustomEnd(level.dimension())) return false;
+		if (level.dimension() == Level.OVERWORLD) {
+			WorldConfig cfg = masterConfig();
+			return cfg != null && !cfg.endEnabled();
+		}
+		WorldDefinition def = worldManager == null ? null : worldManager.definitionOf(level);
+		if (def == null) return true;
+		WorldConfig cfg = def.config();
+		if (cfg == null || !cfg.endEnabled()) return true;
+		return !worldManager.ensureEnd(def);
 	}
 
-	/** Master switch lives in the main world's {@code world/world.json}. */
+	/** Master switch for the main world lives in {@code world/world.json}. */
 	private WorldConfig masterConfig() {
 		return worldManager == null ? null : worldManager.mainWorldConfig();
 	}
