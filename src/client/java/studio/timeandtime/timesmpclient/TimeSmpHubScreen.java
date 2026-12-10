@@ -57,6 +57,11 @@ public final class TimeSmpHubScreen extends Screen {
 		this.addRenderableWidget(Button.builder(Component.literal("§eAH $"), btn -> {
 			TimeSmpClient.openScreen(this.minecraft, new QuickSellAhScreen(this, true));
 		}).bounds(right, r4, bw, bh).build());
+
+		// Row 5: Map — full-width, mirroring the TML Android SMP hub, runs /map.
+		int r5 = r4 + bh + gapY;
+		int fullW = (right + bw) - left;
+		addCmd(left, r5, fullW, bh, "§aMap", "map");
 	}
 
 	private void addCmd(int x, int y, int w, int h, String label, String command) {
