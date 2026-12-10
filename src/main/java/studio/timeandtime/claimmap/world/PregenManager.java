@@ -295,31 +295,119 @@ public class PregenManager {
 		}
 	}
 
+	/** Resolves a pregen target name to the live level, or {@code null}. */
 	public ServerLevel findLevel(MinecraftServer server, String worldName) {
-		if ("main".equalsIgnoreCase(worldName) || "overworld".equalsIgnoreCase(worldName)) {
+		if (server == null || worldName == null || worldName.isBlank()) return null;
+		String spec = worldName.trim();
+		if ("main".equalsIgnoreCase(spec) || "overworld".equalsIgnoreCase(spec)) {
 			return server.overworld();
 		}
+		// Full identifier (timesmp:find_nether) or bare dimension path (find_nether).
+		String path = spec.contains(":") ? spec.substring(spec.indexOf(':') + 1) : spec;
 		for (ServerLevel lvl : server.getAllLevels()) {
-			String path = lvl.dimension().identifier().getPath();
-			if (path.equalsIgnoreCase(worldName)) {
+			String id = lvl.dimension().identifier().toString();
+			if (id.equalsIgnoreCase(spec) || lvl.dimension().identifier().getPath().equalsIgnoreCase(path)) {
 				return lvl;
 			}
 		}
 		return null;
 	}
 
+	/**
+	 * The on-disk chunk folder for a level, used to skip chunks that already
+	 * exist. The main overworld, its {@code DIM-1}/{@code DIM1} and the shared
+	 * dimensions live under the main world folder; a managed world keeps its
+	 * overworld and its own Nether/End under {@code worlds/<name>}.
+	 */
 	public File getDimensionDirectory(MinecraftServer server, ServerLevel level) {
-		File root = server.getWorldPath(LevelResource.ROOT).toFile();
-		String path = level.dimension().identifier().getPath();
-		if ("overworld".equals(path) || level == server.overworld()) {
-			return root;
-		} else if ("the_nether".equals(path)) {
-			return new File(root, "DIM-1");
-		} else if ("the_end".equals(path)) {
-			return new File(root, "DIM1");
-		} else {
-			return new File(new File(root, "dimensions"), level.dimension().identifier().getNamespace() + "/" + path);
+		net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> key = level.dimension();
+		String namespace = key.identifier().getNamespace();
+		String path = key.identifier().getPath();
+		File mainRoot = server.getWorldPath(LevelResource.ROOT).toFile();
+		if (level == server.overworld() || key.equals(net.minecraft.world.level.Level.OVERWORLD)) {
+			File modern = new File(mainRoot, "dimensions/minecraft/overworld");
+			return modern.isDirectory() ? modern : mainRoot;
 		}
+		if (key.equals(net.minecraft.world.level.Level.NETHER)) {
+			File modern = new File(mainRoot, "dimensions/minecraft/the_nether");
+			return modern.isDirectory() ? modern : new File(mainRoot, "DIM-1");
+		}
+		if (key.equals(net.minecraft.world.level.Level.END)) {
+			File modern = new File(mainRoot, "dimensions/minecraft/the_end");
+			return modern.isDirectory() ? modern : new File(mainRoot, "DIM1");
+		}
+		if (PortalRouting.NAMESPACE.equals(namespace)) {
+			File worldFolder = managedWorldFolder(server, level, path);
+			if (worldFolder != null) {
+				if (path.endsWith(PortalRouting.NETHER_SUFFIX)) {
+					File bundled = new File(worldFolder, "dimensions/minecraft/the_nether");
+					return bundled.isDirectory() ? bundled
+							: new File(worldFolder, "dimensions/timesmp/" + path);
+				}
+				if (path.endsWith(PortalRouting.END_SUFFIX)) {
+					File bundled = new File(worldFolder, "dimensions/minecraft/the_end");
+					return bundled.isDirectory() ? bundled
+							: new File(worldFolder, "dimensions/timesmp/" + path);
+				}
+				File modernOverworld = new File(worldFolder, "dimensions/minecraft/overworld");
+				return modernOverworld.isDirectory() ? modernOverworld : worldFolder;
+			}
+		}
+		return new File(new File(mainRoot, "dimensions"), namespace + "/" + path);
+	}
+
+	/** The folder of the managed world that owns {@code level}, or a best guess. */
+	private File managedWorldFolder(MinecraftServer server, ServerLevel level, String path) {
+		String worldName = stripDimensionSuffix(path);
+		try {
+			studio.timeandtime.claimmap.world.WorldManager worldManager =
+					studio.timeandtime.claimmap.ClaimMap.instance() == null ? null
+							: studio.timeandtime.claimmap.ClaimMap.instance().worldManager();
+			if (worldManager != null) {
+				WorldDefinition def = worldManager.definitionOf(level);
+				if (def != null) return def.folder().toFile();
+				String configured = worldManager.directory();
+				if (configured != null && !configured.isBlank()) {
+					File dir = new File(configured);
+					if (!dir.isAbsolute()) {
+						dir = new File(server.getWorldPath(LevelResource.ROOT).toFile().getParentFile(), configured);
+					}
+					return new File(dir, worldName);
+				}
+			}
+		} catch (Throwable ignored) {
+			// Fall through to the default worlds/ folder below.
+		}
+		File mainRoot = server.getWorldPath(LevelResource.ROOT).toFile();
+		return new File(new File(mainRoot.getParentFile(), "worlds"), worldName);
+	}
+
+	private static String stripDimensionSuffix(String path) {
+		if (path.endsWith(PortalRouting.NETHER_SUFFIX)) {
+			return path.substring(0, path.length() - PortalRouting.NETHER_SUFFIX.length());
+		}
+		if (path.endsWith(PortalRouting.END_SUFFIX)) {
+			return path.substring(0, path.length() - PortalRouting.END_SUFFIX.length());
+		}
+		return path;
+	}
+
+	/**
+	 * The pregen target name for a world and one of its dimensions:
+	 * {@code main} + {@code nether} → {@code the_nether}, {@code find} +
+	 * {@code end} → {@code find_end}, {@code find} + {@code overworld} →
+	 * {@code find}.
+	 */
+	public static String dimensionSpec(String baseWorld, String kind) {
+		String base = baseWorld == null ? "main" : baseWorld.trim();
+		boolean main = "main".equalsIgnoreCase(base) || "overworld".equalsIgnoreCase(base);
+		if ("nether".equalsIgnoreCase(kind)) {
+			return main ? "the_nether" : base + PortalRouting.NETHER_SUFFIX;
+		}
+		if ("end".equalsIgnoreCase(kind)) {
+			return main ? "the_end" : base + PortalRouting.END_SUFFIX;
+		}
+		return main ? "main" : base;
 	}
 
 	private File getSaveFile(String worldName) {
