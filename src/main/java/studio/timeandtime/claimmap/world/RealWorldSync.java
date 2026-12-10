@@ -65,6 +65,8 @@ public final class RealWorldSync {
 	private volatile long weatherCheckCount;
 	private volatile long lastWeatherCheckAt;
 	private final java.util.Deque<long[]> weatherHistory = new java.util.ArrayDeque<>();
+	private final java.nio.file.Path weatherHistoryFile;
+	private static final long RETENTION_MS = 30L * 86_400_000L;
 
 	private ScheduledExecutorService executor;
 	private boolean timeFailureLogged;
@@ -73,6 +75,8 @@ public final class RealWorldSync {
 	public RealWorldSync(ClaimMapConfig config) {
 		this.config = config;
 		this.zone = resolveZone(config.lobbyTimeZone);
+		this.weatherHistoryFile = config.dataDir().resolve("weather-history.jsonl");
+		loadWeatherHistory();
 	}
 
 	private static ZoneId resolveZone(String raw) {
@@ -150,6 +154,62 @@ public final class RealWorldSync {
 		return root.toString();
 	}
 
+	public String weatherCsv() {
+		StringBuilder sb = new StringBuilder(256);
+		sb.append("time,level,label,wmo_code\n");
+		var fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(zone);
+		synchronized (weatherHistory) {
+			for (long[] s : weatherHistory) {
+				String lbl = s[1] == 2 ? "ฝนตกหนัก" : (s[1] == 1 ? "ฝนตกเบา" : "ไม่ตก");
+				sb.append(fmt.format(Instant.ofEpochMilli(s[0]))).append(',')
+						.append(s[1]).append(',')
+						.append(lbl).append(',')
+						.append(s[2]).append('\n');
+			}
+		}
+		return sb.toString();
+	}
+
+	private void pruneWeatherHistoryLocked(long nowMs) {
+		long cutoff = nowMs - RETENTION_MS;
+		while (!weatherHistory.isEmpty() && weatherHistory.peekFirst()[0] < cutoff) {
+			weatherHistory.removeFirst();
+		}
+	}
+
+	private void loadWeatherHistory() {
+		if (!java.nio.file.Files.exists(weatherHistoryFile)) return;
+		long cutoff = System.currentTimeMillis() - RETENTION_MS;
+		try (var br = java.nio.file.Files.newBufferedReader(weatherHistoryFile, java.nio.charset.StandardCharsets.UTF_8)) {
+			String line;
+			while ((line = br.readLine()) != null) {
+				if (line.isBlank()) continue;
+				try {
+					JsonObject o = JsonParser.parseString(line).getAsJsonObject();
+					long t = o.get("t").getAsLong();
+					if (t < cutoff) continue;
+					long lv = o.get("level").getAsLong();
+					long code = o.has("code") ? o.get("code").getAsLong() : -1L;
+					weatherHistory.addLast(new long[]{t, lv, code});
+					weatherCheckCount++;
+					lastWeatherCheckAt = t;
+				} catch (RuntimeException ignored) {
+				}
+			}
+		} catch (java.io.IOException ignored) {
+		}
+	}
+
+	private void appendWeatherHistory(long[] sample) {
+		try {
+			java.nio.file.Files.createDirectories(weatherHistoryFile.getParent());
+			String row = "{\"t\":" + sample[0] + ",\"level\":" + sample[1] + ",\"code\":" + sample[2] + "}\n";
+			java.nio.file.Files.writeString(weatherHistoryFile, row, java.nio.charset.StandardCharsets.UTF_8,
+					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+		} catch (java.io.IOException ignored) {
+		}
+	}
+
 	/** Starts the background pollers. Safe to call more than once. */
 	public synchronized void start() {
 		if (executor != null) return;
@@ -221,10 +281,12 @@ public final class RealWorldSync {
 			weatherKnown = true;
 			weatherFailureLogged = false;
 			int level = mapped == Weather.CLEAR ? 0 : (mapped == Weather.RAIN ? 1 : 2);
+			long[] sample = new long[]{lastWeatherCheckAt, level, code};
 			synchronized (weatherHistory) {
-				weatherHistory.addLast(new long[]{lastWeatherCheckAt, level, code});
-				while (weatherHistory.size() > 500) weatherHistory.removeFirst();
+				weatherHistory.addLast(sample);
+				pruneWeatherHistoryLocked(lastWeatherCheckAt);
 			}
+			appendWeatherHistory(sample);
 			if (previous != code) {
 				LOGGER.info("[realworld] Weather at {},{}: code {} -> {}",
 						config.lobbyWeatherLatitude, config.lobbyWeatherLongitude, code, mapped);

@@ -151,7 +151,10 @@
       <div class="chart"><h3>Power (W, estimated)</h3><canvas class="chart-canvas" id="c-power"></canvas></div>
       <div class="chart wide"><h3>Players per world</h3><canvas class="chart-canvas" id="c-worlds"></canvas></div>
       <div class="chart wide">
-        <h3>สภาพอากาศ Lobby (ยิงเช็คแล้ว <span id="w-checks">0</span> รอบ &middot; ล่าสุด: <span id="w-now">-</span>)</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <h3>สภาพอากาศ Lobby (ยิงเช็คแล้ว <span id="w-checks">0</span> รอบ &middot; ล่าสุด: <span id="w-now">-</span>)</h3>
+          <a class="btn" id="export-weather" download>Export CSV</a>
+        </div>
         <canvas class="chart-canvas" id="c-weather"></canvas>
       </div>
     </div>

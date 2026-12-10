@@ -342,6 +342,11 @@
       en.href = withToken("/api/energy.csv");
       en.setAttribute("download", "timesmp-energy.csv");
     }
+    var wt = $("export-weather");
+    if (wt) {
+      wt.href = withToken("/api/weather.csv");
+      wt.setAttribute("download", "timesmp-weather-30d.csv");
+    }
     var rs = $("export-resources");
     if (rs) {
       rs.href = withToken("/api/resources-history.csv?range=30d");
