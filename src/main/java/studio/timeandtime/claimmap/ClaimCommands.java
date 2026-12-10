@@ -974,7 +974,7 @@ public final class ClaimCommands {
 		ServerPlayer player = src.getPlayer();
 		if (player == null) return 0;
 		if (!RegionManager.isClaimableWorld(player.level())) {
-			player.sendSystemMessage(Component.literal("§cระบบแผนที่เรดาร์และเขตที่ดินเปิดใช้งานเฉพาะในโลกหลัก เนเธอร์ และ The End เท่านั้น"));
+			player.sendSystemMessage(Component.literal("§c[Time SMP] §7ระบบแผนที่เรดาร์และเขตที่ดินใช้ได้เฉพาะในโลก §fmain §7, §fนรกใน main §7และ §fthe end ใน main §7เท่านั้น"));
 			return 0;
 		}
 		int cx = Math.floorDiv(player.getBlockX(), config.cellSize);
@@ -1107,7 +1107,7 @@ public final class ClaimCommands {
 		ServerPlayer player = src.getPlayer();
 		if (player == null) return 0;
 		if (!RegionManager.isClaimableWorld(player.level())) {
-			player.sendSystemMessage(Component.literal("§cระบบเขตที่ดินเปิดใช้งานเฉพาะในโลกหลัก เนเธอร์ และ The End เท่านั้น"));
+			player.sendSystemMessage(Component.literal("§c[Time SMP] §7ระบบเขตที่ดินใช้ได้เฉพาะในโลก §fmain §7, §fนรกใน main §7และ §fthe end ใน main §7เท่านั้น"));
 			return 0;
 		}
 		int bx = player.getBlockX();
@@ -1289,7 +1289,7 @@ public final class ClaimCommands {
 		ServerPlayer player = src.getPlayer();
 		if (player == null) return 0;
 		if (!RegionManager.isClaimableWorld(player.level())) {
-			player.sendSystemMessage(Component.literal("§cระบบจองและซื้อเขตที่ดินเปิดใช้งานเฉพาะในโลกหลัก เนเธอร์ และ The End เท่านั้น"));
+			player.sendSystemMessage(Component.literal("§c[Time SMP] §7ระบบจองและซื้อเขตที่ดินใช้ได้เฉพาะในโลก §fmain §7, §fนรกใน main §7และ §fthe end ใน main §7เท่านั้น"));
 			return 0;
 		}
 		if (player.level().dimension() == net.minecraft.world.level.Level.END
@@ -1360,7 +1360,7 @@ public final class ClaimCommands {
 		ServerPlayer player = src.getPlayer();
 		if (player == null) return 0;
 		if (!RegionManager.isClaimableWorld(player.level())) {
-			player.sendSystemMessage(Component.literal("§cระบบเขตที่ดินเปิดใช้งานเฉพาะในโลกหลัก เนเธอร์ และ The End เท่านั้น"));
+			player.sendSystemMessage(Component.literal("§c[Time SMP] §7ระบบเขตที่ดินใช้ได้เฉพาะในโลก §fmain §7, §fนรกใน main §7และ §fthe end ใน main §7เท่านั้น"));
 			return 0;
 		}
 		String id = regions.cellIdAt(player.level(), player.getBlockX(), player.getBlockZ());
@@ -1382,7 +1382,7 @@ public final class ClaimCommands {
 		ServerPlayer player = src.getPlayer();
 		if (player == null) return 0;
 		if (!RegionManager.isClaimableWorld(player.level())) {
-			player.sendSystemMessage(Component.literal("§cระบบเขตที่ดินเปิดใช้งานเฉพาะในโลกหลัก เนเธอร์ และ The End เท่านั้น"));
+			player.sendSystemMessage(Component.literal("§c[Time SMP] §7ระบบเขตที่ดินใช้ได้เฉพาะในโลก §fmain §7, §fนรกใน main §7และ §fthe end ใน main §7เท่านั้น"));
 			return 0;
 		}
 		int bx = player.getBlockX();
@@ -1423,7 +1423,7 @@ public final class ClaimCommands {
 		ServerPlayer player = src.getPlayer();
 		if (player == null) return 0;
 		if (!RegionManager.isClaimableWorld(player.level())) {
-			player.sendSystemMessage(Component.literal("§cระบบเขตที่ดินเปิดใช้งานเฉพาะในโลกหลัก เนเธอร์ และ The End เท่านั้น"));
+			player.sendSystemMessage(Component.literal("§c[Time SMP] §7ระบบเขตที่ดินใช้ได้เฉพาะในโลก §fmain §7, §fนรกใน main §7และ §fthe end ใน main §7เท่านั้น"));
 			return 0;
 		}
 		int bx = player.getBlockX();
@@ -1466,7 +1466,7 @@ public final class ClaimCommands {
 		ServerPlayer player = src.getPlayer();
 		if (player == null) return 0;
 		if (!RegionManager.isClaimableWorld(player.level())) {
-			player.sendSystemMessage(Component.literal("§cระบบเขตที่ดินเปิดใช้งานเฉพาะในโลกหลัก เนเธอร์ และ The End เท่านั้น"));
+			player.sendSystemMessage(Component.literal("§c[Time SMP] §7ระบบเขตที่ดินใช้ได้เฉพาะในโลก §fmain §7, §fนรกใน main §7และ §fthe end ใน main §7เท่านั้น"));
 			return 0;
 		}
 		int bx = player.getBlockX();

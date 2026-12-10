@@ -26,7 +26,7 @@ public final class ClaimMapGui {
 	public static void open(ServerPlayer player, RegionManager regions, ClaimMapConfig config,
 							EconomyManager economy, int centerCx, int centerCz) {
 		if (!RegionManager.isClaimableWorld(player.level())) {
-			player.sendSystemMessage(Component.literal("§cระบบแผนที่เรดาร์และเขตที่ดินเปิดใช้งานเฉพาะในโลกหลัก เนเธอร์ และ The End เท่านั้น"));
+			player.sendSystemMessage(Component.literal("§c[Time SMP] §7ระบบแผนที่เรดาร์และเขตที่ดินใช้ได้เฉพาะในโลก §fmain §7, §fนรกใน main §7และ §fthe end ใน main §7เท่านั้น"));
 			return;
 		}
 		int playerCx = Math.floorDiv(player.getBlockX(), config.cellSize);

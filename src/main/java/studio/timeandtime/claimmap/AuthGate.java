@@ -308,8 +308,6 @@ public final class AuthGate {
 				}
 			});
 		}
-		player.sendSystemMessage(Component.literal("เข้าสู่ระบบสำเร็จ ยินดีต้อนรับ!"));
-		player.sendSystemMessage(Component.literal("ยอดเงิน: " + Money.format(economy.balance(uuid)) + " " + config.currencyName));
 	}
 
 	// ---- dialog -------------------------------------------------------------
