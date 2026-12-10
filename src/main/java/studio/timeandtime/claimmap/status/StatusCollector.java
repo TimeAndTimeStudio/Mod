@@ -48,6 +48,7 @@ public final class StatusCollector {
 	private volatile StatusSnapshot snapshot;
 	private volatile String statusJson = "{}";
 	private volatile boolean paused;
+	private volatile long lastTickMs;
 	private ScheduledExecutorService pauseWatch;
 
 	private volatile long startedAtMs;
@@ -100,25 +101,50 @@ public final class StatusCollector {
 		MinecraftServer srv = server;
 		StatusSnapshot cur = snapshot;
 		if (srv == null || cur == null) return;
-		boolean nowPaused = srv.isPaused();
+		long now = System.currentTimeMillis();
+		boolean nowPaused = pausedNow(srv, now);
 		if (!nowPaused) {
 			// A real tick will rebuild the full snapshot with fresh numbers; all we
 			// need to do here is clear the flag so the UI shows "Live" again.
-			paused = false;
+			if (paused) {
+				paused = false;
+				statusJson = StatusJson.status(rebuild(cur, cur.server().uptimeSec(), false, now));
+			}
 			return;
 		}
 		paused = true;
-		long now = System.currentTimeMillis();
 		long uptime = Math.max(cur.server().uptimeSec(), Math.max(0, (now - startedAtMs) / 1000L));
-		StatusSnapshot.ServerInfo old = cur.server();
-		StatusSnapshot.ServerInfo info = new StatusSnapshot.ServerInfo(
-				uptime, old.tps(), old.mspt(), old.msptP95(), old.playersOnline(),
-				old.heapUsedMb(), old.heapCommittedMb(), old.heapMaxMb(), old.nonHeapMb(),
-				old.rssMb(), old.cpuPercent(), old.gcCount(), old.gcTimeMs(), true);
-		StatusSnapshot live = new StatusSnapshot(now, info, cur.host(), cur.power(),
-				cur.threads(), cur.processes(), cur.worlds(), cur.players());
+		StatusSnapshot live = rebuild(cur, uptime, true, now);
 		snapshot = live;
 		statusJson = StatusJson.status(live);
+	}
+
+	/**
+	 * Vanilla's {@code MinecraftServer.isPaused()} is a base stub that always
+	 * returns false on a dedicated server (the empty-pause only skips the tick and
+	 * never sets a flag), so detect it from the tick cadence instead: no server
+	 * tick for 1.5s while nobody is online. This is also correct when
+	 * pause-when-empty-seconds is 0, because then ticks keep coming.
+	 */
+	private boolean pausedNow(MinecraftServer srv, long now) {
+		if (lastTickMs <= 0) return false;
+		try {
+			return srv.getPlayerList() != null
+					&& srv.getPlayerList().getPlayerCount() == 0
+					&& now - lastTickMs > 1_500L;
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+
+	private static StatusSnapshot rebuild(StatusSnapshot cur, long uptimeSec, boolean paused, long now) {
+		StatusSnapshot.ServerInfo old = cur.server();
+		StatusSnapshot.ServerInfo info = new StatusSnapshot.ServerInfo(
+				uptimeSec, old.tps(), old.mspt(), old.msptP95(), old.playersOnline(),
+				old.heapUsedMb(), old.heapCommittedMb(), old.heapMaxMb(), old.nonHeapMb(),
+				old.rssMb(), old.cpuPercent(), old.gcCount(), old.gcTimeMs(), paused);
+		return new StatusSnapshot(now, info, cur.host(), cur.power(),
+				cur.threads(), cur.processes(), cur.worlds(), cur.players());
 	}
 
 	public void attach(MinecraftServer server) {
@@ -174,6 +200,7 @@ public final class StatusCollector {
 			tpsWindowStartMs = startedAtMs;
 		}
 		long now = System.currentTimeMillis();
+		lastTickMs = now;
 		tpsWindowTicks++;
 		if (now - tpsWindowStartMs >= 1_000L) {
 			long span = now - tpsWindowStartMs;
@@ -309,7 +336,7 @@ public final class StatusCollector {
 				round2(hostMetrics.processCpuPercent()),
 				gcCount,
 				gcTime,
-				srv.isPaused());
+				pausedNow(srv, now));
 
 		StatusSnapshot.HostInfo host = new StatusSnapshot.HostInfo(
 				hostMetrics.cpuModel(),
