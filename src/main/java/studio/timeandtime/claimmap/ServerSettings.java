@@ -14,8 +14,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Server dimension and feature settings loaded from {@code config/timesmp/setting.json}
- * (or {@code setting.json} in root).
+ * Server feature settings loaded from {@code config/timesmp/setting.json}
+ * (or {@code setting.json} in root). Nether/The End access is not here anymore:
+ * it is configured per world in that world's {@code world.json}.
  */
 public final class ServerSettings {
 	private static final Logger LOGGER = LoggerFactory.getLogger("timesmp-settings");
@@ -23,8 +24,6 @@ public final class ServerSettings {
 
 	private final Path file;
 
-	public boolean netherEnabled = true;
-	public boolean endEnabled = true;
 	public boolean backupEnabled = true;
 	public String backupPath = "backups";
 	public int maxBackups = 10;
@@ -49,16 +48,6 @@ public final class ServerSettings {
 		try {
 			String content = Files.readString(file, StandardCharsets.UTF_8);
 			JsonObject obj = JsonParser.parseString(content).getAsJsonObject();
-			if (obj.has("nether")) {
-				this.netherEnabled = obj.get("nether").getAsBoolean();
-			} else if (obj.has("the_nether")) {
-				this.netherEnabled = obj.get("the_nether").getAsBoolean();
-			}
-			if (obj.has("end")) {
-				this.endEnabled = obj.get("end").getAsBoolean();
-			} else if (obj.has("the_end")) {
-				this.endEnabled = obj.get("the_end").getAsBoolean();
-			}
 
 			if (obj.has("backup") && obj.get("backup").isJsonObject()) {
 				JsonObject b = obj.getAsJsonObject("backup");
@@ -71,8 +60,12 @@ public final class ServerSettings {
 				if (obj.has("max_backups")) this.maxBackups = obj.get("max_backups").getAsInt();
 			}
 
-			LOGGER.info("[settings] Loaded setting.json: nether={}, end={}, backup=[enabled={}, path={}, max={}]",
-					netherEnabled, endEnabled, backupEnabled, backupPath, maxBackups);
+			// NOTE: Nether/The End access is no longer a server-wide switch.
+			// It is configured per world in that world's world.json
+			// (see studio.timeandtime.claimmap.world.WorldConfig), so a world
+			// like "find" can close its portals while the main world keeps them.
+			LOGGER.info("[settings] Loaded setting.json: backup=[enabled={}, path={}, max={}]",
+					backupEnabled, backupPath, maxBackups);
 		} catch (Exception e) {
 			LOGGER.warn("[settings] Could not read setting.json: {}, using defaults", e.getMessage());
 		}
@@ -84,8 +77,6 @@ public final class ServerSettings {
 			Path parent = file.getParent();
 			if (parent != null) Files.createDirectories(parent);
 			JsonObject obj = new JsonObject();
-			obj.addProperty("nether", netherEnabled);
-			obj.addProperty("end", endEnabled);
 
 			JsonObject b = new JsonObject();
 			b.addProperty("enabled", backupEnabled);
@@ -98,13 +89,5 @@ public final class ServerSettings {
 		} catch (IOException e) {
 			LOGGER.warn("[settings] Could not write setting.json: {}", e.getMessage());
 		}
-	}
-
-	public boolean isNetherEnabled() {
-		return netherEnabled;
-	}
-
-	public boolean isEndEnabled() {
-		return endEnabled;
 	}
 }

@@ -16,11 +16,15 @@ public final class HomeGui {
 	private HomeGui() {}
 
 	public static void open(ServerPlayer player, HomeManager homeManager, ClaimMapConfig config, TeleportManager teleports) {
-		Map<String, HomeManager.HomeEntry> homes = homeManager != null ? homeManager.getHomes(player.getUUID()) : Collections.emptyMap();
+		String dimId = HomeManager.dimensionId(player.level());
+		String dimLabel = HomeManager.dimensionLabel(dimId);
+		Map<String, HomeManager.HomeEntry> homes = homeManager != null
+				? homeManager.getHomes(player.getUUID(), dimId)
+				: Collections.emptyMap();
 		SimpleContainer container = new SimpleContainer(27);
 
 		int count = homes.size();
-		long nextCost = homeManager != null ? homeManager.nextHomeCost(player.getUUID(), config) : 0L;
+		long nextCost = homeManager != null ? homeManager.nextHomeCost(player.getUUID(), dimId, config) : 0L;
 		boolean full = count >= HomeManager.MAX_HOMES;
 		String currency = config != null ? config.currencyName : "";
 		String priceLine;
@@ -37,11 +41,13 @@ public final class HomeGui {
 				GuiButtons.BRAND,
 				Component.literal("§6§lระบบจุดเซฟบ้าน §e(Homes)"),
 				List.of(
+						Component.literal("§7มิติ: §f" + dimLabel),
 						Component.literal("§eจำนวนบ้านที่เซฟไว้: §f" + count + "§7/" + HomeManager.MAX_HOMES),
 						Component.literal(priceLine),
 						Component.literal("§7--------------------------------"),
-						Component.literal("§7ราคาช่อง: §a1=ฟรี §7| §e2=1,000 §7| §e3=4,000 §7| §64=8,000 §7| §c5=10,000"),
+						Component.literal(priceList(dimId, currency)),
 						Component.literal("§fพิมพ์ §a/sethome <ชื่อ> §fเพื่อบันทึกบ้าน ณ จุดที่ยืน"),
+						Component.literal("§7บ้านของแต่ละมิติแยกกัน (main / nether / end)"),
 						Component.literal("§cหมายเหตุ: การลบบ้านจะไม่คืนเงิน")
 				)
 		);
@@ -71,7 +77,7 @@ public final class HomeGui {
 				);
 				container.setItem(slot, item);
 			} else {
-				long slotCost = i < HomeManager.HOME_COSTS.length ? HomeManager.HOME_COSTS[i] : 10000L;
+				long slotCost = HomeManager.costAt(dimId, i);
 				String costLabel = slotCost <= 0L ? "§aฟรี" : "§6" + Money.format(Money.fromEria(slotCost), currency);
 				ItemStack emptySlot = GuiButtons.button(
 						GuiButtons.HELP,
@@ -87,7 +93,7 @@ public final class HomeGui {
 
 		VirtualChestMenu.open(
 				player,
-				Component.literal("§0จุดเซฟบ้านของคุณ (Homes)"),
+				Component.literal("§0จุดเซฟบ้าน — " + dimLabel),
 				3,
 				true,
 				container,
@@ -103,7 +109,7 @@ public final class HomeGui {
 								homeManager.teleport(sp, clickedHome);
 							}
 						} else if (button == 1) { // Right click: delete (no refund)
-							homeManager.deleteHome(sp.getUUID(), clickedHome.name);
+							homeManager.deleteHome(sp.getUUID(), dimId, clickedHome.name);
 							sp.sendSystemMessage(Component.literal("§6[Home] §eลบจุดเซฟบ้าน §f" + clickedHome.name + " §eเรียบร้อยแล้ว §7(ไม่คืนเงิน)"));
 							open(sp, homeManager, config, teleports);
 						}
@@ -111,5 +117,20 @@ public final class HomeGui {
 				},
 				null
 		);
+	}
+
+	private static String priceList(String dimId, String currency) {
+		long[] costs = HomeManager.costsFor(dimId);
+		StringBuilder sb = new StringBuilder("§7ราคาช่อง: ");
+		for (int i = 0; i < costs.length; i++) {
+			if (i > 0) sb.append(" §7| ");
+			if (costs[i] <= 0L) {
+				sb.append("§a").append(i + 1).append("=ฟรี");
+			} else {
+				sb.append("§e").append(i + 1).append("=§6")
+						.append(Money.format(Money.fromEria(costs[i]), currency));
+			}
+		}
+		return sb.toString();
 	}
 }

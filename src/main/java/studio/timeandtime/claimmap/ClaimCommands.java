@@ -493,12 +493,15 @@ public final class ClaimCommands {
 			player.sendSystemMessage(Component.literal("§c[Home] ชื่อบ้านไม่ถูกต้อง (ต้องเป็นภาษาอังกฤษหรือตัวเลข ไม่เกิน 24 ตัวอักษร)"));
 			return 0;
 		}
-		boolean exists = homeManager.getHome(player.getUUID(), name) != null;
-		if (!exists && homeManager.homeCount(player.getUUID()) >= HomeManager.MAX_HOMES) {
-			player.sendSystemMessage(Component.literal("§c[Home] ไม่สามารถบันทึกบ้านได้ (จํานวนบ้านถึงขีดจํากัดสูงสุด " + HomeManager.MAX_HOMES + " หลังแล้ว)"));
+		String dimId = HomeManager.dimensionId(player.level());
+		String dimLabel = HomeManager.dimensionLabel(dimId);
+		boolean exists = homeManager.getHome(player.getUUID(), dimId, name) != null;
+		if (!exists && homeManager.homeCount(player.getUUID(), dimId) >= HomeManager.MAX_HOMES) {
+			player.sendSystemMessage(Component.literal("§c[Home] ไม่สามารถบันทึกบ้านได้ (จำนวนบ้านใน" + dimLabel
+					+ "ถึงขีดจำกัดสูงสุด " + HomeManager.MAX_HOMES + " หลังแล้ว)"));
 			return 0;
 		}
-		long costEria = exists ? 0L : homeManager.nextHomeCost(player.getUUID(), config);
+		long costEria = exists ? 0L : homeManager.nextHomeCost(player.getUUID(), dimId, config);
 		long costUnits = costEria > 0L ? Money.fromEria(costEria) : 0L;
 		if (costUnits > 0L) {
 			if (economy == null || economy.isDisabled()) {
@@ -514,24 +517,27 @@ public final class ClaimCommands {
 				return 0;
 			}
 		}
-		boolean ok = homeManager.setHome(player.getUUID(), name, (ServerLevel) player.level(), player.position(), player.getYRot(), player.getXRot());
+		boolean ok = homeManager.setHome(player.getUUID(), dimId, name, (ServerLevel) player.level(), player.position(), player.getYRot(), player.getXRot());
 		if (ok) {
 			if (costUnits > 0L) {
-				TxResult tx = economy.withdraw(player.getUUID(), costUnits, "home.purchase:" + name, name);
+				TxResult tx = economy.withdraw(player.getUUID(), costUnits, "home.purchase:" + dimId + ":" + name, name);
 				if (tx != TxResult.OK) {
-					homeManager.deleteHome(player.getUUID(), name);
-					player.sendSystemMessage(Component.literal("§c[Home] ชําระเงินไม่สําเร็จ (" + tx + ") กรุณาลองใหม่"));
+					homeManager.deleteHome(player.getUUID(), dimId, name);
+					player.sendSystemMessage(Component.literal("§c[Home] ชำระเงินไม่สำเร็จ (" + tx + ") กรุณาลองใหม่"));
 					return 0;
 				}
-				player.sendSystemMessage(Component.literal("§a[Home] บันทึกจุดเซฟบ้าน \"§e" + name + "§a\" สําเร็จ! หักเงิน §6"
+				player.sendSystemMessage(Component.literal("§a[Home] บันทึกจุดเซฟบ้าน \"§e" + name + "§a\" ใน" + dimLabel
+						+ " สำเร็จ! หักเงิน §6"
 						+ Money.format(costUnits, config.currencyName) + "§a (เหลือ §6"
 						+ Money.format(economy.balance(player.getUUID()), config.currencyName) + "§a)"));
 			} else {
-				player.sendSystemMessage(Component.literal("§a[Home] บันทึกจุดเซฟบ้าน \"§e" + name + "§a\" สําเร็จ! (พิมพ์ §b/home §aเพื่อเปิดเมนู)"));
+				player.sendSystemMessage(Component.literal("§a[Home] บันทึกจุดเซฟบ้าน \"§e" + name + "§a\" ใน" + dimLabel
+						+ " สำเร็จ! (พิมพ์ §b/home §aเพื่อเปิดเมนู)"));
 			}
 			return 1;
 		} else {
-			player.sendSystemMessage(Component.literal("§c[Home] ไม่สามารถบันทึกบ้านได้ (จํานวนบ้านถึงขีดจํากัดสูงสุด " + HomeManager.MAX_HOMES + " หลังแล้ว)"));
+			player.sendSystemMessage(Component.literal("§c[Home] ไม่สามารถบันทึกบ้านได้ (จำนวนบ้านใน" + dimLabel
+					+ "ถึงขีดจำกัดสูงสุด " + HomeManager.MAX_HOMES + " หลังแล้ว)"));
 			return 0;
 		}
 	}
@@ -543,12 +549,14 @@ public final class ClaimCommands {
 			player.sendSystemMessage(Component.literal("§c[Home] ระบบบ้านยังไม่พร้อมใช้งาน"));
 			return 0;
 		}
-		boolean ok = homeManager.deleteHome(player.getUUID(), name);
+		String dimId = HomeManager.dimensionId(player.level());
+		boolean ok = homeManager.deleteHome(player.getUUID(), dimId, name);
 		if (ok) {
 			player.sendSystemMessage(Component.literal("§e[Home] ลบจุดเซฟบ้าน \"§f" + name + "§e\" สำเร็จ"));
 			return 1;
 		} else {
-			player.sendSystemMessage(Component.literal("§c[Home] ไม่พบจุดเซฟบ้านชื่อ \"§f" + name + "§c\""));
+			player.sendSystemMessage(Component.literal("§c[Home] ไม่พบจุดเซฟบ้านชื่อ \"§f" + name + "§c\" ใน"
+					+ HomeManager.dimensionLabel(dimId)));
 			return 0;
 		}
 	}
@@ -571,9 +579,11 @@ public final class ClaimCommands {
 			player.sendSystemMessage(Component.literal("§c[Home] ระบบบ้านยังไม่พร้อมใช้งาน"));
 			return 0;
 		}
-		HomeManager.HomeEntry entry = homeManager.getHome(player.getUUID(), name);
+		String dimId = HomeManager.dimensionId(player.level());
+		HomeManager.HomeEntry entry = homeManager.getHome(player.getUUID(), dimId, name);
 		if (entry == null) {
-			player.sendSystemMessage(Component.literal("§c[Home] ไม่พบจุดเซฟบ้านชื่อ \"§f" + name + "§c\" (พิมพ์ §e/home §cเพื่อดูรายการทั้งหมด)"));
+			player.sendSystemMessage(Component.literal("§c[Home] ไม่พบจุดเซฟบ้านชื่อ \"§f" + name + "§c\" ใน"
+					+ HomeManager.dimensionLabel(dimId) + " (พิมพ์ §e/home §cเพื่อดูรายการทั้งหมด)"));
 			return 0;
 		}
 		if (teleports != null) {

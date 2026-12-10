@@ -108,24 +108,35 @@
 - lobby ถูก preload ตั้งแต่เปิดเซิร์ฟเวอร์และไม่ถูก auto-unload (`worldIdleUnloadSeconds=0`) — ความช้าที่เห็นส่วนใหญ่คือ client โหลด chunk ของแมพ
 - retry teleport (ข้อ 4.1) กันการเกิดบนฟ้า/ค้างระหว่างโหลด
 
-### 4.6 ปิด Nether และ End
-- **ระดับทั้งเซิร์ฟเวอร์** — `config/timesmp/setting.json`:
-  ```json
-  { "nether": false, "end": false }
-  ```
-- **ระดับรายโลก** — `worlds/<ชื่อโลก>/world.json` (ค่าเริ่มต้นของโลก `find` คือปิดทั้งคู่อยู่แล้ว):
+### 4.6 ปิด Nether และ End (รายโลก)
+- **ไม่มีสวิตช์ global แล้ว** — ค่า `nether`/`end` ใน `config/timesmp/setting.json` ถูกเลิกใช้ (ไฟล์เหลือแค่ค่า backup)
+- **ระดับรายโลก** — ใส่ใน `world.json` ของโลกนั้น:
+  - main world → `world/world.json`
+  - โลกที่จัดการ (`find`, `lobby`, …) → `worlds/<ชื่อโลก>/world.json`
   ```json
   { "nether": false, "end": false }
   ```
   คีย์ที่รองรับ: `nether` / `the_nether` / `allow_nether` และ `end` / `the_end` / `allow_end`
   (ใส่ `true` เพื่อเปิดคืนเฉพาะโลกนั้นได้)
-- โลกจะปิดมิติถ้า **setting.json ปิด** หรือ **world.json ของโลกนั้นปิด** (เงื่อนไขแบบ AND — ที่ไหนปิดก็ปิด)
-- `PortalGate` + `PortalGateMixin` บล็อก:
+- ค่าเริ่มต้นในโค้ด: main world + lobby **เปิด** Nether/End; โลก `find` **ปิดทั้งคู่**
+- ค่าที่ตั้งจริงบนเซิร์ฟเวอร์ตอนนี้: main world และ `find` **ปิดทั้งคู่** (`world/world.json` = `{ "nether": false, "end": false }`, `worlds/find/world.json` ปิดอยู่แล้ว)
+- `PortalGate` + `PortalGateMixin` บล็อกตาม config ของโลกที่ผู้เล่นยืนอยู่:
   - Nether: จุดไฟ obsidian ด้วย flint & steel / fire charge ไม่ได้ + เดินผ่าน portal ไม่ได้
   - End: ใส่ eye of ender ใน End Portal Frame ไม่ได้ + ผ่านประตู End ไม่ได้
   - `PortalGateMixin` ยกเลิก `Entity#setAsInsidePortal` ตั้งแต่ต้น → ประตูไม่เริ่มเปลี่ยนมิติเลย
   - ถ้าผู้เล่นหลุดเข้าไปได้ จะถูกเด้งกลับโลกต้นทางพร้อมข้อความ
-- ตัวอย่าง: โลก `find` ปิด Nether + The End แต่ main world / lobby ยังเปิด (ตั้งใจให้ `find` เป็นโหมดเอาตัวรอดแบบไม่มีนรก/เอนด์)
+- เปิดคืนได้เฉพาะโลกที่ต้องการ โดยแก้ `world.json` ของโลกนั้นเป็น `{ "nether": true, "end": true }`
+
+### 4.6.1 บ้านแยกตามมิติ (`/sethome`, `/home`)
+- บ้านของแต่ละผู้เล่นถูกเก็บ **แยกชุดตามมิติ**: main / nether / end (และโลกอื่น เช่น `find`) คนละชุด
+- `/sethome` จะบันทึกในมิติที่ยืนอยู่; `/home` และ `/delhome` ทำงานกับมิติปัจจุบันเท่านั้น
+- 5 ช่องต่อมิติ ราคาแยกตามมิติ:
+  | มิติ | ช่อง 1 | 2 | 3 | 4 | 5 |
+  | :--- | ---: | ---: | ---: | ---: | ---: |
+  | main (overworld) | ฟรี | 1,000 | 4,000 | 8,000 | 10,000 |
+  | nether | 5,000 | 7,000 | 10,000 | 12,000 | 15,000 |
+  | the end | 10,000 | 12,000 | 15,000 | 17,000 | 20,000 |
+- ไฟล์ข้อมูล: `config/timesmp/homes.json` (ฟอร์แมตใหม่ `uuid → มิติ → ชื่อบ้าน`; ไฟล์เก่าถูก migrate อัตโนมัติตาม `world` ของแต่ละบ้าน)
 
 ### 4.7 Whitelist (ออฟไลน์)
 - เซิร์ฟเวอร์เป็น `online-mode=false`, `white-list=true`, `enforce-whitelist=true`
@@ -145,8 +156,9 @@
 | สิ่ง | ตำแหน่ง |
 | :--- | :--- |
 | ตั้งค่า lobby/เวลา/อากาศ | `config/timesmp/timesmp.properties` |
-| เปิด/ปิด Nether/End (ทั้งเซิร์ฟเวอร์) | `config/timesmp/setting.json` |
 | เปิด/ปิด Nether/End (รายโลก) | `worlds/<ชื่อโลก>/world.json` (`nether`, `end`) |
+| เปิด/ปิด Nether/End (main world) | `world/world.json` (`nether`, `end`) |
+| ข้อมูลบ้าน (แยกตามมิติ) | `config/timesmp/homes.json` |
 | ค่า mobcap/spawn interval | `config/servercore/config.yml` |
 | โค้ดจัดการโลก/เวลา/mob | `src/main/java/studio/timeandtime/claimmap/world/WorldManager.java` |
 | จุดเกิด/หลอดอาหาร/void safety | `src/main/java/studio/timeandtime/claimmap/WorldSpawnProtection.java` |

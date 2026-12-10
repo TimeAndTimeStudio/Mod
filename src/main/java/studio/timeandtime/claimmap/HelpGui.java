@@ -61,10 +61,10 @@ public final class HelpGui {
 		String name = clean(rawName);
 		String currency = config != null && config.currencyName != null ? config.currencyName : "Coin";
 		String sethomeCost = config == null
-				? "ฟรี " + 5 + " หลังแรก แล้วเพิ่มขึ้นตามจำนวนบ้าน"
-				: "ฟรี " + config.homeFreeCount + " หลังแรก; หลังจากนั้นเริ่ม "
-						+ Money.format(Money.fromEria(config.homePriceStep)) + " " + currency
-						+ " และเพิ่มขึ้นจนถึง " + Money.format(Money.fromEria(config.homePriceMax)) + " " + currency;
+				? "แยกชุดตามมิติ (main/nether/end)"
+				: "แยกชุดตามมิติ — main ฟรีหลังแรก, nether เริ่ม "
+						+ Money.format(Money.fromEria(HomeManager.HOME_COSTS_NETHER[0])) + " " + currency
+						+ ", end เริ่ม " + Money.format(Money.fromEria(HomeManager.HOME_COSTS_END[0])) + " " + currency;
 		return switch (name) {
 			case "help" -> new CommandInfo("help", "พื้นฐาน",
 					List.of("/help", "/help <คำสั่ง>"),
@@ -115,7 +115,7 @@ public final class HelpGui {
 					"ฟรี", "รอวาร์ป 5 วินาที", "/home base", List.of("sethome", "delhome"));
 			case "sethome" -> new CommandInfo("sethome", "ที่ดิน & บ้าน",
 					List.of("/sethome [ชื่อ]"),
-					"บันทึกตำแหน่งบ้าน ณ จุดที่ยืนอยู่",
+					"บันทึกตำแหน่งบ้าน ณ จุดที่ยืนอยู่ (บ้านแต่ละมิติแยกกัน)",
 					sethomeCost, "ไม่มี", "/sethome base", List.of("home", "delhome"));
 			case "delhome" -> new CommandInfo("delhome", "ที่ดิน & บ้าน",
 					List.of("/delhome <ชื่อ>"),
@@ -238,7 +238,8 @@ public final class HelpGui {
 						Component.literal("§e/home §7- เปิดเมนูบ้าน"),
 						Component.literal("§e/home <ชื่อ> §7- วาร์ปไปบ้าน"),
 						Component.literal("§e/sethome [ชื่อ] §7- บันทึกบ้าน"),
-						Component.literal("§7บ้านฟรี §a" + (config != null ? config.homeFreeCount : 5) + " §7หลังแรก"),
+						Component.literal("§7บ้านแยกชุดตามมิติ: §fmain §7/ §fnether §7/ §fend"),
+						Component.literal("§7main หลังแรก§aฟรี §7• nether เริ่ม §65,000 §7• end เริ่ม §610,000"),
 						Component.literal("§8[คลิก] เปิดเมนูบ้าน"))));
 		container.setItem(32, zoneButton(GuiButtons.ABANDON, "§c§lลบบ้าน §f(/delhome)",
 				List.of(

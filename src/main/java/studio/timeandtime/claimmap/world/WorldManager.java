@@ -166,10 +166,13 @@ public final class WorldManager {
 	}
 
 	/**
-	 * Returns the {@link WorldConfig} of the managed world backed by {@code level},
-	 * or {@code null} when the level is not one of the {@code worlds/} dimensions
-	 * (e.g. the main overworld, the shared vanilla Nether/End, or a client level).
-	 * Used to enforce per-world rules such as a closed Nether/The End.
+	 * Returns the {@link WorldConfig} for a level:
+	 * <ul>
+	 *   <li>a managed world (under {@code worlds/}) → its {@code world.json}</li>
+	 *   <li>the main overworld → {@code world/world.json}</li>
+	 *   <li>anything else (the shared Nether/End, lobby handled above, client) → {@code null}</li>
+	 * </ul>
+	 * A {@code null} means "no per-world rules": portals stay open.
 	 */
 	public WorldConfig configOf(Level level) {
 		if (level == null) return null;
@@ -185,7 +188,36 @@ public final class WorldManager {
 				}
 			}
 		}
+		if (level.dimension() == Level.OVERWORLD) {
+			return mainWorldConfig();
+		}
 		return null;
+	}
+
+	/** Cached config of the main (vanilla) overworld, loaded from {@code world/world.json}. */
+	private volatile WorldConfig mainWorldConfig;
+
+	/**
+	 * The main overworld's per-world config ({@code <server>/world/world.json}).
+	 * Missing file → all defaults (Nether/End open). Refreshed on every scan.
+	 */
+	public WorldConfig mainWorldConfig() {
+		WorldConfig cfg = mainWorldConfig;
+		return cfg != null ? cfg : reloadMainWorldConfig();
+	}
+
+	private WorldConfig reloadMainWorldConfig() {
+		MinecraftServer s = server;
+		if (s == null) return null;
+		try {
+			Path root = s.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+			String name = s.getWorldData().getLevelName();
+			mainWorldConfig = WorldConfig.load(root, name);
+		} catch (Throwable t) {
+			LOGGER.warn("[worlds] Could not read main world config: {}", t.getMessage());
+			mainWorldConfig = null;
+		}
+		return mainWorldConfig;
 	}
 
 	public boolean hasLobbyWorld() {
@@ -534,6 +566,7 @@ public final class WorldManager {
 	// ---- discovery ---------------------------------------------------------
 
 	private void scanLocked() {
+		reloadMainWorldConfig();
 		Path dir = directory;
 		if (dir == null) return;
 		List<WorldScanner.Candidate> candidates = scanner.scan(dir);

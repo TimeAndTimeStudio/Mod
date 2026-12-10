@@ -25,14 +25,17 @@ import studio.timeandtime.claimmap.world.WorldConfig;
 import studio.timeandtime.claimmap.world.WorldManager;
 
 /**
- * Enforces dimension lock from {@link ServerSettings} (setting.json) and the
- * per-world {@code world.json} ({@link WorldConfig}):
- * <p>If Nether is disabled (server-wide or for the current world):
+ * Enforces the per-world dimension lock from {@code world.json}
+ * ({@link WorldConfig}): the Nether and/or The End can be closed independently
+ * for each world (the main world reads {@code world/world.json}, managed worlds
+ * read {@code worlds/<name>/world.json}). The {@code find} world closes both by
+ * default.
+ * <p>If Nether is disabled for the world:
  * <ul>
  *   <li>Cannot ignite obsidian with flint and steel / fire charge</li>
  *   <li>Nether portals do not transport players</li>
  * </ul>
- * <p>If The End is disabled (server-wide or for the current world):
+ * <p>If The End is disabled for the world:
  * <ul>
  *   <li>Cannot insert eye of ender into end portal frame</li>
  *   <li>End portals do not transport players</li>
@@ -44,18 +47,12 @@ import studio.timeandtime.claimmap.world.WorldManager;
  * for dimension changes that bypass the portal block.
  */
 public final class PortalGate {
-	private final ServerSettings settings;
 	private final WorldManager worldManager;
 
 	/** The gate currently registered on this server; consulted by the mixin. */
 	private static volatile PortalGate active;
 
-	public PortalGate(ServerSettings settings) {
-		this(settings, null);
-	}
-
-	public PortalGate(ServerSettings settings, WorldManager worldManager) {
-		this.settings = settings;
+	public PortalGate(WorldManager worldManager) {
 		this.worldManager = worldManager;
 	}
 
@@ -106,16 +103,14 @@ public final class PortalGate {
 		return false;
 	}
 
-	/** Nether is closed if the server setting disables it, or the current world does. */
+	/** Nether is closed when the current world's config disables it. */
 	private boolean netherBlocked(Level level) {
-		if (!settings.isNetherEnabled()) return true;
 		WorldConfig cfg = configOf(level);
 		return cfg != null && !cfg.netherEnabled();
 	}
 
-	/** The End is closed if the server setting disables it, or the current world does. */
+	/** The End is closed when the current world's config disables it. */
 	private boolean endBlocked(Level level) {
-		if (!settings.isEndEnabled()) return true;
 		WorldConfig cfg = configOf(level);
 		return cfg != null && !cfg.endEnabled();
 	}

@@ -11,9 +11,8 @@ import studio.timeandtime.claimmap.PortalGate;
 
 /**
  * Stops an entity from entering a portal whose destination dimension is closed
- * — either server-wide ({@code config/timesmp/setting.json}) or just for the
- * world the entity is currently in ({@code world.json}, e.g. the {@code find}
- * world closes the Nether and The End).
+ * for the world the entity is currently in ({@code world.json}, e.g. the
+ * {@code find} world and the main world both close the Nether and The End).
  *
  * <p>Cancelling at {@code HEAD} never sets the entity's portal processor, so
  * the transition timer never starts and no teleport happens. The decision is
