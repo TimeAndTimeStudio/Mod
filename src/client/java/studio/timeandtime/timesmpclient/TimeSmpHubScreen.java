@@ -7,6 +7,11 @@ import net.minecraft.network.chat.Component;
 
 /**
  * One-click Time SMP Quick Hub screen (opened with key M).
+ *
+ * <p>Mirrors the TML Android SMP hub: the same short labels and grid, with the
+ * money button removed (the balance is already shown in the Tab list footer).
+ * "List $" and "AH $" open the price-listing screen; "Pay" runs {@code /pay}
+ * with no arguments so the server offers the TWhite names to click.
  */
 public final class TimeSmpHubScreen extends Screen {
 	public TimeSmpHubScreen() {
@@ -26,31 +31,31 @@ public final class TimeSmpHubScreen extends Screen {
 		int mid = cx - bw / 2;
 		int right = cx + bw / 2 + gapX;
 
-		// Row 1: Trading
-		addCmd(left, top, bw, bh, "§aขายของ (/sell)", "sell");
-		addCmd(mid, top, bw, bh, "§6ตลาด & คลัง (/buy)", "buy");
-		addCmd(right, top, bw, bh, "§eประมูล (/ah)", "ah");
+		// Row 1: Sell / Buy / AH
+		addCmd(left, top, bw, bh, "§aSell", "sell");
+		addCmd(mid, top, bw, bh, "§6Buy", "buy");
+		addCmd(right, top, bw, bh, "§eAH", "ah");
 
-		// Row 2: Quick List (Sell/AH) / Mail / Price
+		// Row 2: Mail / Home / World
 		int r2 = top + bh + gapY;
-		this.addRenderableWidget(Button.builder(Component.literal("§a§lตั้งราคาขาย/AH"), btn -> {
-			TimeSmpClient.openScreen(this.minecraft, new QuickSellAhScreen(this));
-		}).bounds(left, r2, bw, bh).build());
-		addCmd(mid, r2, bw, bh, "§bกล่องพัสดุ (/mail)", "mail");
-		addCmd(right, r2, bw, bh, "§6เช็คราคา (/price)", "price");
+		addCmd(left, r2, bw, bh, "§bMail", "mail");
+		addCmd(mid, r2, bw, bh, "§eHome", "home");
+		addCmd(right, r2, bw, bh, "§bWorld", "wo");
 
-		// Row 3: Travel & Money
+		// Row 3: SB / Pay / Img  (Money removed — balance is in the Tab list)
 		int r3 = r2 + bh + gapY;
-		addCmd(left, r3, bw, bh, "§eบ้านของฉัน (/home)", "home");
-		addCmd(mid, r3, bw, bh, "§bเลือกโลก (/wo)", "wo");
-		addCmd(right, r3, bw, bh, "§aเช็กเงิน (/m)", "m");
+		addCmd(left, r3, bw, bh, "§6SB", "sb");
+		addCmd(mid, r3, bw, bh, "§dPay", "pay");
+		addCmd(right, r3, bw, bh, "§dImg", "img");
 
-		// Row 4: Info, Images & Pay
+		// Row 4: Price / List $ / AH $
 		int r4 = r3 + bh + gapY;
-		addCmd(left, r4, bw, bh, "§6อันดับ (/sb)", "sb");
-		addCmd(mid, r4, bw, bh, "§dรูปภาพ (/img)", "img");
-		this.addRenderableWidget(Button.builder(Component.literal("§dโอนเงินด่วน (/pay)"), btn -> {
-			TimeSmpClient.openScreen(this.minecraft, new QuickPayScreen(this));
+		addCmd(left, r4, bw, bh, "§6Price", "price");
+		this.addRenderableWidget(Button.builder(Component.literal("§aList $"), btn -> {
+			TimeSmpClient.openScreen(this.minecraft, new QuickSellAhScreen(this, false));
+		}).bounds(mid, r4, bw, bh).build());
+		this.addRenderableWidget(Button.builder(Component.literal("§eAH $"), btn -> {
+			TimeSmpClient.openScreen(this.minecraft, new QuickSellAhScreen(this, true));
 		}).bounds(right, r4, bw, bh).build());
 	}
 
