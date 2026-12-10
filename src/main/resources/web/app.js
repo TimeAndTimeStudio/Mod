@@ -284,7 +284,7 @@
   /* ---------------- history + charts ---------------- */
 
   function fetchWeather() {
-    fetch(withToken("/api/weather"), { cache: "no-store" })
+    fetch(withToken("/api/weather?range=" + encodeURIComponent(range)), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(function (d) {
         setText("w-checks", fmtNum(d.checks || 0, 0));
@@ -1408,6 +1408,7 @@
       });
       updateExports();
       fetchHistory();
+      fetchWeather();
     });
   }
 

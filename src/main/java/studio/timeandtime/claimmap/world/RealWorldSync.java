@@ -133,7 +133,14 @@ public final class RealWorldSync {
 		return weatherCode;
 	}
 
-	public String weatherJson() {
+	public String weatherJson(String rangeRaw) {
+		long nowMs = System.currentTimeMillis();
+		long fromMs = switch (rangeRaw == null ? "24h" : rangeRaw.trim().toLowerCase(Locale.ROOT)) {
+			case "1h" -> nowMs - 3_600_000L;
+			case "7d" -> nowMs - 7L * 86_400_000L;
+			case "30d" -> nowMs - 30L * 86_400_000L;
+			default -> nowMs - 86_400_000L;
+		};
 		com.google.gson.JsonObject root = new com.google.gson.JsonObject();
 		root.addProperty("checks", weatherCheckCount);
 		root.addProperty("lastCheckAt", lastWeatherCheckAt);
@@ -145,6 +152,7 @@ public final class RealWorldSync {
 		com.google.gson.JsonArray lv = new com.google.gson.JsonArray();
 		synchronized (weatherHistory) {
 			for (long[] s : weatherHistory) {
+				if (s[0] < fromMs) continue;
 				ts.add(s[0]);
 				lv.add(s[1]);
 			}

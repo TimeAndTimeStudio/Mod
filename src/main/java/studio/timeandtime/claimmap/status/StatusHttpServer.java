@@ -198,7 +198,7 @@ public final class StatusHttpServer {
 						send(exchange, 503, TEXT, "weather api disabled");
 						break;
 					}
-					send(exchange, 200, JSON, wm.realWorld().weatherJson());
+					send(exchange, 200, JSON, wm.realWorld().weatherJson(query(exchange).get("range")));
 				}
 				case "/api/weather.csv" -> {
 					var inst = ClaimMap.instance();
