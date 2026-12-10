@@ -91,42 +91,61 @@ public final class TabListManager {
 		}
 	}
 
-	private static String lastTabKey = "";
+	private static final Map<UUID, String> lastTabPerPlayer = new HashMap<>();
 
-	/** Sends a Tab list header/footer showing the current time of each world (only when changed). */
+	/** Sends a per-player Tab list header/footer with world times, clear timer, and player balance. */
 	private static void broadcastWorldTimes(MinecraftServer server) {
-		if (server.getPlayerList().getPlayerCount() == 0) return;
-		StringBuilder footer = new StringBuilder();
+		var players = server.getPlayerList().getPlayers();
+		if (players.isEmpty()) {
+			lastTabPerPlayer.clear();
+			return;
+		}
+		lastTabPerPlayer.keySet().removeIf(uuid -> server.getPlayerList().getPlayer(uuid) == null);
+
+		StringBuilder baseFooter = new StringBuilder();
 		String realTime = ZonedDateTime.now(BANGKOK).format(REAL_CLOCK);
-		footer.append("§eLobby: §f").append(realTime);
+		baseFooter.append("§eLobby: §f").append(realTime);
 
 		ServerLevel overworld = server.overworld();
 		if (overworld != null) {
-			footer.append("\n§aMain: §f").append(formatMcTime(overworld.getDefaultClockTime()));
+			baseFooter.append("\n§aMain: §f").append(formatMcTime(overworld.getDefaultClockTime()));
 		}
 		for (ServerLevel lvl : server.getAllLevels()) {
 			if (lvl == overworld) continue;
+			if (lvl.players().isEmpty()) continue;
 			String label = studio.timeandtime.claimmap.world.WorldLabels.label(lvl);
 			if ("lobby".equals(label) || "nether".equals(label) || "end".equals(label)
 					|| label.contains("nether") || label.contains("end")) {
 				continue;
 			}
-			footer.append("\n§b").append(label).append(": §f").append(formatMcTime(lvl.getDefaultClockTime()));
+			baseFooter.append("\n§b").append(label).append(": §f").append(formatMcTime(lvl.getDefaultClockTime()));
 		}
 
 		long clearSec = GroundItemCleaner.secondsLeft();
 		if (clearSec > 0) {
 			long mins = clearSec / 60;
 			long secs = clearSec % 60;
-			footer.append("\n\n§7ล้างไอเท็มในอีก §6").append(mins).append(" นาที ").append(secs).append(" วิ");
+			baseFooter.append("\n\n§7ล้างไอเท็มในอีก §6").append(mins).append(" นาที ").append(secs).append(" วิ");
 		}
 
-		String headerStr = "§6§lTime SMP §7(" + server.getPlayerList().getPlayerCount() + " ออนไลน์)";
-		String footerStr = footer.toString();
-		String key = headerStr + "\n" + footerStr;
-		if (key.equals(lastTabKey)) return;
-		lastTabKey = key;
-		server.getPlayerList().broadcastAll(new ClientboundTabListPacket(Component.literal(headerStr), Component.literal(footerStr)));
+		String headerStr = "§6§lTime SMP §7(" + players.size() + " ออนไลน์)";
+		String baseStr = baseFooter.toString();
+		ClaimMap cm = ClaimMap.instance();
+		EconomyManager econ = cm == null ? null : cm.economy();
+		String currency = (cm != null && cm.config() != null && cm.config().currencyName != null)
+				? cm.config().currencyName : "Eria";
+
+		for (ServerPlayer sp : players) {
+			String footerStr = baseStr;
+			if (econ != null) {
+				long bal = econ.balance(sp.getUUID());
+				footerStr = baseStr + "\n§eเงินของคุณ: §6" + Money.format(bal) + " " + currency;
+			}
+			String key = headerStr + "\n" + footerStr;
+			if (key.equals(lastTabPerPlayer.get(sp.getUUID()))) continue;
+			lastTabPerPlayer.put(sp.getUUID(), key);
+			sp.connection.send(new ClientboundTabListPacket(Component.literal(headerStr), Component.literal(footerStr)));
+		}
 	}
 
 	private static String formatMcTime(long dayTime) {

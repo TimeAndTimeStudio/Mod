@@ -127,9 +127,6 @@ public final class ClaimCommands {
 									.executes(ctx -> runAdminResetPass(ctx.getSource(),
 											StringArgumentType.getString(ctx, "player"))))));
 
-			dispatcher.register(Commands.literal("bal").requires(src -> src.getPlayer() != null)
-					.executes(ctx -> runBal(ctx.getSource())));
-
 			dispatcher.register(Commands.literal("m").requires(src -> src.getPlayer() != null)
 					.executes(ctx -> runMoney(ctx.getSource(), null))
 					.then(Commands.argument("player", StringArgumentType.word())

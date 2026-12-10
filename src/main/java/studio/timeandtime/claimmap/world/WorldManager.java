@@ -320,7 +320,7 @@ public final class WorldManager {
 			}
 			if (def.lastEmptyTick == 0L) {
 				def.lastEmptyTick = now;
-			} else if (now - def.lastEmptyTick >= Math.max(600, config.worldIdleUnloadSeconds * 20)) {
+			} else if (now - def.lastEmptyTick >= Math.min(600, Math.max(200, config.worldIdleUnloadSeconds * 20))) {
 				try {
 					unloadLocked(def);
 				} catch (Exception e) {

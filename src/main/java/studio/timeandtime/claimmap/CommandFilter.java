@@ -12,7 +12,7 @@ public final class CommandFilter {
 	private CommandFilter() {}
 
 	public static final Set<String> ALLOWED_MOD_COMMANDS = Set.of(
-			"bal", "pay", "sell", "buy", "mail", "ah", "price",
+			"pay", "sell", "buy", "mail", "ah", "price",
 			"claim", "timesmp", "map", "help",
 			"sethome", "delhome", "home",
 			"tpa", "tpaccept", "tpdeny", "tpacancel",

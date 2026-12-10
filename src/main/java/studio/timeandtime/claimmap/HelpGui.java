@@ -34,7 +34,7 @@ public final class HelpGui {
 
 	private static final List<String> NAMES = List.of(
 			"help", "wo", "main",
-			"bal", "m", "pay", "price", "sell", "buy", "ah",
+			"m", "pay", "price", "sell", "buy", "ah",
 			"map", "claim", "home", "sethome", "delhome",
 			"mail", "tpa", "sb", "skin",
 			"worlds", "twhite", "timesmp");
@@ -321,7 +321,7 @@ public final class HelpGui {
 						case 10 -> openDetail(sp, "help", config);
 						case 12 -> runCommand(sp, "wo");
 						case 14 -> openDetail(sp, "main", config);
-						case 18 -> runCommand(sp, "bal");
+						case 18 -> runCommand(sp, "m");
 						case 20 -> runCommand(sp, "price");
 						case 22 -> runCommand(sp, "sell");
 						case 24 -> runCommand(sp, "buy");
