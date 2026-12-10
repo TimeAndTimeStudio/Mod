@@ -267,6 +267,8 @@ public final class Protection {
 	}
 
 	private void deny(Player player) {
+		// The lobby is protected by design: don't nag players with a chat message there.
+		if (studio.timeandtime.claimmap.world.WorldManager.isLobby(player.level())) return;
 		long now = System.currentTimeMillis();
 		String key = player.getUUID().toString();
 		Long last = lastDeny.get(key);

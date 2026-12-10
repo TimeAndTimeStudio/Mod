@@ -87,6 +87,30 @@ public final class DiscordCommands {
 		url.add("options", urlOptions);
 		skinOptions.add(url);
 
+		JsonObject upload = new JsonObject();
+		upload.addProperty("type", 1); // SUB_COMMAND
+		upload.addProperty("name", "upload");
+		upload.addProperty("description", "เปลี่ยนสกินด้วยการอัปโหลดไฟล์ PNG (ไม่ต้องใช้ลิงก์)");
+		JsonArray uploadOptions = new JsonArray();
+		JsonObject uploadFile = new JsonObject();
+		uploadFile.addProperty("type", 11); // ATTACHMENT
+		uploadFile.addProperty("name", "file");
+		uploadFile.addProperty("description", "ไฟล์สกิน PNG ขนาด 64x64 หรือ 64x32");
+		uploadFile.addProperty("required", true);
+		uploadOptions.add(uploadFile);
+		JsonObject uploadModel = new JsonObject();
+		uploadModel.addProperty("type", 3);
+		uploadModel.addProperty("name", "model");
+		uploadModel.addProperty("description", "รุ่นแขน");
+		uploadModel.addProperty("required", false);
+		JsonArray uploadChoices = new JsonArray();
+		uploadChoices.add(choice("steve", "Steve (แขนปกติ)"));
+		uploadChoices.add(choice("alex", "Alex (แขนเรียว)"));
+		uploadModel.add("choices", uploadChoices);
+		uploadOptions.add(uploadModel);
+		upload.add("options", uploadOptions);
+		skinOptions.add(upload);
+
 		JsonObject whoami = new JsonObject();
 		whoami.addProperty("type", 1);
 		whoami.addProperty("name", "whoami");

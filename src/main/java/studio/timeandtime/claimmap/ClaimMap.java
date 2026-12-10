@@ -459,6 +459,13 @@ public class ClaimMap implements ModInitializer {
 				LOGGER.debug("[timesmp] Could not disable LOCATOR_BAR: {}", t.getMessage());
 			}
 			worldManager.start(server);
+			// Load shutdown-only classes now: if the jar is replaced while the server runs (hot
+			// update), loading them lazily at shutdown fails with "Failed to load class file".
+			try {
+				Class.forName("studio.timeandtime.claimmap.world.WorldBackupManager");
+			} catch (Throwable t) {
+				LOGGER.debug("[timesmp] Could not preload WorldBackupManager: {}", t.toString());
+			}
 			ItemRegistryAdapter.init(server);
 			if (staticAntiXray != null) staticAntiXray.initPalette();
 			if (staticAntiCheat != null) staticAntiCheat.store().pruneOld();

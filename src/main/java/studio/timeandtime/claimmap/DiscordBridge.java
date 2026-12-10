@@ -48,6 +48,8 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 	private final DiscordRest rest;
 	private final DiscordGateway gateway;
 	private final SkinUrlGuard skinGuard;
+	/** For files uploaded to Discord itself: only Discord's own CDN hosts. */
+	private final SkinUrlGuard attachmentGuard;
 	private final ScheduledExecutorService worker;
 	private final ArrayBlockingQueue<ChatMessage> outbound;
 	private final Map<String, Long> skinCooldowns = new ConcurrentHashMap<>();
@@ -69,6 +71,8 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		this.rest = new DiscordRest(config.discordBotToken);
 		this.gateway = new DiscordGateway(config, rest, this);
 		this.skinGuard = new SkinUrlGuard(config.discordSkinMaxBytes, config.discordSkinAllowedHosts);
+		this.attachmentGuard = new SkinUrlGuard(config.discordSkinMaxBytes,
+				"cdn.discordapp.com,media.discordapp.net");
 		this.outbound = new ArrayBlockingQueue<>(Math.max(1, config.discordQueueCapacity));
 		this.worker = Executors.newScheduledThreadPool(2, r -> {
 			Thread t = new Thread(r, "timesmp-discord");
@@ -1114,6 +1118,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 					ตัวอย่าง: `/pay player:Steve amount:1000`
 					ต้องผูกบัญชีก่อน (แอดมินตั้งใน `discordPlayerLinks`)"""};
 			case "skin" -> new String[]{"/skin", """
+					• `/skin upload <ไฟล์ PNG> [steve|alex]` — เปลี่ยนสกินด้วยการแนบไฟล์ (ไม่ต้องมีลิงก์)
 					• `/skin url <ลิงก์ PNG> [steve|alex]` — เปลี่ยนสกินจากลิงก์ (ต้องมี role ที่อนุญาต)
 					• `/skin whoami` — ดูชื่อในเกมที่ผูกกับบัญชีนี้"""};
 			case "help" -> new String[]{"/help", "คู่มือคําสั่งทั้งหมด หรือ `/help <คําสั่ง>` เพื่อดูรายละเอียด"};
@@ -1178,8 +1183,9 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 					: "บัญชีนี้ผูกกับชื่อในเกม: **" + linked + "**");
 			return;
 		}
-		if (!"url".equals(sub)) {
-			respondEphemeral(event, "ใช้ `/skin url` หรือ `/skin whoami`");
+		boolean upload = "upload".equals(sub);
+		if (!"url".equals(sub) && !upload) {
+			respondEphemeral(event, "ใช้ `/skin upload` (แนบไฟล์), `/skin url` หรือ `/skin whoami`");
 			return;
 		}
 		if (!roleAllowed(event)) {
@@ -1191,11 +1197,21 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			respondEphemeral(event, "บัญชีนี้ยังไม่ได้ผูกกับชื่อในเกม ให้แอดมินเพิ่มใน `discordPlayerLinks`");
 			return;
 		}
-		String url = DiscordCommands.stringOption(data, "url");
-		if (url.isBlank()) {
-			respondEphemeral(event, "กรุณาใส่ลิงก์ PNG");
-			return;
+		String url;
+		if (upload) {
+			url = attachmentUrl(data, DiscordCommands.stringOption(data, "file"));
+			if (url.isBlank()) {
+				respondEphemeral(event, "ไม่พบไฟล์ที่แนบ กรุณาแนบไฟล์ PNG ในช่อง `file`");
+				return;
+			}
+		} else {
+			url = DiscordCommands.stringOption(data, "url");
+			if (url.isBlank()) {
+				respondEphemeral(event, "กรุณาใส่ลิงก์ PNG");
+				return;
+			}
 		}
+		final boolean fromUpload = upload;
 		String model = DiscordCommands.stringOption(data, "model");
 		boolean slim = model.isBlank()
 				? SkinRestorerService.isSlim(linked)
@@ -1212,7 +1228,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		skinCooldowns.put(userId, now);
 		defer(event, true);
 		worker.execute(() -> {
-			SkinUrlGuard.Result result = skinGuard.download(url);
+			SkinUrlGuard.Result result = (fromUpload ? attachmentGuard : skinGuard).download(url);
 			if (!result.ok()) {
 				audit(userId, linked, slim, false);
 				editOriginal(event, "เปลี่ยนสกินไม่สำเร็จ: " + result.error(), null);
@@ -1235,6 +1251,17 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 				}
 			});
 		});
+	}
+
+	/** URL of the attachment option {@code fileId} from the interaction's resolved attachments. */
+	private String attachmentUrl(JsonObject data, String fileId) {
+		if (fileId == null || fileId.isBlank()) return "";
+		if (!data.has("resolved") || !data.get("resolved").isJsonObject()) return "";
+		JsonObject res = data.getAsJsonObject("resolved");
+		if (!res.has("attachments") || !res.get("attachments").isJsonObject()) return "";
+		JsonObject atts = res.getAsJsonObject("attachments");
+		if (!atts.has(fileId) || !atts.get(fileId).isJsonObject()) return "";
+		return string(atts.getAsJsonObject(fileId), "url");
 	}
 
 	private void audit(String discordId, String player, boolean slim, boolean ok) {
