@@ -8,6 +8,8 @@ import net.minecraft.world.level.storage.WorldData;
 
 import java.nio.file.Path;
 import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.StandardCopyOption;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
@@ -74,9 +76,20 @@ public final class WorldDefinition {
 	}
 
 	public void loadSavedPositions() {
-		if (positionsFile == null || !Files.exists(positionsFile)) return;
+		if (positionsFile == null) return;
+		// Recover from the .bak if the live file was cut off mid-write, so an
+		// uncontrolled crash cannot lose a world's saved positions.
+		if (readSavedPositions(positionsFile)) return;
+		Path backup = positionsBackup();
+		if (backup != null && Files.exists(backup) && readSavedPositions(backup)) {
+			LOGGER.warn("[worlds] Recovered saved positions for {} from {}", name, backup.getFileName());
+		}
+	}
+
+	private boolean readSavedPositions(Path from) {
+		if (from == null || !Files.exists(from)) return false;
 		try {
-			String json = Files.readString(positionsFile, StandardCharsets.UTF_8);
+			String json = Files.readString(from, StandardCharsets.UTF_8);
 			JsonObject root = JsonParser.parseString(json).getAsJsonObject();
 			for (Map.Entry<String, JsonElement> e : root.entrySet()) {
 				if (!e.getValue().isJsonObject()) continue;
@@ -90,9 +103,15 @@ public final class WorldDefinition {
 						o.has("pitch") ? o.get("pitch").getAsFloat() : 0f
 				));
 			}
+			return true;
 		} catch (Exception e) {
-			LOGGER.warn("[worlds] Could not read saved positions for {}: {}", name, e.getMessage());
+			LOGGER.warn("[worlds] Could not read saved positions for {} from {}: {}", name, from, e.getMessage());
+			return false;
 		}
+	}
+
+	private Path positionsBackup() {
+		return positionsFile == null ? null : positionsFile.resolveSibling(positionsFile.getFileName() + ".bak");
 	}
 
 	public void saveSavedPositions() {
@@ -108,7 +127,23 @@ public final class WorldDefinition {
 				o.addProperty("pitch", e.getValue().pitch());
 				root.add(e.getKey().toString(), o);
 			}
-			Files.writeString(positionsFile, root.toString(), StandardCharsets.UTF_8);
+			// Write beside the file, keep a .bak of the previous copy, then move it
+			// into place so a crash mid-write can never leave a half-written file.
+			Path tmp = positionsFile.resolveSibling(positionsFile.getFileName() + ".tmp");
+			Files.writeString(tmp, root.toString(), StandardCharsets.UTF_8);
+			Path backup = positionsBackup();
+			if (backup != null && Files.exists(positionsFile)) {
+				try {
+					Files.copy(positionsFile, backup, StandardCopyOption.REPLACE_EXISTING);
+				} catch (Exception ignored) {
+					// A missing backup is not fatal; the atomic move still protects the file.
+				}
+			}
+			try {
+				Files.move(tmp, positionsFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(tmp, positionsFile, StandardCopyOption.REPLACE_EXISTING);
+			}
 		} catch (Exception e) {
 			LOGGER.warn("[worlds] Could not save positions for {}: {}", name, e.getMessage());
 		}

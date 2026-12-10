@@ -331,27 +331,19 @@ public final class WorldManager {
 	}
 
 	/**
-	 * Snapshots the overworld position of every player in the main world into
-	 * {@code .main_world_positions.json}. It used to be written only on a clean
-	 * disconnect or a teleport, so a crash / hard restart (for example the
-	 * mod-update restart, or a player who is online when the server is stopped
-	 * abruptly) threw away everything since the player's last world change and
-	 * they came back at an old spot — or, if the file was lost, at a random one.
-	 * ServerWorldSaveMixin now calls this on every autosave.
+	 * Snapshots the position of every online player in whatever world they are in
+	 * (the main world, or any managed world such as {@code find}), exactly like a
+	 * disconnect does. Called only when the server stops / restarts — never on a
+	 * timer. Each {@link WorldDefinition} keeps its own
+	 * {@code .saved_positions.json}, so a world added later is covered
+	 * automatically.
 	 */
-	private void captureOnlineMainWorldPositions() {
+	private void captureOnlineWorldPositions() {
 		MinecraftServer s = server;
 		if (s == null || s.getPlayerList() == null) return;
-		ServerLevel main = s.overworld();
-		if (main == null) return;
-		boolean changed = false;
 		for (ServerPlayer player : s.getPlayerList().getPlayers()) {
-			if (player.level() != main) continue;
-			mainWorldPositions.put(player.getUUID(), new MainWorldPos(
-					player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
-			changed = true;
+			recordPlayerCurrentWorldPosition(player);
 		}
-		if (changed) saveMainWorldPositions();
 	}
 
 	public void tick() {
@@ -397,11 +389,11 @@ public final class WorldManager {
 	}
 
 	public void shutdown() {
-		// Save players' main-world positions at the very start of the shutdown,
-		// while every player is still connected and the level is still valid, so
-		// a restart (./r.sh, auto-restart, or a clean stop) always keeps the last
-		// known spawn. Then the normal world save runs on top of it.
-		captureOnlineMainWorldPositions();
+		// Save every online player's position in their current world at the very
+		// start of the shutdown, while every player is still connected and the
+		// levels are still valid, so a restart (./r.sh, auto-restart) or a clean
+		// stop always keeps the last known spawn for main and every managed world.
+		captureOnlineWorldPositions();
 		stopping = true;
 		realWorld.stop();
 		saveWorldData(server);
@@ -432,9 +424,6 @@ public final class WorldManager {
 	 */
 	public void saveWorldData(MinecraftServer s) {
 		if (s == null) return;
-		// Persist players' main-world positions on the same autosave/stop hook as
-		// the worlds, so a hard restart can no longer lose them.
-		captureOnlineMainWorldPositions();
 		for (WorldDefinition def : new ArrayList<>(worlds.values())) {
 			WorldData data = def.worldData;
 			LevelStorageSource.LevelStorageAccess access = def.storageAccess;
