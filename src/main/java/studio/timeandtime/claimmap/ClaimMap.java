@@ -445,7 +445,10 @@ public class ClaimMap implements ModInitializer {
 		statusHttpServer = new StatusHttpServer(config, statusCollector, statusHistory,
 				new MarketWebApi(config, salesTracker, priceHistory, warehouse, warehouseShop, noticeStore, purchasesTracker), audit,
 				new IncomeReport(config.dataDir(), config, System::currentTimeMillis, economy::systemNet),
-				modrinthUpdater, modUpdateService);
+				modrinthUpdater, modUpdateService,
+				new studio.timeandtime.claimmap.status.PlayerLedgerReport(
+						config.dataDir(), config, System::currentTimeMillis,
+						u -> accounts.nameOf(u).orElse(null)));
 
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			this.server = server;

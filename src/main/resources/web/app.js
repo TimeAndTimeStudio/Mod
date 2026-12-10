@@ -9,6 +9,9 @@
   var chartRange = "24h";
   var incomeRange = "24h";
   var feeRange = "24h";
+  var ledgerRange = "7d";
+  var ledgerData = null;
+  var ledgerPlayersSig = "";
   var salesChartData = null;
   var chartItemsSig = "";
   var historyData = null;
@@ -343,6 +346,11 @@
     if (fees) {
       fees.href = withToken("/api/fees.csv?range=" + encodeURIComponent(feeRange));
       fees.setAttribute("download", "timesmp-fees-" + feeRange + ".csv");
+    }
+    var ld = $("export-ledger");
+    if (ld) {
+      ld.href = withToken("/api/ledger.csv?" + ledgerQuery());
+      ld.setAttribute("download", "timesmp-ledger-" + ledgerRange + ".csv");
     }
     var pur = $("export-purchases");
     if (pur) {
@@ -806,6 +814,114 @@
     ], {});
   }
 
+  /* ---------------- player balance chart & ledger ---------------- */
+
+  function ledgerQuery() {
+    var p = new URLSearchParams();
+    p.set("range", ledgerRange);
+    var sel = $("ledger-player");
+    if (sel && sel.value) p.set("player", sel.value);
+    var typ = $("ledger-type");
+    if (typ && typ.value) p.set("type", typ.value);
+    return p.toString();
+  }
+
+  function fetchLedger() {
+    fetch(withToken("/api/ledger?" + ledgerQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderLedger)
+      .catch(function () {
+        setHTML("ledger-body", '<tr><td colspan="8" class="muted-cell">โหลดสมุดบัญชีไม่ได้</td></tr>');
+        drawChart($("c-balance"), [], [], { empty: "โหลดกราฟยอดเงินไม่ได้" });
+      });
+  }
+
+  function renderLedger(d) {
+    ledgerData = d;
+    var cur = d.currency || "";
+    var s = d.summary || {};
+    setText("ld-bal", fmtMoney(s.currentBalance, cur));
+    setText("ld-bal-sub", d.selectedName || "ผู้เล่นทั้งหมด");
+    setText("ld-in", "+" + fmtMoney(s.inflow, cur));
+    setText("ld-out", "-" + fmtMoney(s.outflow, cur));
+    var netVal = Number(s.net || 0);
+    var netEl = $("ld-net");
+    if (netEl) {
+      netEl.textContent = (netVal >= 0 ? "+" : "") + fmtMoney(netVal, cur);
+      netEl.style.color = netVal > 0 ? "#3ddc97" : (netVal < 0 ? "#ef6b6b" : "");
+    }
+    setText("ld-tx", fmtNum(s.transactions || 0, 0) + " รายการ");
+    setText("ld-chart-title", d.selectedPlayer
+      ? ("กราฟยอดเงินคงเหลือของ " + (d.selectedName || ""))
+      : "กราฟยอดเงินคงเหลือของผู้เล่นแต่ละคน (เปรียบเทียบ)");
+
+    // Update player selector dropdown while preserving selection
+    var players = d.players || [];
+    var sig = players.map(function (p) { return p.uuid + ":" + p.balance; }).join("|");
+    var sel = $("ledger-player");
+    if (sel && sig !== ledgerPlayersSig) {
+      var prev = sel.value;
+      ledgerPlayersSig = sig;
+      sel.innerHTML = '<option value="">ผู้เล่นทั้งหมด (เปรียบเทียบ)</option>' + players.map(function (p) {
+        return '<option value="' + esc(p.uuid) + '">' + esc(p.name) + ' — ' + esc(fmtMoney(p.balance, cur)) + '</option>';
+      }).join("");
+      sel.value = prev;
+    }
+
+    // Player balances summary table
+    setHTML("ledger-players-body", players.length ? players.map(function (p) {
+      var active = d.selectedPlayer && d.selectedPlayer === p.uuid ? ' style="background:rgba(91,140,255,0.14)"' : '';
+      var n = Number(p.periodNet || 0);
+      var nColor = n > 0 ? '#3ddc97' : (n < 0 ? '#ef6b6b' : '');
+      return '<tr data-luuid="' + esc(p.uuid) + '" class="clickable"' + active + '>' +
+        '<td><b>' + esc(p.name) + '</b></td>' +
+        '<td class="num"><b>' + esc(fmtMoney(p.balance, cur)) + '</b></td>' +
+        '<td class="num" style="color:#3ddc97">+' + esc(fmtMoney(p.periodInflow, cur)) + '</td>' +
+        '<td class="num" style="color:#ef6b6b">-' + esc(fmtMoney(p.periodOutflow, cur)) + '</td>' +
+        '<td class="num" style="color:' + nColor + '">' + (n >= 0 ? '+' : '') + esc(fmtMoney(n, cur)) + '</td>' +
+        '<td class="num">' + esc(p.periodTx) + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="6" class="muted-cell">ยังไม่มีข้อมูลผู้เล่น</td></tr>');
+
+    // Ledger rows table
+    var rows = d.entries || [];
+    setHTML("ledger-body", rows.length ? rows.map(function (r) {
+      var isIn = r.type === "in";
+      var color = isIn ? "#3ddc97" : "#ef6b6b";
+      var sign = isIn ? "+" : "";
+      return '<tr>' +
+        '<td>' + esc(fmtDateTime(r.t)) + '</td>' +
+        '<td><b>' + esc(r.player) + '</b></td>' +
+        '<td>' + esc(r.category) + '</td>' +
+        '<td>' + esc(r.detail) + '</td>' +
+        '<td>' + esc(r.counterparty) + '</td>' +
+        '<td class="num" style="color:' + color + ';font-weight:600">' + sign + esc(fmtMoney(r.delta, cur)) + '</td>' +
+        '<td class="num muted">' + esc(fmtMoney(r.balanceBefore, cur)) + '</td>' +
+        '<td class="num"><b>' + esc(fmtMoney(r.balanceAfter, cur)) + '</b></td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="8" class="muted-cell">ยังไม่มีรายการในช่วงเวลานี้</td></tr>');
+
+    drawBalanceChart(d);
+  }
+
+  function drawBalanceChart(d) {
+    var canvas = $("c-balance");
+    if (!canvas) return;
+    var ch = d && d.chart;
+    if (!ch || !ch.t || !ch.t.length || !ch.series || !ch.series.length) {
+      drawChart(canvas, [], [], { empty: "ยังไม่มีข้อมูลยอดเงินในช่วงนี้" });
+      return;
+    }
+    var series = ch.series.map(function (s, i) {
+      return {
+        name: s.name,
+        color: PALETTE[i % PALETTE.length],
+        values: s.values
+      };
+    });
+    drawChart(canvas, ch.t, series, {});
+  }
+
   /* ---------------- fees ---------------- */
 
   function fetchFees() {
@@ -900,6 +1016,7 @@
     drawCharts();
     drawSparks();
     drawSalesCharts();
+    if (ledgerData) drawBalanceChart(ledgerData);
   }
 
   function drawCharts() {
@@ -1272,7 +1389,7 @@
   ["c-tps", "c-mspt", "c-cpu", "c-syscpu", "c-mem", "c-power", "c-worlds"].forEach(function (id) {
     attachHover($(id));
   });
-  ["c-price", "c-shop", "c-volume", "c-mult", "c-income", "c-fees"].forEach(function (id) {
+  ["c-price", "c-shop", "c-volume", "c-mult", "c-income", "c-fees", "c-balance"].forEach(function (id) {
     attachHover($(id));
   });
 
@@ -1393,6 +1510,49 @@
     });
   }
 
+  var ledgerRanges = $("ledger-ranges");
+  if (ledgerRanges) {
+    ledgerRanges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-lrange]");
+      if (!btn) return;
+      ledgerRange = btn.getAttribute("data-lrange");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      updateExports();
+      fetchLedger();
+    });
+  }
+
+  var ledgerPlayerSel = $("ledger-player");
+  if (ledgerPlayerSel) {
+    ledgerPlayerSel.addEventListener("change", function () {
+      updateExports();
+      fetchLedger();
+    });
+  }
+
+  var ledgerTypeSel = $("ledger-type");
+  if (ledgerTypeSel) {
+    ledgerTypeSel.addEventListener("change", function () {
+      updateExports();
+      fetchLedger();
+    });
+  }
+
+  var ledgerPlayersBody = $("ledger-players-body");
+  if (ledgerPlayersBody) {
+    ledgerPlayersBody.addEventListener("click", function (e) {
+      var tr = e.target.closest("tr[data-luuid]");
+      if (!tr) return;
+      var sel = $("ledger-player");
+      var u = tr.getAttribute("data-luuid") || "";
+      if (sel) sel.value = (sel.value === u) ? "" : u;
+      updateExports();
+      fetchLedger();
+    });
+  }
+
   /* ---------------- pages & navigation ---------------- */
 
   var PAGES = [
@@ -1438,9 +1598,11 @@
       setInterval(fetchPower, 60000);
       setInterval(fetchHistory, 60000);
     } else if (PAGE === "economy") {
+      fetchLedger();
       fetchSales();
       fetchPurchases();
       fetchIncome();
+      setInterval(fetchLedger, 60000);
       setInterval(fetchSales, 60000);
       setInterval(fetchPurchases, 60000);
       setInterval(fetchIncome, 60000);

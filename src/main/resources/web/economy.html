@@ -11,6 +11,68 @@
 <div class="wrap">
 
 <header class="topbar" id="topbar"></header>
+  <section class="block anchor" id="ledger">
+    <div class="block-head"><h2>สมุดบัญชี &amp; กราฟยอดเงินผู้เล่น</h2><span class="muted">อ่านจาก ledger.jsonl — ยอดเงินคงเหลือย้อนหลังและรายการเงินเข้า/ออกทุกครั้ง</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="seg" id="ledger-ranges">
+          <button type="button" data-lrange="1h">1 ชม.</button>
+          <button type="button" data-lrange="24h">24 ชม.</button>
+          <button type="button" data-lrange="7d" class="active">7 วัน</button>
+          <button type="button" data-lrange="30d">30 วัน</button>
+          <button type="button" data-lrange="all">ทั้งหมด</button>
+        </div>
+        <div class="sales-filters">
+          <select id="ledger-player" aria-label="เลือกผู้เล่น">
+            <option value="">ผู้เล่นทั้งหมด (เปรียบเทียบ)</option>
+          </select>
+          <select id="ledger-type" aria-label="ประเภท">
+            <option value="">ทุกรายการ</option>
+            <option value="in">เฉพาะเงินเข้า (+)</option>
+            <option value="out">เฉพาะเงินออก (-)</option>
+          </select>
+          <a class="btn" id="export-ledger" download>Export CSV</a>
+        </div>
+      </div>
+
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>ยอดเงินคงเหลือปัจจุบัน</span><b id="ld-bal">-</b><small id="ld-bal-sub">ผู้เล่นทั้งหมด</small></div>
+        <div class="sales-kpi"><span>เงินเข้าช่วงนี้ (+)</span><b id="ld-in" style="color:#3ddc97">-</b><small>รายรับรวม</small></div>
+        <div class="sales-kpi"><span>เงินออกช่วงนี้ (-)</span><b id="ld-out" style="color:#ef6b6b">-</b><small>รายจ่ายรวม</small></div>
+        <div class="sales-kpi"><span>สุทธิช่วงนี้</span><b id="ld-net">-</b><small id="ld-tx">0 รายการ</small></div>
+      </div>
+
+      <div style="margin-top:12px">
+        <h3 id="ld-chart-title">กราฟยอดเงินคงเหลือของผู้เล่นแต่ละคน</h3>
+        <canvas id="c-balance" height="260" style="width:100%"></canvas>
+      </div>
+
+      <div style="margin-top:14px">
+        <h3>ยอดเงินคงเหลือผู้เล่นแต่ละคน <span class="muted" style="font-weight:400;font-size:12px">(คลิกชื่อเพื่อดูสมุดบัญชีและกราฟเฉพาะคนนั้น)</span></h3>
+        <div class="tbl-wrap" style="max-height:260px">
+          <table class="tbl" id="ledger-players-table">
+            <thead><tr><th>ผู้เล่น</th><th class="num">ยอดคงเหลือ</th><th class="num">เงินเข้า</th><th class="num">เงินออก</th><th class="num">สุทธิ</th><th class="num">รายการ</th></tr></thead>
+            <tbody id="ledger-players-body"><tr><td colspan="6" class="muted-cell">Waiting for data...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="margin-top:14px">
+        <h3>สมุดบัญชี (ประวัติซื้อขาย &amp; เคลื่อนไหวเงิน)</h3>
+        <div class="tbl-wrap" style="max-height:420px">
+          <table class="tbl" id="ledger-table">
+            <thead><tr><th>เวลา</th><th>ผู้เล่น</th><th>หมวด</th><th>รายละเอียด</th><th>คู่ค้า</th><th class="num">เปลี่ยนแปลง</th><th class="num">ก่อนทำรายการ</th><th class="num">คงเหลือ</th></tr></thead>
+            <tbody id="ledger-body"><tr><td colspan="8" class="muted-cell">Waiting for data...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="note">
+        คำนวณยอดเงินคงเหลือจริงทุกจุดจาก <code>ledger.jsonl</code> ตั้งแต่รายการแรก และเชื่อมชื่อไอเท็มจาก <code>sales.jsonl</code> / <code>purchases.jsonl</code>
+        — ตัวเลขสีเขียว (<b>+</b>) คือเงินเพิ่มเข้าบัญชี, สีแดง (<b>-</b>) คือเงินลดออกจากบัญชี พร้อมแสดงยอดก่อนและหลังทำรายการทุกครั้ง
+      </div>
+    </div>
+  </section>
   <section class="block anchor" id="sales">
     <div class="block-head"><h2>การขาย &amp; ราคา</h2><span class="muted">ประวัติการขายจริง (sales.jsonl) — อ่านอย่างเดียว</span></div>
     <div class="panel">

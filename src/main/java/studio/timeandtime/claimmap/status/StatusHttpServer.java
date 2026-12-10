@@ -41,6 +41,7 @@ public final class StatusHttpServer {
 	private final AuditLog audit;
 	private final WriteAuth writeAuth;
 	private final IncomeReport income;
+	private final PlayerLedgerReport ledger;
 	private final ModrinthUpdater modrinth;
 	private final ModUpdateService modUpdate;
 	private final byte[] css;
@@ -69,12 +70,19 @@ public final class StatusHttpServer {
 	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
 	                        MarketWebApi market, AuditLog audit, IncomeReport income, ModrinthUpdater modrinth,
 	                        ModUpdateService modUpdate) {
+		this(config, collector, history, market, audit, income, modrinth, modUpdate, null);
+	}
+
+	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
+	                        MarketWebApi market, AuditLog audit, IncomeReport income, ModrinthUpdater modrinth,
+	                        ModUpdateService modUpdate, PlayerLedgerReport ledger) {
 		this.config = config;
 		this.collector = collector;
 		this.history = history;
 		this.market = market;
 		this.audit = audit;
 		this.income = income;
+		this.ledger = ledger;
 		this.modrinth = modrinth;
 		this.modUpdate = modUpdate;
 		this.writeAuth = new WriteAuth(config, System::currentTimeMillis);
@@ -304,6 +312,22 @@ public final class StatusHttpServer {
 					sendCsv(exchange, "timesmp-fees-" + safeSalesRange(query.get("range")) + ".csv",
 							income.feesCsv(query.get("range")));
 				}
+				case "/api/ledger" -> {
+					if (ledger == null) {
+						send(exchange, 503, TEXT, "ledger api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, ledger.json(query(exchange)));
+				}
+				case "/api/ledger.csv" -> {
+					if (ledger == null) {
+						send(exchange, 503, TEXT, "ledger api disabled");
+						break;
+					}
+					Map<String, String> query = query(exchange);
+					sendCsv(exchange, "timesmp-ledger-" + safeSalesRange(query.get("range")) + ".csv",
+							ledger.csv(query));
+				}
 				case "/api/anticheat" -> {
 					var ac = studio.timeandtime.claimmap.ClaimMap.antiCheat();
 					if (ac == null) {
@@ -486,6 +510,7 @@ public final class StatusHttpServer {
 	private static boolean isReadApi(String path) {
 		return path.startsWith("/api/sales")
 				|| path.startsWith("/api/income")
+				|| path.startsWith("/api/ledger")
 				|| path.equals("/api/fees") || path.equals("/api/fees.csv")
 				|| path.equals("/api/anticheat") || path.equals("/api/anticheat.csv")
 				|| path.equals("/api/pregen")
