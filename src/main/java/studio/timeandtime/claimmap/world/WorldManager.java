@@ -890,9 +890,9 @@ public final class WorldManager {
 	}
 
 	/**
-	 * Applies the real-world weather fetched by {@link RealWorldSync} to the
-	 * lobby level only. Weather commands are given a long duration so the
-	 * state persists between polls.
+	 * Sends the real-world weather fetched by {@link RealWorldSync} ONLY to
+	 * players currently inside the lobby (via per-player weather packets),
+	 * without mutating the server-wide vanilla weather shared by main/find.
 	 */
 	private void applyLobbyWeather() {
 		if (!config.lobbyWeather) return;
@@ -907,28 +907,33 @@ public final class WorldManager {
 		if (level == null) return;
 		RealWorldSync.Weather next = realWorld.weather();
 		if (!realWorld.weatherKnown()) return;
-		// Weather advancement is a server-wide gamerule again (vanilla default), so
-		// the lobby's own weather may drift; re-apply the real-world state periodically.
 		boolean changed = next != lastAppliedWeather || lastWeatherAppliedTick == 0L;
-		if (!changed && s.getTickCount() - lastWeatherAppliedTick < WEATHER_REAPPLY_TICKS) {
+		if (!changed && s.getTickCount() - lastWeatherAppliedTick < 100L) {
 			return;
 		}
-		String command = switch (next) {
-			case CLEAR -> "weather clear 1000000";
-			case RAIN -> "weather rain 1000000";
-			case THUNDER -> "weather thunder 1000000";
-		};
 		try {
-			CommandSourceStack source = s.createCommandSourceStack()
-					.withLevel(level)
-					.withSuppressedOutput();
-			s.getCommands().performPrefixedCommand(source, command);
+			float rainLevel = next == RealWorldSync.Weather.CLEAR ? 0.0f : 1.0f;
+			float thunderLevel = next == RealWorldSync.Weather.THUNDER ? 1.0f : 0.0f;
+			var statePkt = new net.minecraft.network.protocol.game.ClientboundGameEventPacket(
+					next == RealWorldSync.Weather.CLEAR
+							? net.minecraft.network.protocol.game.ClientboundGameEventPacket.STOP_RAINING
+							: net.minecraft.network.protocol.game.ClientboundGameEventPacket.START_RAINING,
+					0.0f);
+			var rainPkt = new net.minecraft.network.protocol.game.ClientboundGameEventPacket(
+					net.minecraft.network.protocol.game.ClientboundGameEventPacket.RAIN_LEVEL_CHANGE,
+					rainLevel);
+			var thunderPkt = new net.minecraft.network.protocol.game.ClientboundGameEventPacket(
+					net.minecraft.network.protocol.game.ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE,
+					thunderLevel);
+			for (ServerPlayer sp : level.players()) {
+				sp.connection.send(statePkt);
+				sp.connection.send(rainPkt);
+				sp.connection.send(thunderPkt);
+			}
 			lastAppliedWeather = next;
 			lastWeatherAppliedTick = s.getTickCount();
 			if (changed) {
-				LOGGER.info("[worlds] Lobby weather set to {} (real weather code {})", next, realWorld.weatherCode());
-			} else {
-				LOGGER.debug("[worlds] Refreshed lobby weather {} (real weather code {})", next, realWorld.weatherCode());
+				LOGGER.info("[worlds] Lobby-only weather set to {} (real weather code {})", next, realWorld.weatherCode());
 			}
 		} catch (Throwable e) {
 			LOGGER.warn("[worlds] Could not apply lobby weather: {}", e.getMessage());
