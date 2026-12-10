@@ -5,7 +5,6 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,6 +57,37 @@ public final class TimeSmpClient implements ClientModInitializer {
 		}
 	}
 
+	// InputConstants.isKeyDown changed across versions: MC 26.2 takes
+	// (Window, int) keyed by a GLFW keycode, while MC 26.3 uses SDL and takes a
+	// single int scancode. Resolve the overload reflectively so one source tree
+	// compiles for both, and pass InputConstants.KEY_M (the per-version constant).
+	private static Method keyDownMethod;
+	private static boolean keyDownResolved;
+
+	private static boolean isKeyDown(Minecraft client) {
+		if (client == null) return false;
+		if (!keyDownResolved) {
+			keyDownResolved = true;
+			for (Method m : InputConstants.class.getMethods()) {
+				if (!m.getName().equals("isKeyDown") || m.getReturnType() != boolean.class) continue;
+				Class<?>[] p = m.getParameterTypes();
+				if ((p.length == 1 && p[0] == int.class) || (p.length == 2 && p[1] == int.class)) {
+					keyDownMethod = m;
+					break;
+				}
+			}
+		}
+		if (keyDownMethod == null) return false;
+		try {
+			if (keyDownMethod.getParameterCount() == 1) {
+				return (Boolean) keyDownMethod.invoke(null, InputConstants.KEY_M);
+			}
+			return (Boolean) keyDownMethod.invoke(null, client.getWindow(), InputConstants.KEY_M);
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
 	@Override
 	public void onInitializeClient() {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -65,7 +95,7 @@ public final class TimeSmpClient implements ClientModInitializer {
 				wasMDown = false;
 				return;
 			}
-			boolean down = InputConstants.isKeyDown(client.getWindow(), GLFW.GLFW_KEY_M);
+			boolean down = isKeyDown(client);
 			if (down && !wasMDown) {
 				openScreen(client, new TimeSmpHubScreen());
 			}
