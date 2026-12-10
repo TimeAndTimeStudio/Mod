@@ -118,8 +118,9 @@
   ```
   คีย์ที่รองรับ: `nether` / `the_nether` / `allow_nether` และ `end` / `the_end` / `allow_end`
   (ใส่ `true` เพื่อเปิดคืนเฉพาะโลกนั้นได้)
-- ค่าเริ่มต้นในโค้ด: main world + lobby **เปิด** Nether/End; โลก `find` **ปิดทั้งคู่**
-- ค่าที่ตั้งจริงบนเซิร์ฟเวอร์ตอนนี้: main world และ `find` **ปิดทั้งคู่** (`world/world.json` = `{ "nether": false, "end": false }`, `worlds/find/world.json` ปิดอยู่แล้ว)
+- ค่าเริ่มต้น: **ทุกโลกปิด Nether/End** — เปิดเฉพาะโลกที่ต้องการด้วย `"nether": true` / `"end": true` ใน `world.json` ของโลกนั้น
+- main world เป็นโลกที่มีไว้เปิด/ปิดผ่าน `world/world.json` (ปัจจุบันปิด)
+- ค่าที่ตั้งจริงบนเซิร์ฟเวอร์ตอนนี้: main world, `lobby` และ `find` **ปิดทั้งคู่** (`world/world.json`, `worlds/lobby/world.json`, `worlds/find/world.json`)
 - `PortalGate` + `PortalGateMixin` บล็อกตาม config ของโลกที่ผู้เล่นยืนอยู่:
   - Nether: จุดไฟ obsidian ด้วย flint & steel / fire charge ไม่ได้ + เดินผ่าน portal ไม่ได้
   - End: ใส่ eye of ender ใน End Portal Frame ไม่ได้ + ผ่านประตู End ไม่ได้

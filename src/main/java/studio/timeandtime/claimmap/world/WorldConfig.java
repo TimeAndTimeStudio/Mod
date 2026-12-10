@@ -32,13 +32,14 @@ public record WorldConfig(
 		// lobby -> Adventure, randomSpawn = false
 		// resource -> Survival, randomSpawn = true, radius = 2500
 		// other -> Survival, randomSpawn = false
-		// find -> Nether and The End are closed (portals do not work)
+		// Nether and The End -> closed in EVERY world by default.
+		//   Open them for a specific world with "nether": true / "end": true
+		//   in that world's world.json (main world: world/world.json).
 		GameType defaultMode = "lobby".equalsIgnoreCase(worldName) ? GameType.ADVENTURE : GameType.SURVIVAL;
 		boolean defaultRandomSpawn = "resource".equalsIgnoreCase(worldName);
 		int defaultRadius = DEFAULT_RANDOM_SPAWN_RADIUS;
-		boolean isFind = "find".equalsIgnoreCase(worldName);
-		boolean defaultNether = !isFind;
-		boolean defaultEnd = !isFind;
+		boolean defaultNether = false;
+		boolean defaultEnd = false;
 
 		Path configFile = findConfigFile(worldFolder, worldName);
 		if (configFile == null || !Files.exists(configFile)) {

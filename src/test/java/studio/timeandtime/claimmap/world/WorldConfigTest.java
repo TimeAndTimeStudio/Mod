@@ -19,10 +19,10 @@ class WorldConfigTest {
 	}
 
 	@Test
-	void otherWorldsAllowNetherAndEndByDefault(@TempDir Path tmp) {
+	void everyWorldClosesNetherAndEndByDefault(@TempDir Path tmp) {
 		WorldConfig cfg = WorldConfig.load(tmp, "resource");
-		assertTrue(cfg.netherEnabled());
-		assertTrue(cfg.endEnabled());
+		assertFalse(cfg.netherEnabled());
+		assertFalse(cfg.endEnabled());
 	}
 
 	@Test
