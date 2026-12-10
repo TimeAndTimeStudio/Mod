@@ -35,7 +35,7 @@ class PlayerLedgerReportTest {
 		String purchases = "{\"t\":" + (baseT + 2005) + ",\"buyer\":\"Alice\",\"uuid\":\"" + alice + "\",\"seller\":\"server\",\"sellerUuid\":\"\",\"itemId\":\"minecraft:oak_log\",\"label\":\"Oak Log\",\"count\":16,\"spent\":2500,\"scale\":100,\"ref\":\"wh_1\"}\n";
 		Files.writeString(dir.resolve("purchases.jsonl"), purchases, StandardCharsets.UTF_8);
 
-		ClaimMapConfig cfg = new ClaimMapConfig();
+		ClaimMapConfig cfg = new ClaimMapConfig(dir.resolve("claimmap.properties"));
 		PlayerLedgerReport report = new PlayerLedgerReport(dir, cfg, () -> baseT + 10_000,
 				u -> u.equals(alice) ? "Alice" : (u.equals(bob) ? "Bob" : null));
 

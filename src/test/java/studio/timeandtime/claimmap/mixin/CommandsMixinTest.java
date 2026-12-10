@@ -18,7 +18,7 @@ class CommandsMixinTest {
 
 	@Test
 	void testAllowedModCommands() {
-		assertTrue(CommandFilter.isAllowedCommand("bal", null));
+		assertFalse(CommandFilter.isAllowedCommand("bal", null));
 		assertTrue(CommandFilter.isAllowedCommand("pay", null));
 		assertTrue(CommandFilter.isAllowedCommand("sell", null));
 		assertTrue(CommandFilter.isAllowedCommand("buy", null));
