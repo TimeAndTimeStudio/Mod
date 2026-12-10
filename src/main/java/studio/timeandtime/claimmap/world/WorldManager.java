@@ -397,6 +397,11 @@ public final class WorldManager {
 	}
 
 	public void shutdown() {
+		// Save players' main-world positions at the very start of the shutdown,
+		// while every player is still connected and the level is still valid, so
+		// a restart (./r.sh, auto-restart, or a clean stop) always keeps the last
+		// known spawn. Then the normal world save runs on top of it.
+		captureOnlineMainWorldPositions();
 		stopping = true;
 		realWorld.stop();
 		saveWorldData(server);
