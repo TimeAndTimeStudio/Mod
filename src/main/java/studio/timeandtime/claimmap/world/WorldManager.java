@@ -444,7 +444,7 @@ public final class WorldManager {
 			ServerLevel level = def.level;
 			if (!def.loaded() || level == null) continue;
 			if ("lobby".equalsIgnoreCase(def.name())) continue;
-			if (!level.players().isEmpty()) {
+			if (hasPlayers(def)) {
 				def.lastEmptyTick = 0L;
 				continue;
 			}
@@ -518,9 +518,8 @@ public final class WorldManager {
 		List<WorldInfo> out = new ArrayList<>();
 		synchronized (worlds) {
 			for (WorldDefinition def : worlds.values()) {
-				ServerLevel level = def.level;
 				out.add(new WorldInfo(def.name(), def.folder().toString(), def.state(),
-						def.loaded(), level == null ? 0 : level.players().size(),
+						def.loaded(), playerCount(def),
 						def.present(), def.commandAvailable(), def.commandConflict(), def.error()));
 			}
 		}
@@ -650,9 +649,8 @@ public final class WorldManager {
 	}
 
 	private WorldInfo info(WorldDefinition def) {
-		ServerLevel level = def.level;
 		return new WorldInfo(def.name(), def.folder().toString(), def.state(), def.loaded(),
-				level == null ? 0 : level.players().size(), def.present(), def.commandAvailable(),
+				playerCount(def), def.present(), def.commandAvailable(),
 				def.commandConflict(), def.error());
 	}
 
@@ -1196,13 +1194,36 @@ public final class WorldManager {
 		return Math.round(mcHours / 24.0 * 24000.0);
 	}
 
+	/**
+	 * Whether any player currently lives in this world, in the overworld or in
+	 * one of its own Nether/End dimensions. An empty overworld alone does not
+	 * mean the world is unused.
+	 */
+	private static boolean hasPlayers(WorldDefinition def) {
+		ServerLevel level = def.level;
+		if (level != null && !level.players().isEmpty()) return true;
+		if (def.netherLevel != null && !def.netherLevel.players().isEmpty()) return true;
+		if (def.endLevel != null && !def.endLevel.players().isEmpty()) return true;
+		return false;
+	}
+
+	/**
+	 * Number of players in this world, counting its overworld and any own
+	 * Nether/End dimensions it has open.
+	 */
+	private static int playerCount(WorldDefinition def) {
+		ServerLevel level = def.level;
+		int count = level == null ? 0 : level.players().size();
+		if (def.netherLevel != null) count += def.netherLevel.players().size();
+		if (def.endLevel != null) count += def.endLevel.players().size();
+		return count;
+	}
+
 	private void unloadLocked(WorldDefinition def) {
 		if (!def.loaded()) return;
 		ServerLevel level = def.level;
 		if (level == null) return;
-		if (!level.players().isEmpty()
-				|| (def.netherLevel != null && !def.netherLevel.players().isEmpty())
-				|| (def.endLevel != null && !def.endLevel.players().isEmpty())) {
+		if (hasPlayers(def)) {
 			throw new IllegalStateException("ยังมีผู้เล่นอยู่ในโลกนี้");
 		}
 		def.state = WorldState.UNLOADING;
