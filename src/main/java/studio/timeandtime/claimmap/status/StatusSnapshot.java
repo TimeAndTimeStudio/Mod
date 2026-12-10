@@ -30,7 +30,9 @@ public record StatusSnapshot(
 			long rssMb,
 			double cpuPercent,
 			long gcCount,
-			long gcTimeMs
+			long gcTimeMs,
+			/** True while the server tick is paused because it has no players. */
+			boolean paused
 	) {
 	}
 

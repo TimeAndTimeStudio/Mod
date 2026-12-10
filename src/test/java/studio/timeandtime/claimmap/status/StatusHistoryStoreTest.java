@@ -19,7 +19,7 @@ class StatusHistoryStoreTest {
 
 	private static StatusSnapshot snapshot(long ts) {
 		StatusSnapshot.ServerInfo server = new StatusSnapshot.ServerInfo(
-				3600, 19.98, 8.4, 12.6, 1, 1500, 2048, 4096, 220, 3100, 42.5, 7, 123);
+				3600, 19.98, 8.4, 12.6, 1, 1500, 2048, 4096, 220, 3100, 42.5, 7, 123, false);
 		StatusSnapshot.HostInfo host = new StatusSnapshot.HostInfo(
 				"Test CPU", 4, "Linux", "25", 17.5, 0.8, 0.7, 0.6, 43.0,
 				4200, 8192, 15.5, 108.5, 90000);

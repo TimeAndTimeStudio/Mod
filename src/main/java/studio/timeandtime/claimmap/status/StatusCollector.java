@@ -19,6 +19,9 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Runs on the server thread: measures tick time per world, samples JVM/host
@@ -44,8 +47,10 @@ public final class StatusCollector {
 	private volatile MinecraftServer server;
 	private volatile StatusSnapshot snapshot;
 	private volatile String statusJson = "{}";
+	private volatile boolean paused;
+	private ScheduledExecutorService pauseWatch;
 
-	private long startedAtMs;
+	private volatile long startedAtMs;
 	private long lastSnapshotMs;
 	private long lastHistoryMs;
 	private long lastEntitySampleMs;
@@ -70,11 +75,57 @@ public final class StatusCollector {
 		ServerTickEvents.START_LEVEL_TICK.register(level -> tickStart.put(key(level), System.nanoTime()));
 		ServerTickEvents.END_LEVEL_TICK.register(this::endLevelTick);
 		ServerTickEvents.END_SERVER_TICK.register(this::endServerTick);
+		startPauseWatch();
+	}
+
+	/**
+	 * The snapshot is normally rebuilt inside {@link #endServerTick}, which stops
+	 * running while the server is paused for being empty (pause-when-empty-seconds).
+	 * Without this the dashboard served the boot snapshot forever — uptime stuck
+	 * at 0s and old TPS/MSPT/power numbers — which looked like the server hung.
+	 * This daemon keeps uptime ticking and flags {@code paused} so the page can
+	 * show "Paused · empty" instead of stale figures.
+	 */
+	private void startPauseWatch() {
+		if (pauseWatch != null) return;
+		pauseWatch = Executors.newSingleThreadScheduledExecutor(r -> {
+			Thread t = new Thread(r, "timesmp-status-pause");
+			t.setDaemon(true);
+			return t;
+		});
+		pauseWatch.scheduleAtFixedRate(this::refreshWhilePaused, 1, 1, TimeUnit.SECONDS);
+	}
+
+	private void refreshWhilePaused() {
+		MinecraftServer srv = server;
+		StatusSnapshot cur = snapshot;
+		if (srv == null || cur == null) return;
+		boolean nowPaused = srv.isPaused();
+		if (!nowPaused) {
+			// A real tick will rebuild the full snapshot with fresh numbers; all we
+			// need to do here is clear the flag so the UI shows "Live" again.
+			paused = false;
+			return;
+		}
+		paused = true;
+		long now = System.currentTimeMillis();
+		long uptime = Math.max(cur.server().uptimeSec(), Math.max(0, (now - startedAtMs) / 1000L));
+		StatusSnapshot.ServerInfo old = cur.server();
+		StatusSnapshot.ServerInfo info = new StatusSnapshot.ServerInfo(
+				uptime, old.tps(), old.mspt(), old.msptP95(), old.playersOnline(),
+				old.heapUsedMb(), old.heapCommittedMb(), old.heapMaxMb(), old.nonHeapMb(),
+				old.rssMb(), old.cpuPercent(), old.gcCount(), old.gcTimeMs(), true);
+		StatusSnapshot live = new StatusSnapshot(now, info, cur.host(), cur.power(),
+				cur.threads(), cur.processes(), cur.worlds(), cur.players());
+		snapshot = live;
+		statusJson = StatusJson.status(live);
 	}
 
 	public void attach(MinecraftServer server) {
-		this.server = server;
+		// Set startedAtMs before publishing `server` (volatile) so the pause-watch
+		// thread never computes uptime against a stale 0 after attach.
 		this.startedAtMs = System.currentTimeMillis();
+		this.server = server;
 		this.lastSnapshotMs = 0;
 		this.lastHistoryMs = 0;
 		this.tpsWindowStartMs = startedAtMs;
@@ -257,7 +308,8 @@ public final class StatusCollector {
 				hostMetrics.rssMb(),
 				round2(hostMetrics.processCpuPercent()),
 				gcCount,
-				gcTime);
+				gcTime,
+				srv.isPaused());
 
 		StatusSnapshot.HostInfo host = new StatusSnapshot.HostInfo(
 				hostMetrics.cpuModel(),

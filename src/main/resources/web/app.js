@@ -72,10 +72,10 @@
     for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
     return h;
   }
-  function setConn(ok) {
+  function setConn(ok, paused) {
     var pill = $("live-pill");
-    if (pill) pill.className = "live-pill" + (ok ? " on" : "");
-    setText("conn", ok ? "Live" : "Disconnected");
+    if (pill) pill.className = "live-pill" + (ok ? " on" : "") + (paused ? " paused" : "");
+    setText("conn", !ok ? "Disconnected" : (paused ? "Paused · empty" : "Live"));
   }
 
   /* ---------------- live status ---------------- */
@@ -117,10 +117,11 @@
 
   function renderStatus(d) {
     lastStatus = d;
-    setConn(true);
     var s = d.server || {};
     var host = d.host || {};
     var power = d.power || {};
+    var paused = !!s.paused;
+    setConn(true, paused);
 
     setText("s-players", s.playersOnline == null ? "-" : s.playersOnline);
     setText("s-players-sub", (d.players || []).length + " listed");
@@ -136,9 +137,12 @@
       loadEl.textContent = power.level || "-";
       loadEl.style.color = LEVEL_COLORS[power.level] || "var(--text)";
     }
-    setText("s-load-sub", "system CPU " + fmtNum(host.systemCpuPercent, 1) + "%");
+    setText("s-load-sub", paused
+      ? "server paused (empty)"
+      : "system CPU " + fmtNum(host.systemCpuPercent, 1) + "%");
     setText("s-uptime", fmtDur(s.uptimeSec));
-    setText("updated", "Updated " + new Date(d.ts).toLocaleTimeString());
+    setText("updated", (paused ? "Paused · " : "Updated ")
+      + new Date(d.ts).toLocaleTimeString());
 
     renderHost(host);
     renderPowerLive(power);

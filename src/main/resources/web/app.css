@@ -57,6 +57,8 @@
     border-radius: 999px; padding: 5px 12px;
   }
   .live-pill.on { color: var(--good); background: rgba(61,220,151,.08); border-color: rgba(61,220,151,.28); }
+  .live-pill.paused { color: var(--warn, #f4c44e); background: rgba(244,196,78,.08); border-color: rgba(244,196,78,.32); }
+  .live-pill.paused .dot { animation: none; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
   .live-pill.on .dot { animation: pulse 1.8s infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
