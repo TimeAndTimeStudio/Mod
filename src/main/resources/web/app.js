@@ -283,6 +283,26 @@
 
   /* ---------------- history + charts ---------------- */
 
+  function fetchWeather() {
+    fetch(withToken("/api/weather"), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (d) {
+        setText("w-checks", fmtNum(d.checks || 0, 0));
+        var lbl = d.current === "THUNDER" ? "ฝนตกหนัก (พายุ)" : (d.current === "RAIN" ? "ฝนตกเบา" : "ไม่ตก");
+        setText("w-now", lbl);
+        var canvas = $("c-weather");
+        if (!canvas) return;
+        if (!d.t || !d.t.length) {
+          drawChart(canvas, [], [], { empty: "ยังไม่มีประวัติการเช็คฝน" });
+          return;
+        }
+        drawChart(canvas, d.t, [
+          { name: "ระดับฝน (0=ไม่ตก, 1=เบา, 2=หนัก)", color: "#59d6d6", values: d.levels }
+        ], { min: 0, max: 2.2 });
+      })
+      .catch(function () {});
+  }
+
   function fetchHistory() {
     fetch(withToken("/api/history?range=" + encodeURIComponent(range)), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
@@ -1386,7 +1406,7 @@
     });
   }
 
-  ["c-tps", "c-mspt", "c-cpu", "c-syscpu", "c-mem", "c-power", "c-worlds"].forEach(function (id) {
+  ["c-tps", "c-mspt", "c-cpu", "c-syscpu", "c-mem", "c-power", "c-worlds", "c-weather"].forEach(function (id) {
     attachHover($(id));
   });
   ["c-price", "c-shop", "c-volume", "c-mult", "c-income", "c-fees", "c-balance"].forEach(function (id) {
@@ -1594,9 +1614,11 @@
       fetchStatus();
       fetchPower();
       fetchHistory();
+      fetchWeather();
       setInterval(fetchStatus, REFRESH_MS);
       setInterval(fetchPower, 60000);
       setInterval(fetchHistory, 60000);
+      setInterval(fetchWeather, 60000);
     } else if (PAGE === "economy") {
       fetchLedger();
       fetchSales();

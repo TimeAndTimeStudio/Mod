@@ -191,6 +191,15 @@ public final class StatusHttpServer {
 				case "/integrations", "/integrations.html" -> send(exchange, 200, HTML, page("integrations"));
 				case "/about", "/about.html" -> send(exchange, 200, HTML, page("about"));
 				case "/api/status" -> send(exchange, 200, JSON, collector.statusJson());
+				case "/api/weather" -> {
+					var inst = ClaimMap.instance();
+					var wm = inst != null ? inst.worldManager() : null;
+					if (wm == null || wm.realWorld() == null) {
+						send(exchange, 503, TEXT, "weather api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, wm.realWorld().weatherJson());
+				}
 				case "/api/power" -> send(exchange, 200, JSON, collector.powerJson());
 				case "/api/energy.csv" -> sendCsv(exchange, "timesmp-energy.csv", collector.energyCsv());
 				case "/api/history" -> {
@@ -520,6 +529,7 @@ public final class StatusHttpServer {
 				|| path.startsWith("/api/market/activity")
 				|| path.equals("/api/mods/updates")
 				|| path.equals("/api/discord")
+				|| path.equals("/api/weather")
 				|| path.equals("/api/warehouse") || path.equals("/api/warehouse.csv");
 	}
 

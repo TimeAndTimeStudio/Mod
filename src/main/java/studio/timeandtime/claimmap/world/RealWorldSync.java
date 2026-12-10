@@ -62,6 +62,9 @@ public final class RealWorldSync {
 	private volatile Weather weather = Weather.CLEAR;
 	private volatile boolean weatherKnown;
 	private volatile int weatherCode = -1;
+	private volatile long weatherCheckCount;
+	private volatile long lastWeatherCheckAt;
+	private final java.util.Deque<long[]> weatherHistory = new java.util.ArrayDeque<>();
 
 	private ScheduledExecutorService executor;
 	private boolean timeFailureLogged;
@@ -126,6 +129,27 @@ public final class RealWorldSync {
 		return weatherCode;
 	}
 
+	public String weatherJson() {
+		com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+		root.addProperty("checks", weatherCheckCount);
+		root.addProperty("lastCheckAt", lastWeatherCheckAt);
+		root.addProperty("current", weather.name());
+		root.addProperty("level", weather == Weather.CLEAR ? 0 : (weather == Weather.RAIN ? 1 : 2));
+		root.addProperty("code", weatherCode);
+		root.addProperty("known", weatherKnown);
+		com.google.gson.JsonArray ts = new com.google.gson.JsonArray();
+		com.google.gson.JsonArray lv = new com.google.gson.JsonArray();
+		synchronized (weatherHistory) {
+			for (long[] s : weatherHistory) {
+				ts.add(s[0]);
+				lv.add(s[1]);
+			}
+		}
+		root.add("t", ts);
+		root.add("levels", lv);
+		return root.toString();
+	}
+
 	/** Starts the background pollers. Safe to call more than once. */
 	public synchronized void start() {
 		if (executor != null) return;
@@ -186,6 +210,8 @@ public final class RealWorldSync {
 
 	private void syncWeather() {
 		if (!config.lobbyWeather) return;
+		weatherCheckCount++;
+		lastWeatherCheckAt = System.currentTimeMillis();
 		try {
 			int code = fetchWeatherCode();
 			Weather mapped = mapWeather(code);
@@ -194,6 +220,11 @@ public final class RealWorldSync {
 			weather = mapped;
 			weatherKnown = true;
 			weatherFailureLogged = false;
+			int level = mapped == Weather.CLEAR ? 0 : (mapped == Weather.RAIN ? 1 : 2);
+			synchronized (weatherHistory) {
+				weatherHistory.addLast(new long[]{lastWeatherCheckAt, level, code});
+				while (weatherHistory.size() > 500) weatherHistory.removeFirst();
+			}
 			if (previous != code) {
 				LOGGER.info("[realworld] Weather at {},{}: code {} -> {}",
 						config.lobbyWeatherLatitude, config.lobbyWeatherLongitude, code, mapped);

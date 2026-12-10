@@ -115,6 +115,10 @@ public final class WorldManager {
 
 	private final ClaimMapConfig config;
 	private final RealWorldSync realWorld;
+
+	public RealWorldSync realWorld() {
+		return realWorld;
+	}
 	private final WorldScanner scanner = new WorldScanner();
 	private final Map<String, WorldDefinition> worlds = new LinkedHashMap<>();
 	private volatile MinecraftServer server;
