@@ -79,14 +79,35 @@ public abstract class EndPortalBlockMixin {
 			xRot = respawn.pitch();
 			relatives = Relative.union(Relative.DELTA, Relative.ROTATION);
 			if (entity instanceof ServerPlayer player) {
-				cir.setReturnValue(player.findRespawnPositionAndUseSpawnBlock(
-						false, TeleportTransition.DO_NOTHING));
-				return;
+				// Prefer the player's own respawn point, but only when it is
+				// inside this managed world. Without a bed the vanilla helper
+				// would return the main overworld spawn, leaking the player
+				// out of the world; in that case use the world spawn instead.
+				ServerPlayer.RespawnConfig cfg = player.getRespawnConfig();
+				ServerLevel respawnLevel = cfg == null ? null
+						: server.getLevel(cfg.respawnData().dimension());
+				if (respawnLevel != null && sameManagedWorld(respawnLevel, dest)) {
+					TeleportTransition own = player.findRespawnPositionAndUseSpawnBlock(
+							false, TeleportTransition.DO_NOTHING);
+					if (own != null) {
+						cir.setReturnValue(own);
+						return;
+					}
+				}
 			}
 			position = Vec3.atBottomCenterOf(entity.adjustSpawnLocation(dest, respawn.pos()));
 		}
 
 		cir.setReturnValue(new TeleportTransition(dest, position, Vec3.ZERO, yRot, xRot, relatives,
 				TeleportTransition.PLAY_PORTAL_SOUND.then(TeleportTransition.PLACE_PORTAL_TICKET)));
+	}
+
+	/** Whether {@code candidate} is the same managed world as {@code world}. */
+	private static boolean sameManagedWorld(ServerLevel candidate, ServerLevel world) {
+		if (candidate == null) return false;
+		if (candidate == world) return true;
+		String a = PortalRouting.worldName(candidate.dimension());
+		String b = PortalRouting.worldName(world.dimension());
+		return a != null && a.equals(b);
 	}
 }
