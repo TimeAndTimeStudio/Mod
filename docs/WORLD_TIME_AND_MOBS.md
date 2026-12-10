@@ -109,14 +109,23 @@
 - retry teleport (ข้อ 4.1) กันการเกิดบนฟ้า/ค้างระหว่างโหลด
 
 ### 4.6 ปิด Nether และ End
-- `config/timesmp/setting.json`:
+- **ระดับทั้งเซิร์ฟเวอร์** — `config/timesmp/setting.json`:
   ```json
   { "nether": false, "end": false }
   ```
-- `PortalGate` บล็อก:
+- **ระดับรายโลก** — `worlds/<ชื่อโลก>/world.json` (ค่าเริ่มต้นของโลก `find` คือปิดทั้งคู่อยู่แล้ว):
+  ```json
+  { "nether": false, "end": false }
+  ```
+  คีย์ที่รองรับ: `nether` / `the_nether` / `allow_nether` และ `end` / `the_end` / `allow_end`
+  (ใส่ `true` เพื่อเปิดคืนเฉพาะโลกนั้นได้)
+- โลกจะปิดมิติถ้า **setting.json ปิด** หรือ **world.json ของโลกนั้นปิด** (เงื่อนไขแบบ AND — ที่ไหนปิดก็ปิด)
+- `PortalGate` + `PortalGateMixin` บล็อก:
   - Nether: จุดไฟ obsidian ด้วย flint & steel / fire charge ไม่ได้ + เดินผ่าน portal ไม่ได้
   - End: ใส่ eye of ender ใน End Portal Frame ไม่ได้ + ผ่านประตู End ไม่ได้
-  - ถ้าผู้เล่นหลุดเข้าไปได้ จะถูกเด้งกลับ overworld พร้อมข้อความ
+  - `PortalGateMixin` ยกเลิก `Entity#setAsInsidePortal` ตั้งแต่ต้น → ประตูไม่เริ่มเปลี่ยนมิติเลย
+  - ถ้าผู้เล่นหลุดเข้าไปได้ จะถูกเด้งกลับโลกต้นทางพร้อมข้อความ
+- ตัวอย่าง: โลก `find` ปิด Nether + The End แต่ main world / lobby ยังเปิด (ตั้งใจให้ `find` เป็นโหมดเอาตัวรอดแบบไม่มีนรก/เอนด์)
 
 ### 4.7 Whitelist (ออฟไลน์)
 - เซิร์ฟเวอร์เป็น `online-mode=false`, `white-list=true`, `enforce-whitelist=true`
@@ -136,7 +145,8 @@
 | สิ่ง | ตำแหน่ง |
 | :--- | :--- |
 | ตั้งค่า lobby/เวลา/อากาศ | `config/timesmp/timesmp.properties` |
-| เปิด/ปิด Nether/End | `config/timesmp/setting.json` |
+| เปิด/ปิด Nether/End (ทั้งเซิร์ฟเวอร์) | `config/timesmp/setting.json` |
+| เปิด/ปิด Nether/End (รายโลก) | `worlds/<ชื่อโลก>/world.json` (`nether`, `end`) |
 | ค่า mobcap/spawn interval | `config/servercore/config.yml` |
 | โค้ดจัดการโลก/เวลา/mob | `src/main/java/studio/timeandtime/claimmap/world/WorldManager.java` |
 | จุดเกิด/หลอดอาหาร/void safety | `src/main/java/studio/timeandtime/claimmap/WorldSpawnProtection.java` |

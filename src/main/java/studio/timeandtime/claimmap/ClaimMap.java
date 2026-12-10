@@ -423,7 +423,7 @@ public class ClaimMap implements ModInitializer {
 		new AuctionTicker(auctions, playerMarket, noticeDelivery).register();
 		noticeDelivery.register();
 		protection.register();
-		new PortalGate(serverSettings).register();
+		new PortalGate(serverSettings, worldManager).register();
 		spawnProtection = new WorldSpawnProtection(config.dataDir());
 		spawnProtection.register();
 		groundItemCleaner = new GroundItemCleaner(config);

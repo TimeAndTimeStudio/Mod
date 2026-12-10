@@ -15,6 +15,7 @@
 		"FinishSendMixin",
 		"LevelStoragePathMixin",
 		"LobbySpawnMixin",
+		"PortalGateMixin",
 		"ItemPickupProtectionMixin",
 		"MinecraftServerAccessor",
 		"ServerLevelsAccessor",

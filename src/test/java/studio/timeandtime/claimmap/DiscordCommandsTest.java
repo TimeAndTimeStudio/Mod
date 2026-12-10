@@ -60,9 +60,11 @@ class DiscordCommandsTest {
 	void helpDetailCoversNewCommands(@TempDir Path tmp) {
 		ClaimMapConfig config = new ClaimMapConfig(tmp.resolve("timesmp.properties"));
 		assertTrue(HelpGui.hasCommand("sb"));
-		assertTrue(HelpGui.hasCommand("m"));
-		assertTrue(HelpGui.describe("/m", config).syntax().contains("/m <ชื่อผู้เล่น>"));
-		assertTrue(HelpGui.hasCommand("walked") == false);
+		assertTrue(HelpGui.hasCommand("pay"));
+		assertTrue(HelpGui.describe("pay", config).syntax().contains("/pay <ชื่อผู้เล่น> <จำนวน>"));
+		assertFalse(HelpGui.hasCommand("walked"));
+		assertFalse(HelpGui.hasCommand("m"));
+		assertFalse(HelpGui.hasCommand("bal"));
 		assertTrue(HelpGui.describe("/sb", config).syntax().contains("/sb walked"));
 		assertTrue(HelpGui.describe("sethome", config).cost().contains("ฟรี"));
 		assertTrue(HelpGui.describe("nope", config) == null);

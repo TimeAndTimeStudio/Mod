@@ -165,6 +165,29 @@ public final class WorldManager {
 				&& level.dimension().identifier().getNamespace().equalsIgnoreCase(DIMENSION_NAMESPACE);
 	}
 
+	/**
+	 * Returns the {@link WorldConfig} of the managed world backed by {@code level},
+	 * or {@code null} when the level is not one of the {@code worlds/} dimensions
+	 * (e.g. the main overworld, the shared vanilla Nether/End, or a client level).
+	 * Used to enforce per-world rules such as a closed Nether/The End.
+	 */
+	public WorldConfig configOf(Level level) {
+		if (level == null) return null;
+		synchronized (worlds) {
+			for (WorldDefinition def : worlds.values()) {
+				if (def.level() == level) {
+					WorldConfig cfg = def.config();
+					if (cfg == null) {
+						def.reloadConfig();
+						cfg = def.config();
+					}
+					return cfg;
+				}
+			}
+		}
+		return null;
+	}
+
 	public boolean hasLobbyWorld() {
 		synchronized (worlds) {
 			WorldDefinition def = worlds.get("lobby");
