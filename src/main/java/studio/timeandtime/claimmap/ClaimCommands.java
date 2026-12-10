@@ -159,6 +159,7 @@ public final class ClaimCommands {
 							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_SALES))));
 
 			dispatcher.register(Commands.literal("pay").requires(src -> src.getPlayer() != null)
+					.executes(ctx -> showPayList(ctx.getSource()))
 					.then(Commands.argument("player", StringArgumentType.word())
 							.suggests((ctx, builder) -> {
 								MinecraftServer s = ctx.getSource().getServer();
@@ -643,6 +644,49 @@ public final class ClaimCommands {
 		for (Component line : ScoreboardGui.textRanking(accounts, economy, config, salesTracker, page)) {
 			src.sendSuccess(() -> line, false);
 		}
+		return 1;
+	}
+
+	/**
+	 * {@code /pay} with no arguments: list the TWhite whitelist as clickable names.
+	 * Clicking a name fills {@code /pay <name> } into the chat input (SuggestCommand)
+	 * so the player only types the amount — no need to spell the recipient. This is
+	 * server-side, so the same list works in the Java client and TML Android.
+	 */
+	private int showPayList(CommandSourceStack src) {
+		ServerPlayer player = src.getPlayer();
+		if (player == null) return 0;
+		MinecraftServer server = src.getServer();
+		List<String> names = new ArrayList<>();
+		if (server != null) {
+			String self = player.getGameProfile().name();
+			for (String name : TWhiteCommand.whitelistNames(server)) {
+				if (name != null && !name.isBlank() && !name.equalsIgnoreCase(self)) {
+					names.add(name);
+				}
+			}
+		}
+		if (names.isEmpty()) {
+			player.sendSystemMessage(Component.literal("§e[โอนเงิน] ยังไม่มีรายชื่อผู้เล่นใน TWhite list"));
+			return 0;
+		}
+		player.sendSystemMessage(Component.literal(
+				"§6§l[โอนเงิน] §fเลือกผู้รับด้านล่าง แล้วพิมพ์จำนวนเงิน (คลิกชื่อเพื่อเลือก):"));
+		var line = Component.literal("");
+		int perLine = 5;
+		for (int i = 0; i < names.size(); i++) {
+			String name = names.get(i);
+			String cmd = "/pay " + name + " ";
+			Component button = Component.literal("§a[" + name + "] ")
+					.withStyle(style -> style.withClickEvent(
+							new net.minecraft.network.chat.ClickEvent.SuggestCommand(cmd)));
+			line.append(button);
+			if ((i + 1) % perLine == 0 && i + 1 < names.size()) {
+				player.sendSystemMessage(line);
+				line = Component.literal("");
+			}
+		}
+		player.sendSystemMessage(line);
 		return 1;
 	}
 

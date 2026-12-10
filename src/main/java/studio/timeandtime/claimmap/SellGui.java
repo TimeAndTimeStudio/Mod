@@ -1,15 +1,9 @@
 package studio.timeandtime.claimmap;
 
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemLore;
 
 import java.util.HashSet;
 import java.util.List;
@@ -40,14 +34,8 @@ public final class SellGui {
 			lockedSlots.add(i);
 		}
 
-		// Fill bottom control row (slots 45..53)
-		Item paneItem = BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:gray_stained_glass_pane"));
-		Item fallbackItem = paneItem != null ? paneItem : Items.IRON_BARS;
-		for (int slot : List.of(45, 46, 51, 52, 53)) {
-			ItemStack pane = new ItemStack(fallbackItem);
-			pane.set(DataComponents.CUSTOM_NAME, Component.literal("§7---"));
-			container.setItem(slot, pane);
-		}
+		// Fill bottom control row is kept empty (the locked slots stay unusable);
+		// the old gray glass-pane separator row was removed on request.
 
 		// Slot 47: Sign - Information
 		ItemStack sign = GuiButtons.button(
