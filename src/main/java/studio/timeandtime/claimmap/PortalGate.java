@@ -25,21 +25,22 @@ import studio.timeandtime.claimmap.world.WorldConfig;
 import studio.timeandtime.claimmap.world.WorldManager;
 
 /**
- * Enforces the per-world dimension lock from {@code world.json}
- * ({@link WorldConfig}): the Nether and/or The End can be closed independently
- * for each world (the main world reads {@code world/world.json}, managed worlds
- * read {@code worlds/<name>/world.json}). The {@code find} world closes both by
- * default.
- * <p>If Nether is disabled for the world:
+ * Enforces Nether/The End access.
+ * <p><b>Main world only</b> can open them, via {@code world/world.json}
+ * ({@code "nether": true} / {@code "end": true}, see {@link WorldConfig}).
+ * <b>Every other world</b> (lobby, find, future worlds) is permanently closed —
+ * their {@code world.json} does not matter for this. Default is <b>closed</b>.
+ * <p>If Nether is closed in the current world:
  * <ul>
  *   <li>Cannot ignite obsidian with flint and steel / fire charge</li>
- *   <li>Nether portals do not transport players</li>
+ *   <li>Nether portals do not transport players (entering)</li>
  * </ul>
- * <p>If The End is disabled for the world:
+ * <p>If The End is closed in the current world:
  * <ul>
  *   <li>Cannot insert eye of ender into end portal frame</li>
- *   <li>End portals do not transport players</li>
+ *   <li>End portals do not transport players (entering)</li>
  * </ul>
+ * <p>Leaving the Nether/End through their exit portal is always allowed.
  * <p>The portal itself is stopped at {@code Entity#setAsInsidePortal} through
  * {@link studio.timeandtime.claimmap.mixin.PortalGateMixin}, so a closed
  * dimension never even starts the transition. The
@@ -62,9 +63,10 @@ public final class PortalGate {
 		// 1. Block igniting obsidian or placing fire adjacent to obsidian if Nether is disabled
 		UseBlockCallback.EVENT.register(this::onUseBlock);
 
-		// 2. Block portal teleportation if the destination is disabled, either
-		//    server-wide (setting.json) or for the world the player came from
-		//    (world.json, e.g. the "find" world closes Nether and The End).
+		// 2. Block portal teleportation when the shared Nether/End master switch
+		//    (main world's world/world.json) is closed. The mixin already stops
+		//    the transition; this listener is a safety net for anything that
+		//    changes dimension without a portal.
 		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) -> {
 			var destDim = destination.dimension();
 			if (destDim == Level.NETHER && netherBlocked(origin)) {
@@ -103,20 +105,32 @@ public final class PortalGate {
 		return false;
 	}
 
-	/** Nether is closed when the current world's config disables it. */
+	/**
+	 * Only the main world can open the Nether. Every other world (lobby,
+	 * find, future worlds) is closed permanently. Passing through the exit
+	 * portal inside the Nether is never blocked, so players can always return.
+	 */
 	private boolean netherBlocked(Level level) {
-		WorldConfig cfg = configOf(level);
+		if (level.dimension() == Level.NETHER) return false;
+		if (level.dimension() != Level.OVERWORLD) return true;
+		WorldConfig cfg = masterConfig();
 		return cfg != null && !cfg.netherEnabled();
 	}
 
-	/** The End is closed when the current world's config disables it. */
+	/**
+	 * Only the main world can open The End. Every other world is closed
+	 * permanently. The exit portal inside The End is never blocked.
+	 */
 	private boolean endBlocked(Level level) {
-		WorldConfig cfg = configOf(level);
+		if (level.dimension() == Level.END) return false;
+		if (level.dimension() != Level.OVERWORLD) return true;
+		WorldConfig cfg = masterConfig();
 		return cfg != null && !cfg.endEnabled();
 	}
 
-	private WorldConfig configOf(Level level) {
-		return worldManager == null ? null : worldManager.configOf(level);
+	/** Master switch lives in the main world's {@code world/world.json}. */
+	private WorldConfig masterConfig() {
+		return worldManager == null ? null : worldManager.mainWorldConfig();
 	}
 
 	private InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {

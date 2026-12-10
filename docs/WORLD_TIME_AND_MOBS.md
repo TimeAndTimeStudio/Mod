@@ -108,25 +108,23 @@
 - lobby ถูก preload ตั้งแต่เปิดเซิร์ฟเวอร์และไม่ถูก auto-unload (`worldIdleUnloadSeconds=0`) — ความช้าที่เห็นส่วนใหญ่คือ client โหลด chunk ของแมพ
 - retry teleport (ข้อ 4.1) กันการเกิดบนฟ้า/ค้างระหว่างโหลด
 
-### 4.6 ปิด Nether และ End (รายโลก)
-- **ไม่มีสวิตช์ global แล้ว** — ค่า `nether`/`end` ใน `config/timesmp/setting.json` ถูกเลิกใช้ (ไฟล์เหลือแค่ค่า backup)
-- **ระดับรายโลก** — ใส่ใน `world.json` ของโลกนั้น:
-  - main world → `world/world.json`
-  - โลกที่จัดการ (`find`, `lobby`, …) → `worlds/<ชื่อโลก>/world.json`
+### 4.6 ปิด Nether และ End (main เท่านั้นที่เปิดได้)
+- **ไม่มีสวิตช์ใน `setting.json` แล้ว** — ไฟล์นั้นเหลือแค่ค่า backup
+- เซิร์ฟเวอร์มีเนเธอร์/เอนด์ **ชุดเดียว** → สวิตช์อยู่ที่ `world/world.json`:
   ```json
   { "nether": false, "end": false }
   ```
   คีย์ที่รองรับ: `nether` / `the_nether` / `allow_nether` และ `end` / `the_end` / `allow_end`
-  (ใส่ `true` เพื่อเปิดคืนเฉพาะโลกนั้นได้)
-- ค่าเริ่มต้น: **ทุกโลกปิด Nether/End** — เปิดเฉพาะโลกที่ต้องการด้วย `"nether": true` / `"end": true` ใน `world.json` ของโลกนั้น
-- main world เป็นโลกที่มีไว้เปิด/ปิดผ่าน `world/world.json` (ปัจจุบันปิด)
-- ค่าที่ตั้งจริงบนเซิร์ฟเวอร์ตอนนี้: main world, `lobby` และ `find` **ปิดทั้งคู่** (`world/world.json`, `worlds/lobby/world.json`, `worlds/find/world.json`)
-- `PortalGate` + `PortalGateMixin` บล็อกตาม config ของโลกที่ผู้เล่นยืนอยู่:
-  - Nether: จุดไฟ obsidian ด้วย flint & steel / fire charge ไม่ได้ + เดินผ่าน portal ไม่ได้
+- ค่าเริ่มต้น = **ปิด**; เปิดด้วย `true`
+- **เฉพาะ main world เท่านั้นที่เปิด/ปิดได้** ผ่าน `world/world.json`
+- **โลกอื่นทั้งหมด (lobby, find, โลกใหม่) = ปิดตาย ไม่มีเปิด** — `world.json` ของโลกนั้นไม่มีผลกับเรื่องนี้
+- ออกจากเนเธอร์/เอนด์ผ่าน "ประตูออก" ได้เสมอ แม้ประตูเข้าปิดอยู่ (กันคนติดค้าง)
+- `PortalGate` + `PortalGateMixin` บล็อกเมื่อปิด:
+  - Nether: จุดไฟ obsidian ด้วย flint & steel / fire charge ไม่ได้ + เดินเข้าประตูไม่ได้
   - End: ใส่ eye of ender ใน End Portal Frame ไม่ได้ + ผ่านประตู End ไม่ได้
   - `PortalGateMixin` ยกเลิก `Entity#setAsInsidePortal` ตั้งแต่ต้น → ประตูไม่เริ่มเปลี่ยนมิติเลย
   - ถ้าผู้เล่นหลุดเข้าไปได้ จะถูกเด้งกลับโลกต้นทางพร้อมข้อความ
-- เปิดคืนได้เฉพาะโลกที่ต้องการ โดยแก้ `world.json` ของโลกนั้นเป็น `{ "nether": true, "end": true }`
+- ไฟล์ตั้งค่าที่ใช้จริง: **`world/world.json` ไฟล์เดียว** (ปัจจุบันปิดทั้งคู่)
 
 ### 4.6.1 บ้านแยกตามมิติ (`/sethome`, `/home`)
 - บ้านของแต่ละผู้เล่นถูกเก็บ **แยกชุดตามมิติ**: main / nether / end (และโลกอื่น เช่น `find`) คนละชุด
@@ -157,8 +155,8 @@
 | สิ่ง | ตำแหน่ง |
 | :--- | :--- |
 | ตั้งค่า lobby/เวลา/อากาศ | `config/timesmp/timesmp.properties` |
-| เปิด/ปิด Nether/End (รายโลก) | `worlds/<ชื่อโลก>/world.json` (`nether`, `end`) |
-| เปิด/ปิด Nether/End (main world) | `world/world.json` (`nether`, `end`) |
+| เปิด/ปิด Nether/End (เฉพาะ main) | `world/world.json` (`nether`, `end`) |
+| โลกอื่น (lobby/find/ใหม่) | ปิด Nether/End ตายตัว ไม่มีสวิตช์ |
 | ข้อมูลบ้าน (แยกตามมิติ) | `config/timesmp/homes.json` |
 | ค่า mobcap/spawn interval | `config/servercore/config.yml` |
 | โค้ดจัดการโลก/เวลา/mob | `src/main/java/studio/timeandtime/claimmap/world/WorldManager.java` |

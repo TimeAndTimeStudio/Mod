@@ -10,9 +10,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import studio.timeandtime.claimmap.PortalGate;
 
 /**
- * Stops an entity from entering a portal whose destination dimension is closed
- * for the world the entity is currently in ({@code world.json}, e.g. the
- * {@code find} world and the main world both close the Nether and The End).
+ * Stops an entity from entering the Nether/The End when access is closed.
+ * Only the main world can open them ({@code world/world.json}); every other
+ * world is permanently closed. Leaving the Nether/End through the exit portal
+ * is not blocked.
  *
  * <p>Cancelling at {@code HEAD} never sets the entity's portal processor, so
  * the transition timer never starts and no teleport happens. The decision is
