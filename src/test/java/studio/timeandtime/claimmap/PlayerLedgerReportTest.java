@@ -1,11 +1,11 @@
-package studio.timeandtime.claimmap.status;
+package studio.timeandtime.claimmap;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import studio.timeandtime.claimmap.ClaimMapConfig;
+import studio.timeandtime.claimmap.status.PlayerLedgerReport;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
