@@ -138,8 +138,6 @@ public final class ClaimCommands {
 							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_DEATHS)))
 					.then(Commands.literal("money")
 							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_MONEY)))
-					.then(Commands.literal("bal")
-							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_MONEY)))
 					.then(Commands.literal("walked")
 							.executes(ctx -> runScoreboard(ctx.getSource(), ScoreboardGui.PAGE_WALKED)))
 					.then(Commands.literal("walk")

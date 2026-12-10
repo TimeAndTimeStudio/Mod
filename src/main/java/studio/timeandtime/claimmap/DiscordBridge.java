@@ -428,10 +428,11 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		final String name = linked != null && !linked.isBlank() ? linked : displayName(author);
 		MinecraftServer server = ClaimMap.getServer();
 		if (server == null) return;
-		// No "[Discord]" tag on request: the message reads like normal chat, with
-		// the sender name tinted Discord-blue so its origin is still recognisable.
+		// Rendered exactly like a normal player chat line ("<name> message")
+		// so Discord messages are indistinguishable in game.
 		server.execute(() -> server.getPlayerList().broadcastSystemMessage(
-				Component.literal("§9" + name + "§7: §f" + cleaned), false));
+				Component.translatable("chat.type.text",
+						Component.literal(name), Component.literal(cleaned)), false));
 
 		// Hide the raw Discord message and repost it through the player's own
 		// webhook so the channel reads as if it were in-game chat (name+skin).
