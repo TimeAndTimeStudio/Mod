@@ -67,8 +67,10 @@ import studio.timeandtime.claimmap.mixin.ServerLevelsAccessor;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -253,9 +255,22 @@ public final class WorldManager {
 	}
 
 	private void loadMainWorldPositions() {
-		if (positionsFile == null || !Files.exists(positionsFile)) return;
+		if (positionsFile == null) return;
+		// Prefer the live file. If it is missing or was cut off mid-write (the old
+		// saves were a plain, non-atomic Files.writeString), fall back to the
+		// backup so a restart never silently drops every saved position and
+		// scatters players back to random spawns.
+		if (readMainWorldPositions(positionsFile)) return;
+		Path backup = mainWorldPositionsBackup();
+		if (backup != null && Files.exists(backup) && readMainWorldPositions(backup)) {
+			LOGGER.warn("[worlds] Recovered main world positions from {}", backup.getFileName());
+		}
+	}
+
+	private boolean readMainWorldPositions(Path from) {
+		if (from == null || !Files.exists(from)) return false;
 		try {
-			JsonObject root = JsonParser.parseString(Files.readString(positionsFile, StandardCharsets.UTF_8)).getAsJsonObject();
+			JsonObject root = JsonParser.parseString(Files.readString(from, StandardCharsets.UTF_8)).getAsJsonObject();
 			for (Map.Entry<String, JsonElement> e : root.entrySet()) {
 				if (!e.getValue().isJsonObject()) continue;
 				JsonObject o = e.getValue().getAsJsonObject();
@@ -268,9 +283,16 @@ public final class WorldManager {
 						o.has("pitch") ? o.get("pitch").getAsFloat() : 0f
 				));
 			}
+			return true;
 		} catch (Exception e) {
-			LOGGER.warn("[worlds] Could not read main world positions: {}", e.getMessage());
+			LOGGER.warn("[worlds] Could not read main world positions from {}: {}", from, e.getMessage());
+			return false;
 		}
+	}
+
+	private Path mainWorldPositionsBackup() {
+		return positionsFile == null ? null
+				: positionsFile.resolveSibling(positionsFile.getFileName() + ".bak");
 	}
 
 	private void saveMainWorldPositions() {
@@ -286,10 +308,50 @@ public final class WorldManager {
 				o.addProperty("pitch", e.getValue().pitch());
 				root.add(e.getKey().toString(), o);
 			}
-			Files.writeString(positionsFile, root.toString(), StandardCharsets.UTF_8);
+			// Write beside the real file first, then move it into place, so a crash
+			// in the middle of a save cannot leave a half-written JSON file behind.
+			Path tmp = positionsFile.resolveSibling(positionsFile.getFileName() + ".tmp");
+			Files.writeString(tmp, root.toString(), StandardCharsets.UTF_8);
+			Path backup = mainWorldPositionsBackup();
+			if (backup != null && Files.exists(positionsFile)) {
+				try {
+					Files.copy(positionsFile, backup, StandardCopyOption.REPLACE_EXISTING);
+				} catch (IOException ignored) {
+					// A missing backup is not fatal; the atomic move below still protects the file.
+				}
+			}
+			try {
+				Files.move(tmp, positionsFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(tmp, positionsFile, StandardCopyOption.REPLACE_EXISTING);
+			}
 		} catch (Exception e) {
 			LOGGER.warn("[worlds] Could not save main world positions: {}", e.getMessage());
 		}
+	}
+
+	/**
+	 * Snapshots the overworld position of every player in the main world into
+	 * {@code .main_world_positions.json}. It used to be written only on a clean
+	 * disconnect or a teleport, so a crash / hard restart (for example the
+	 * mod-update restart, or a player who is online when the server is stopped
+	 * abruptly) threw away everything since the player's last world change and
+	 * they came back at an old spot — or, if the file was lost, at a random one.
+	 * ServerWorldSaveMixin now calls this on every autosave.
+	 */
+	private void captureOnlineMainWorldPositions() {
+		MinecraftServer s = server;
+		if (s == null || s.getPlayerList() == null) return;
+		ServerLevel main = s.overworld();
+		if (main == null) return;
+		boolean changed = false;
+		for (ServerPlayer player : s.getPlayerList().getPlayers()) {
+			if (player.level() != main) continue;
+			mainWorldPositions.put(player.getUUID(), new MainWorldPos(
+					player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
+			changed = true;
+		}
+		if (changed) saveMainWorldPositions();
 	}
 
 	public void tick() {
@@ -365,6 +427,9 @@ public final class WorldManager {
 	 */
 	public void saveWorldData(MinecraftServer s) {
 		if (s == null) return;
+		// Persist players' main-world positions on the same autosave/stop hook as
+		// the worlds, so a hard restart can no longer lose them.
+		captureOnlineMainWorldPositions();
 		for (WorldDefinition def : new ArrayList<>(worlds.values())) {
 			WorldData data = def.worldData;
 			LevelStorageSource.LevelStorageAccess access = def.storageAccess;
