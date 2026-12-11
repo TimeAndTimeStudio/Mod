@@ -59,7 +59,9 @@ stop_server() {
   # run.sh is a supervisor loop; this flag tells it not to relaunch the JVM.
   touch "$SERVER_DIR/.timesmp-no-restart"
   log "stopping server (saving the world; this can take ~30s)"
-  tmux send-keys -t "$SESSION" "stop" C-m || true
+  # The console routes input through the chat pipeline: commands need a leading
+  # slash, otherwise "stop" is treated as a chat line and silently ignored.
+  tmux send-keys -t "$SESSION" "/stop" C-m || true
   for i in $(seq 1 180); do
     if ! tmux has-session -t "$SESSION" 2>/dev/null; then
       log "server stopped after ${i}s"
