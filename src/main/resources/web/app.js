@@ -1159,8 +1159,13 @@
     ctx.clearRect(0, 0, w, h);
     if (!values || values.length < 2 || !color) return;
 
-    var min = opts.min != null ? opts.min : Math.min.apply(null, values);
-    var max = opts.max != null ? opts.max : Math.max.apply(null, values);
+    var finite = [];
+    for (var k = 0; k < values.length; k++) {
+      if (values[k] != null && !isNaN(values[k])) finite.push(values[k]);
+    }
+    if (!finite.length) return;
+    var min = opts.min != null ? opts.min : Math.min.apply(null, finite);
+    var max = opts.max != null ? opts.max : Math.max.apply(null, finite);
     if (max <= min) max = min + 1;
     var pad = 2;
     var x = function (i) { return pad + (i / (values.length - 1)) * (w - pad * 2); };
@@ -1168,7 +1173,10 @@
 
     ctx.beginPath();
     ctx.moveTo(x(0), h);
-    for (var i = 0; i < values.length; i++) ctx.lineTo(x(i), y(values[i]));
+    for (var i = 0; i < values.length; i++) {
+      if (values[i] == null || isNaN(values[i])) continue;
+      ctx.lineTo(x(i), y(values[i]));
+    }
     ctx.lineTo(x(values.length - 1), h);
     ctx.closePath();
     var grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -1178,9 +1186,11 @@
     ctx.fill();
 
     ctx.beginPath();
+    var startedSpark = false;
     for (var j = 0; j < values.length; j++) {
+      if (values[j] == null || isNaN(values[j])) { startedSpark = false; continue; }
       var px = x(j), py = y(values[j]);
-      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      if (!startedSpark) { ctx.moveTo(px, py); startedSpark = true; } else { ctx.lineTo(px, py); }
     }
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.6;

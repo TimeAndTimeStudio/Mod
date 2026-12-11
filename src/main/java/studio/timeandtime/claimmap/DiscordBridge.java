@@ -212,6 +212,20 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 	}
 
 	/**
+	 * Sends an anti-cheat alert to its dedicated channel ({@code discordAnticheatChannelId}),
+	 * falling back to the main chat channel when that is unset. Anti-cheat notices do NOT go
+	 * to the main chat channel, so ordinary chat stays clean.
+	 */
+	public void sendAnticheat(String message) {
+		if (!config.discordEnabled || !"connected".equals(state)) return;
+		if (message == null || message.isBlank()) return;
+		String channel = config.discordAnticheatChannelId;
+		if (channel == null || channel.isBlank()) channel = config.discordChatChannelId;
+		if (channel == null || channel.isBlank()) return;
+		rest.sendMessage(channel, stripLegacy(message));
+	}
+
+	/**
 	 * Removes Minecraft legacy formatting codes ({@code §}-prefixed) so a chat
 	 * string copied straight from the game reads cleanly in Discord instead of
 	 * showing raw {@code §d}/§7 markers.

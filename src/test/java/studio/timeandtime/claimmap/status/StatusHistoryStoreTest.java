@@ -88,6 +88,27 @@ class StatusHistoryStoreTest {
 	}
 
 	@Test
+	void historyBreaksTheLineAcrossAServerOffGap() {
+		long now = System.currentTimeMillis();
+		StatusHistoryStore store = new StatusHistoryStore(tmp, 30, 60);
+		// Two samples two hours apart: every bucket in between is a server-off
+		// gap and must become an explicit null / blank row, not a bridged line.
+		store.append(snapshot(now - 2 * 3_600_000L));
+		store.append(snapshot(now));
+
+		String json = store.historyJson("30d", 60);
+		assertTrue(json.contains("null"), "gap should be a null series value: " + json);
+		assertTrue(json.contains("19.98"), "real samples must remain: " + json);
+
+		String csv = store.historyCsv("30d", 60);
+		boolean blankRow = csv.lines().skip(1).anyMatch(line -> {
+			String[] cols = line.split(",", -1);
+			return cols.length > 2 && cols[2].isEmpty();
+		});
+		assertTrue(blankRow, "gap should be a blank CSV row: " + csv);
+	}
+
+	@Test
 	void purgeRemovesFilesOlderThanThirtyDays() throws IOException {
 		LocalDate today = LocalDate.now();
 		Path old = tmp.resolve("history-" + today.minusDays(31) + ".jsonl");

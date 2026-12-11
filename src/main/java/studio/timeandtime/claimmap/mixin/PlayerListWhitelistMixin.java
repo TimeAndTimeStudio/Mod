@@ -27,29 +27,34 @@ public abstract class PlayerListWhitelistMixin {
 
 		String incomingName = nameAndId.name();
 
-		// Check against entries in whitelist case-insensitively or via exact twhite.txt
+		// Names are case-sensitive: Steve != steve. An exact match in the server
+		// whitelist or in config/timesmp/twhite.txt is allowed; anything else is
+		// denied (we fully override vanilla's case-insensitive lookup).
 		for (UserWhiteListEntry entry : this.whitelist.getEntries()) {
 			NameAndId user = entry.getUser();
 			if (user != null && user.name() != null) {
-				if (user.name().equalsIgnoreCase(incomingName)) {
+				if (user.name().equals(incomingName)) {
 					cir.setReturnValue(true);
 					return;
 				}
 			}
 		}
 
-		// Also check config/timesmp/twhite.txt directly
+		// Also check config/timesmp/twhite.txt directly (exact casing only)
 		File file = new File("config/timesmp/twhite.txt");
 		if (file.exists()) {
 			try (Scanner scanner = new Scanner(file)) {
 				while (scanner.hasNextLine()) {
 					String line = scanner.nextLine().trim();
-					if (!line.isEmpty() && line.equalsIgnoreCase(incomingName)) {
+					if (!line.isEmpty() && line.equals(incomingName)) {
 						cir.setReturnValue(true);
 						return;
 					}
 				}
 			} catch (Exception ignored) {}
 		}
+
+		// No exact match: deny (case-sensitive enforcement).
+		cir.setReturnValue(false);
 	}
 }

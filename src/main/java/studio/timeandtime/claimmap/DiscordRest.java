@@ -54,6 +54,22 @@ public final class DiscordRest {
 		return request("POST", "/channels/" + channelId + "/messages", body);
 	}
 
+	/** Posts a raw message payload (typically an embed card) to a channel. */
+	public CompletableFuture<JsonObject> postMessage(String channelId, JsonObject body) {
+		if (channelId == null || channelId.isBlank() || body == null) {
+			return CompletableFuture.completedFuture(null);
+		}
+		return request("POST", "/channels/" + channelId + "/messages", body);
+	}
+
+	/** Edits a previously posted channel message; returns {@code null} when it no longer exists. */
+	public CompletableFuture<JsonObject> editMessage(String channelId, String messageId, JsonObject body) {
+		if (channelId == null || channelId.isBlank() || messageId == null || messageId.isBlank() || body == null) {
+			return CompletableFuture.completedFuture(null);
+		}
+		return request("PATCH", "/channels/" + channelId + "/messages/" + messageId, body);
+	}
+
 	/** Sends a short moderation notice that may ping one specific user. */
 	public CompletableFuture<JsonObject> sendNotice(String channelId, String content, String mentionUserId) {
 		if (channelId == null || channelId.isBlank() || content == null || content.isBlank()) {

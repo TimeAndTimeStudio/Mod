@@ -26,11 +26,18 @@ import java.util.List;
 public final class EnergyMeter {
 	private static final long MAX_GAP_MS = 300_000L;
 	private static final long FLUSH_MS = 60_000L;
+	/** The external sampler is "alive" while it has written within this window. */
+	private static final long EXTERNAL_STALE_MS = 120_000L;
 	private static final double MS_PER_KWH = 3_600_000_000.0;
 
 	private final Path file;
 	private final Path historyFile;
+	/** Files written by the out-of-process sampler ({@code timesmp-meter}); see {@link #externalActive()}. */
+	private final Path hostFile;
+	private final Path hostHistoryFile;
 	private final int historyDays;
+	private long externalCheckedMs;
+	private boolean externalActiveCache;
 	/** One row per completed day, oldest first; capped at {@link #historyDays}. */
 	private final List<Row> history = new ArrayList<>();
 	private LocalDate day;
@@ -48,6 +55,8 @@ public final class EnergyMeter {
 	public EnergyMeter(Path dir, int historyDays) {
 		this.file = dir.resolve("energy.json");
 		this.historyFile = dir.resolve("energy-history.jsonl");
+		this.hostFile = dir.resolve("host-energy.json");
+		this.hostHistoryFile = dir.resolve("host-energy-history.jsonl");
 		this.historyDays = Math.max(1, historyDays);
 		try {
 			Files.createDirectories(dir);
@@ -61,8 +70,28 @@ public final class EnergyMeter {
 		loadHistory();
 	}
 
+	/**
+	 * True while the out-of-process sampler ({@code timesmp-meter.service}) is
+	 * writing {@code host-energy.json}. When it is, it is the single source of
+	 * truth so the running JVM does not double-count the same wall power.
+	 */
+	public synchronized boolean externalActive() {
+		long now = System.currentTimeMillis();
+		if (now - externalCheckedMs < 2_000L) return externalActiveCache;
+		externalCheckedMs = now;
+		externalActiveCache = false;
+		JsonObject h = readHost();
+		if (h != null) {
+			long sampleMs = h.has("sampleMs") ? h.get("sampleMs").getAsLong()
+					: lastModified(hostFile);
+			externalActiveCache = sampleMs > 0 && now - sampleMs <= EXTERNAL_STALE_MS;
+		}
+		return externalActiveCache;
+	}
+
 	/** Integrate one power sample; call about once per second. */
 	public synchronized void update(double watts, long now) {
+		if (externalActive()) return; // the external sampler owns metering
 		roll(now);
 		if (lastUpdateMs > 0) {
 			long dt = now - lastUpdateMs;
@@ -79,28 +108,80 @@ public final class EnergyMeter {
 	}
 
 	public synchronized double dayKwh() {
-		return dayKwh;
+		return externalActive() ? hostDouble("dayKwh") : dayKwh;
 	}
 
 	public synchronized double monthKwh() {
-		return monthKwh;
+		return externalActive() ? hostDouble("monthKwh") : monthKwh;
 	}
 
 	public synchronized long startMs() {
+		if (externalActive()) {
+			JsonObject h = readHost();
+			if (h != null && h.has("startMs")) return h.get("startMs").getAsLong();
+		}
 		return startMs;
 	}
 
 	/** Completed days inside the retention window, oldest first. */
 	public synchronized List<Row> history() {
-		return List.copyOf(history);
+		return externalActive() ? externalHistory() : List.copyOf(history);
+	}
+
+	/** Reads the external sampler's {@code host-energy.json}, or {@code null}. */
+	private JsonObject readHost() {
+		if (!Files.isRegularFile(hostFile)) return null;
+		try {
+			return JsonParser.parseString(Files.readString(hostFile, StandardCharsets.UTF_8)).getAsJsonObject();
+		} catch (RuntimeException | IOException e) {
+			return null;
+		}
+	}
+
+	private double hostDouble(String key) {
+		JsonObject h = readHost();
+		if (h != null && h.has(key)) {
+			try {
+				return h.get(key).getAsDouble();
+			} catch (RuntimeException ignored) {
+			}
+		}
+		return 0;
+	}
+
+	/** The sampler's completed-day rows, purged to the retention window. */
+	private List<Row> externalHistory() {
+		List<Row> rows = new ArrayList<>();
+		if (Files.isRegularFile(hostHistoryFile)) {
+			try {
+				for (String line : Files.readAllLines(hostHistoryFile, StandardCharsets.UTF_8)) {
+					if (line.isBlank()) continue;
+					JsonObject o = JsonParser.parseString(line).getAsJsonObject();
+					rows.add(new Row(o.get("day").getAsString(), o.get("kwh").getAsDouble()));
+				}
+			} catch (RuntimeException | IOException ignored) {
+			}
+		}
+		LocalDate cutoff = LocalDate.now().minusDays(historyDays);
+		rows.removeIf(r -> LocalDate.parse(r.day()).isBefore(cutoff));
+		return rows;
+	}
+
+	private static long lastModified(Path p) {
+		try {
+			return Files.getLastModifiedTime(p).toMillis();
+		} catch (IOException e) {
+			return 0;
+		}
 	}
 
 	/** JSON array of {@code {day, kwh}} rows for the power endpoint. */
 	public synchronized String historyJson() {
-		StringBuilder out = new StringBuilder(64 + history.size() * 40);
+		List<Row> rows = history();
+		StringBuilder out = new StringBuilder(64 + rows.size() * 40);
 		out.append('[');
-		for (int i = 0; i < history.size(); i++) {
-			Row r = history.get(i);
+		for (int i = 0; i < rows.size(); i++) {
+			Row r = rows.get(i);
 			if (i > 0) out.append(',');
 			out.append("{\"day\":\"").append(r.day()).append("\",\"kwh\":")
 					.append(String.format(java.util.Locale.ROOT, "%.3f", r.kwh())).append('}');
@@ -110,11 +191,12 @@ public final class EnergyMeter {
 
 	/** CSV of the same rows; cost is computed with the current per-kWh price. */
 	public synchronized String historyCsv(double pricePerKwh, String currency) {
-		StringBuilder out = new StringBuilder(64 + history.size() * 48);
+		List<Row> rows = history();
+		StringBuilder out = new StringBuilder(64 + rows.size() * 48);
 		out.append("day,kwh,cost");
 		if (currency != null && !currency.isBlank()) out.append(',').append(currency);
 		out.append('\n');
-		for (Row r : history) {
+		for (Row r : rows) {
 			out.append(r.day()).append(',')
 					.append(String.format(java.util.Locale.ROOT, "%.3f", r.kwh())).append(',')
 					.append(String.format(java.util.Locale.ROOT, "%.2f", r.kwh() * pricePerKwh));
@@ -125,6 +207,7 @@ public final class EnergyMeter {
 	}
 
 	public synchronized void flush() {
+		if (externalActive()) return; // the sampler owns host-energy.json
 		long now = System.currentTimeMillis();
 		roll(now);
 		lastFlushMs = now;

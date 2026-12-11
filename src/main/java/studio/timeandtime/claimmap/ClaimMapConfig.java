@@ -149,6 +149,9 @@ public final class ClaimMapConfig {
 	public boolean antiCheatEnabled = true;
 	public String antiCheatMode = "enforce";
 	public int antiCheatKickVl = 20;
+	/** Combat tagging: leaving a fight (disconnect or any dimension change) kills the player. */
+	public boolean combatTagEnabled = true;
+	public int combatTagSeconds = 30;
 	/** A creeper targeting a claim owner may break blocks inside that owner's claim. */
 	public boolean creeperBreaksOwnClaim = true;
 	/** Send resource pack push packet to connecting players automatically. */
@@ -219,6 +222,10 @@ public final class ClaimMapConfig {
 	public String discordGuildId = "";
 	public String discordChatChannelId = "";
 	public String discordImageChannelId = "";
+	/** Dedicated channel for the order-board embed cards; empty disables the board posts. */
+	public String discordOrderChannelId = "";
+	/** Dedicated channel for anti-cheat alerts; empty = fall back to {@link #discordChatChannelId}. */
+	public String discordAnticheatChannelId = "";
 	/** Comma separated channel ids allowed to run slash commands (empty = every channel in the guild). */
 	public String discordCommandChannelIds = "";
 	public boolean discordBridgeGameToDiscord = true;
@@ -438,6 +445,8 @@ public final class ClaimMapConfig {
 		antiCheatEnabled = getBool("antiCheatEnabled", antiCheatEnabled);
 		antiCheatMode = props.getProperty("antiCheatMode", antiCheatMode).trim();
 		antiCheatKickVl = getInt("antiCheatKickVl", antiCheatKickVl, 5, 200);
+		combatTagEnabled = getBool("combatTagEnabled", combatTagEnabled);
+		combatTagSeconds = getInt("combatTagSeconds", combatTagSeconds, 1, 600);
 		itemClearWarnings = props.getProperty("itemClearWarnings", itemClearWarnings).trim();
 		itemClearMessage = props.getProperty("itemClearMessage", itemClearMessage);
 		if (itemClearMessage == null || itemClearMessage.isBlank()) {
@@ -488,6 +497,8 @@ public final class ClaimMapConfig {
 		discordGuildId = props.getProperty("discordGuildId", discordGuildId).trim();
 		discordChatChannelId = props.getProperty("discordChatChannelId", discordChatChannelId).trim();
 		discordImageChannelId = props.getProperty("discordImageChannelId", discordImageChannelId).trim();
+		discordOrderChannelId = props.getProperty("discordOrderChannelId", discordOrderChannelId).trim();
+		discordAnticheatChannelId = props.getProperty("discordAnticheatChannelId", discordAnticheatChannelId).trim();
 		discordCommandChannelIds = props.getProperty("discordCommandChannelIds", discordCommandChannelIds).trim();
 		discordBridgeGameToDiscord = getBool("discordBridgeGameToDiscord", discordBridgeGameToDiscord);
 		discordBridgeDiscordToGame = getBool("discordBridgeDiscordToGame", discordBridgeDiscordToGame);
@@ -552,6 +563,7 @@ public final class ClaimMapConfig {
 				"handPriceActionbarEnabled", "handPriceActionbarSeconds", "handPriceActionbarShowSeconds",
 				"antiXrayEnabled", "antiXrayMode", "antiXrayMaxY", "antiXrayUpdateRadius", "antiXrayFakeDensity",
 				"antiXrayHideChests", "antiCheatEnabled", "antiCheatMode", "antiCheatKickVl",
+				"combatTagEnabled", "combatTagSeconds",
 				"creeperBreaksOwnClaim",
 				"statusWebEnabled", "statusWebBind", "statusWebPort", "statusWebToken",
 				"statusWebWriteRatePerSec",
@@ -566,6 +578,7 @@ public final class ClaimMapConfig {
 				"statusModUpdateEnabled", "statusModUpdateUrl",
 				"statusModUpdateTimeoutSeconds",
 				"autoRestartEnabled", "autoRestartHours", "autoRestartWarnSeconds",
+				"discordOrderChannelId",
 				"warehouseAggregatePlain", "warehouseShardMaxEntries",
 				"chatNotifyMarket", "chatNotifyOutbid", "webNotifyServerSales",
 				"chatNotifyThrottleSeconds", "marketNoticeKeepDays",
@@ -641,6 +654,8 @@ public final class ClaimMapConfig {
 					case "antiCheatEnabled" -> Boolean.toString(antiCheatEnabled);
 					case "antiCheatMode" -> antiCheatMode;
 					case "antiCheatKickVl" -> Integer.toString(antiCheatKickVl);
+					case "combatTagEnabled" -> Boolean.toString(combatTagEnabled);
+					case "combatTagSeconds" -> Integer.toString(combatTagSeconds);
 					case "creeperBreaksOwnClaim" -> Boolean.toString(creeperBreaksOwnClaim);
 					case "resourcePackAutoPush" -> Boolean.toString(resourcePackAutoPush);
 					case "resourcePackUrl" -> resourcePackUrl;
@@ -674,6 +689,7 @@ public final class ClaimMapConfig {
 					case "autoRestartEnabled" -> Boolean.toString(autoRestartEnabled);
 					case "autoRestartHours" -> Integer.toString(autoRestartHours);
 					case "autoRestartWarnSeconds" -> Integer.toString(autoRestartWarnSeconds);
+					case "discordOrderChannelId" -> discordOrderChannelId;
 					case "warehouseAggregatePlain" -> Boolean.toString(warehouseAggregatePlain);
 					case "warehouseShardMaxEntries" -> Integer.toString(warehouseShardMaxEntries);
 					case "chatNotifyMarket" -> Boolean.toString(chatNotifyMarket);
@@ -779,6 +795,8 @@ public final class ClaimMapConfig {
 		props.setProperty("antiCheatEnabled", Boolean.toString(antiCheatEnabled));
 		props.setProperty("antiCheatMode", antiCheatMode);
 		props.setProperty("antiCheatKickVl", Integer.toString(antiCheatKickVl));
+		props.setProperty("combatTagEnabled", Boolean.toString(combatTagEnabled));
+		props.setProperty("combatTagSeconds", Integer.toString(combatTagSeconds));
 		props.setProperty("creeperBreaksOwnClaim", Boolean.toString(creeperBreaksOwnClaim));
 		props.setProperty("statusWebEnabled", Boolean.toString(statusWebEnabled));
 		props.setProperty("statusWebBind", statusWebBind);
@@ -813,6 +831,8 @@ public final class ClaimMapConfig {
 		props.setProperty("discordGuildId", discordGuildId);
 		props.setProperty("discordChatChannelId", discordChatChannelId);
 		props.setProperty("discordImageChannelId", discordImageChannelId);
+		props.setProperty("discordOrderChannelId", discordOrderChannelId);
+		props.setProperty("discordAnticheatChannelId", discordAnticheatChannelId);
 		props.setProperty("discordCommandChannelIds", discordCommandChannelIds);
 		props.setProperty("discordBridgeGameToDiscord", Boolean.toString(discordBridgeGameToDiscord));
 		props.setProperty("discordBridgeDiscordToGame", Boolean.toString(discordBridgeDiscordToGame));

@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
@@ -69,6 +68,8 @@ public final class OrderManager {
 		public String fillerName;
 		public Long filledAt;
 		public Long closedAt;
+		/** Id of the Discord order-board message, so later changes edit the same card. */
+		public String discordMessageId;
 
 		public boolean isOpen() {
 			return OPEN.equals(status);
@@ -103,7 +104,7 @@ public final class OrderManager {
 	private final MailboxManager mailbox;
 	private final LongSupplier now;
 	private final List<Order> orders = new ArrayList<>();
-	private volatile Consumer<String> alert;
+	private volatile Board board;
 	private volatile MarketNotifier notifier;
 	private volatile boolean disabled;
 	private long lastPruneMs;
@@ -118,9 +119,20 @@ public final class OrderManager {
 		this.now = now;
 	}
 
-	/** Receives short human-readable lines for the main Discord chat channel. */
-	public void attachAlert(Consumer<String> alert) {
-		this.alert = alert;
+	/**
+	 * Receives order lifecycle events so an external renderer (the Discord
+	 * order board) can post a new card or edit the existing one. Kept free of
+	 * any Minecraft type so the manager stays unit-testable off the server.
+	 */
+	public interface Board {
+		void onPosted(Order o);
+
+		void onUpdated(Order o);
+	}
+
+	/** Wires the Discord order board; {@code null} disables board notifications. */
+	public void attachBoard(Board board) {
+		this.board = board;
 	}
 
 	/** Receives per-player notices (the poster is told when an order is filled). */
@@ -128,13 +140,37 @@ public final class OrderManager {
 		this.notifier = notifier;
 	}
 
-	private void alert(String message) {
-		Consumer<String> a = alert;
-		if (a != null && message != null && !message.isBlank()) {
-			try {
-				a.accept(message);
-			} catch (RuntimeException ignored) {
-			}
+	private void posted(Order o) {
+		Board b = board;
+		if (b == null) return;
+		try {
+			b.onPosted(o);
+		} catch (RuntimeException e) {
+			ClaimMap.LOGGER.warn("[timesmp] Order board post failed for {}: {}", o.id, e.getMessage());
+		}
+	}
+
+	private void updated(Order o) {
+		Board b = board;
+		if (b == null) return;
+		try {
+			b.onUpdated(o);
+		} catch (RuntimeException e) {
+			ClaimMap.LOGGER.warn("[timesmp] Order board update failed for {}: {}", o.id, e.getMessage());
+		}
+	}
+
+	/**
+	 * Stores the Discord message id backing an order card and persists it, so
+	 * later status changes edit the same message even after a restart.
+	 */
+	public void setDiscordMessageId(String orderId, String messageId) {
+		if (messageId == null || messageId.isBlank()) return;
+		synchronized (Market.LOCK) {
+			Order o = byId(orderId);
+			if (o == null) return;
+			o.discordMessageId = messageId;
+			save();
 		}
 	}
 
@@ -356,8 +392,7 @@ public final class OrderManager {
 
 			orders.add(o);
 			save();
-			alert("§d[ออเดอร์ใหม่] §f" + safe(o.buyerName) + " §7ต้องการ §f" + safe(o.label) + " §7x" + o.count
-					+ " §7ที่ §6" + Money.format(o.price) + " §7/ชิ้น (รวม §6" + Money.format(total) + "§7)");
+			posted(o);
 			return new CreateOutcome(Result.OK, id);
 		}
 	}
@@ -425,8 +460,7 @@ public final class OrderManager {
 			if (n != null) {
 				n.orderFilled(o.buyer, o.itemId, o.label, o.count, o.total(), safe(fillerName), o.id);
 			}
-			alert("§a[ออเดอร์สำเร็จ] §f" + safe(fillerName) + " §7ส่ง §f" + safe(o.label) + " §7x" + o.count
-					+ " ให้ §f" + safe(o.buyerName) + " §7รับ §6" + Money.format(o.total()));
+			updated(o);
 			return Result.OK;
 		}
 	}
@@ -449,6 +483,7 @@ public final class OrderManager {
 			o.status = CANCELLED;
 			o.closedAt = now.getAsLong();
 			save();
+			updated(o);
 			return Result.OK;
 		}
 	}
@@ -469,6 +504,7 @@ public final class OrderManager {
 					o.status = EXPIRED;
 					o.closedAt = nowMs;
 					changed = true;
+					updated(o);
 				}
 			}
 			if (changed) save();

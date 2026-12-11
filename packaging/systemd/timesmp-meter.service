@@ -1,0 +1,20 @@
+[Unit]
+Description=Time SMP host power meter (out-of-process energy sampler)
+Documentation=file:///var/lib/tmos/tmsystem/work/Mod/tools/meter.py
+After=network.target
+
+[Service]
+Type=simple
+User=server
+Group=server
+WorkingDirectory=/var/lib/tmos/tmsystem/mcserver
+ExecStart=/usr/bin/python3 /var/lib/tmos/tmsystem/work/Mod/tools/meter.py \
+    --dir /var/lib/tmos/tmsystem/mcserver/config/timesmp/status \
+    --config /var/lib/tmos/tmsystem/mcserver/config/timesmp/timesmp.properties
+Restart=always
+RestartSec=5
+# The sampler is tiny (one core% read + a small JSON write every 10 s).
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

@@ -14,7 +14,7 @@ public final class CommandFilter {
 	public static final Set<String> ALLOWED_MOD_COMMANDS = Set.of(
 			"pay", "sell", "buy", "mail", "ah", "price",
 			"claim", "timesmp", "map", "help",
-			"sethome", "delhome", "home",
+			"sethome", "delhome", "home", "d",
 			"tpa", "tpaccept", "tpdeny", "tpacancel",
 			"main", "sb", "wo"
 	);
@@ -22,6 +22,21 @@ public final class CommandFilter {
 	public static final Set<String> ALLOWED_WHISPER_COMMANDS = Set.of(
 			"msg", "tell", "w"
 	);
+
+	/**
+	 * Commands that no player may run — not even an OP — because they leak or
+	 * help recover the world seed (or other world internals). Denied before the
+	 * admin bypass in {@code CommandsMixin#claimmap$gateCommands}.
+	 */
+	public static final Set<String> DENIED_COMMANDS = Set.of(
+			"seed", "locate", "debug", "datapack"
+	);
+
+	/** True when {@code name} is on the hard-deny list (case-insensitive). */
+	public static boolean isDenied(String name) {
+		if (name == null || name.isBlank()) return false;
+		return DENIED_COMMANDS.contains(name.toLowerCase(Locale.ROOT));
+	}
 
 	public static boolean isAllowedCommand(String name, ClaimMap mod) {
 		if (name == null || name.isBlank()) return false;

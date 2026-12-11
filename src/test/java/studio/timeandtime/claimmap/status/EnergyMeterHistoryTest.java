@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -61,5 +62,41 @@ class EnergyMeterHistoryTest {
 		assertTrue(meter.history().isEmpty());
 		assertTrue(meter.historyJson().isEmpty() || meter.historyJson().equals("[]"));
 		assertFalse(meter.historyCsv(1.0, "x").isBlank());
+	}
+
+	@Test
+	void externalSamplerTakesOverWhileItsHeartbeatIsFresh() throws IOException {
+		LocalDate today = LocalDate.now();
+		long now = System.currentTimeMillis();
+		Files.writeString(tmp.resolve("host-energy.json"),
+				"{\"day\":\"" + today + "\",\"month\":\"" + YearMonth.now()
+						+ "\",\"dayKwh\":7.5,\"monthKwh\":22.0,\"startMs\":123,"
+						+ "\"sampleMs\":" + now + "}\n", StandardCharsets.UTF_8);
+		Files.writeString(tmp.resolve("host-energy-history.jsonl"),
+				"{\"day\":\"" + today.minusDays(1) + "\",\"kwh\":3.0}\n", StandardCharsets.UTF_8);
+
+		EnergyMeter meter = new EnergyMeter(tmp, 30);
+
+		assertTrue(meter.externalActive(), "fresh heartbeat should be active");
+		assertEquals(7.5, meter.dayKwh(), 1e-9);
+		assertEquals(22.0, meter.monthKwh(), 1e-9);
+		assertEquals(123L, meter.startMs());
+		assertTrue(meter.historyJson().contains("\"kwh\":3.0"), meter.historyJson());
+		// The mod must not write its own totals while the sampler owns them.
+		meter.update(500.0, now);
+		assertFalse(Files.exists(tmp.resolve("energy.json")),
+				"the mod must not double-write energy.json under an active sampler");
+	}
+
+	@Test
+	void staleSamplerHeartbeatFallsBackToTheOwnMeter() throws IOException {
+		Files.writeString(tmp.resolve("host-energy.json"),
+				"{\"day\":\"x\",\"month\":\"x\",\"dayKwh\":9.9,\"monthKwh\":9.9,\"startMs\":1,"
+						+ "\"sampleMs\":1}\n", StandardCharsets.UTF_8);
+
+		EnergyMeter meter = new EnergyMeter(tmp, 30);
+
+		assertFalse(meter.externalActive(), "an old heartbeat should be inactive");
+		assertEquals(0.0, meter.dayKwh(), 1e-9);
 	}
 }

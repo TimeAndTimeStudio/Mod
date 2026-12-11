@@ -117,6 +117,18 @@ public final class StatusCollector {
 		StatusSnapshot live = rebuild(cur, uptime, true, now);
 		snapshot = live;
 		statusJson = StatusJson.status(live);
+		// Keep the energy meter (and history) ticking while the server is paused
+		// for being empty — otherwise kWh/CSV stop growing during downtime.
+		energyMeter.update(live.power().watts(), now);
+		if (config.statusHistoryEnabled
+				&& now - lastHistoryMs >= Math.max(10, config.statusHistorySeconds) * 1000L) {
+			lastHistoryMs = now;
+			try {
+				history.append(live);
+			} catch (RuntimeException e) {
+				ClaimMap.LOGGER.warn("[status] Could not write history: {}", e.getMessage());
+			}
+		}
 	}
 
 	/**

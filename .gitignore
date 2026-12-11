@@ -11,3 +11,7 @@ config/
 *.corrupt-*
 logs/
 freebuff-chat-*.md
+
+# Python bytecode from tools/meter.py
+__pycache__/
+*.pyc

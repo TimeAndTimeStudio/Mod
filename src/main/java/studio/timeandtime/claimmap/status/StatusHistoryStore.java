@@ -2,6 +2,7 @@ package studio.timeandtime.claimmap.status;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import studio.timeandtime.claimmap.ClaimMap;
@@ -219,7 +220,7 @@ public final class StatusHistoryStore {
 		List<Sample> samples = read(now - rangeMs);
 
 		long bucketMs = step * 1000L;
-		Map<Long, Aggregate> buckets = new TreeMap<>();
+		TreeMap<Long, Aggregate> buckets = new TreeMap<>();
 		Map<String, Boolean> worldLabels = new LinkedHashMap<>();
 		for (Sample s : samples) {
 			buckets.computeIfAbsent((s.ts / bucketMs) * bucketMs, k -> new Aggregate()).add(s);
@@ -241,11 +242,17 @@ public final class StatusHistoryStore {
 		}
 		sb.append("\r\n");
 
-		for (Map.Entry<Long, Aggregate> e : buckets.entrySet()) {
-			long ts = e.getKey();
-			Aggregate a = e.getValue();
+		for (long ts : fullBuckets(buckets, bucketMs)) {
+			Aggregate a = buckets.get(ts);
 			sb.append(ISO_TIME.format(Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault())));
 			sb.append(',').append(ts);
+			if (a == null) {
+				// Server off / paused for this bucket: write a blank row so the
+				// CSV matches the chart's broken line.
+				for (int i = 0; i < 28 + worldLabels.size() * 5; i++) sb.append(',');
+				sb.append("\r\n");
+				continue;
+			}
 			sb.append(',').append(fmt(round2(a.tps / a.count)));
 			sb.append(',').append(fmt(round2(a.mspt / a.count)));
 			sb.append(',').append(fmt(round2(a.msptP95 / a.count)));
@@ -450,9 +457,24 @@ public final class StatusHistoryStore {
 		return '"' + value.replace("\"", "\"\"") + '"';
 	}
 
+	/**
+	 * Every bucket timestamp from the first to the last present, stepping by
+	 * {@code bucketMs}. Buckets the server skipped (off / paused) are included so
+	 * callers can emit an explicit gap ({@code null} series value, blank CSV row).
+	 */
+	private static List<Long> fullBuckets(TreeMap<Long, ?> buckets, long bucketMs) {
+		List<Long> out = new ArrayList<>();
+		if (buckets.isEmpty()) return out;
+		long last = buckets.lastKey();
+		for (long t = buckets.firstKey(); t <= last; t += bucketMs) {
+			out.add(t);
+		}
+		return out;
+	}
+
 	private String render(String range, int stepSec, List<Sample> samples) {
 		long bucketMs = stepSec * 1000L;
-		Map<Long, Aggregate> buckets = new TreeMap<>();
+		TreeMap<Long, Aggregate> buckets = new TreeMap<>();
 		Map<String, Boolean> worldLabels = new LinkedHashMap<>();
 		for (Sample s : samples) {
 			long bucket = (s.ts / bucketMs) * bucketMs;
@@ -486,9 +508,20 @@ public final class StatusHistoryStore {
 		JsonArray ramTotal = new JsonArray();
 		JsonArray diskUsed = new JsonArray();
 		JsonArray diskTotal = new JsonArray();
-		for (Map.Entry<Long, Aggregate> e : buckets.entrySet()) {
-			Aggregate a = e.getValue();
-			ts.add(e.getKey());
+		for (long key : fullBuckets(buckets, bucketMs)) {
+			ts.add(key);
+			Aggregate a = buckets.get(key);
+			if (a == null) {
+				// Server off / paused during this bucket: emit nulls so the web
+				// chart breaks the line instead of bridging the gap.
+				for (JsonArray arr : new JsonArray[] { tps, mspt, msptP95, heap, heapCommitted,
+						heapMax, nonHeap, rss, cpu, gcCount, gcTimeMs, online, uptime, power,
+						cpuWatts, platformWatts, sysCpu, temp, load1, load5, load15, ramUsed,
+						ramTotal, diskUsed, diskTotal }) {
+					arr.add(JsonNull.INSTANCE);
+				}
+				continue;
+			}
 			tps.add(round2(a.tps / a.count));
 			mspt.add(round2(a.mspt / a.count));
 			msptP95.add(round2(a.msptP95 / a.count));
@@ -551,8 +584,16 @@ public final class StatusHistoryStore {
 			JsonArray p95Arr = new JsonArray();
 			JsonArray chunksArr = new JsonArray();
 			JsonArray entitiesArr = new JsonArray();
-			for (Map.Entry<Long, Aggregate> e : buckets.entrySet()) {
-				Aggregate a = e.getValue();
+			for (long key : fullBuckets(buckets, bucketMs)) {
+				Aggregate a = buckets.get(key);
+				if (a == null) {
+					players.add(JsonNull.INSTANCE);
+					msptArr.add(JsonNull.INSTANCE);
+					p95Arr.add(JsonNull.INSTANCE);
+					chunksArr.add(JsonNull.INSTANCE);
+					entitiesArr.add(JsonNull.INSTANCE);
+					continue;
+				}
 				Double p = a.worldPlayers.get(label);
 				Double m = a.worldMspt.get(label);
 				Double p95 = a.worldMsptP95.get(label);

@@ -30,6 +30,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * rubberband, OP + Discord alerts, and automatic kick on threshold.
  */
 public final class AntiCheatManager {
+	/**
+	 * Ping at or above this (ms) is treated as a lag spike: movement checks are
+	 * skipped for that packet and a short grace is granted. Ping-aware tuning is
+	 * always on (no config key); see {@link #reachAllowance(int)} and friends.
+	 */
+	private static final int HIGH_PING_MS = 500;
+
 	private static Set<Block> rareOres() {
 		return Set.of(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE, Blocks.ANCIENT_DEBRIS);
 	}
@@ -99,6 +106,44 @@ public final class AntiCheatManager {
 		return false;
 	}
 
+	// ---- Ping-aware tolerances ----------------------------------------------
+	// Mobile links are jittery: a lag spike can inflate a measured distance by
+	// several blocks before the server sees the next packet. Every geometric
+	// tolerance grows a little with ping so honest high-ping players are not
+	// flagged; a genuine cheat (far above any bonus) still is.
+
+	/** Latency in ms, clamped to [0, 1000]. */
+	private static int pingOf(ServerPlayer player) {
+		int ping = player.connection.latency();
+		if (ping < 0) return 0;
+		return Math.min(ping, 1000);
+	}
+
+	/** Extra attack reach for lag (max +1.0 block). */
+	static double reachAllowance(int pingMs) {
+		return Math.min(1.0, pingMs / 250.0 * 0.35);
+	}
+
+	/** Extra block-break reach for lag (max +1.5 blocks). */
+	static double reachBreakAllowance(int pingMs) {
+		return Math.min(1.5, pingMs / 250.0 * 0.5);
+	}
+
+	/** Extra horizontal speed for lag (max +0.5 b/tick). */
+	static double speedAllowance(int pingMs) {
+		return Math.min(0.5, pingMs / 1000.0 * 1.2);
+	}
+
+	/** Extra upward jump for lag (max +0.8 block). */
+	static double vclipAllowance(int pingMs) {
+		return Math.min(0.8, pingMs / 1000.0 * 1.5);
+	}
+
+	/** Extra air ticks before the Fly check engages (max +10). */
+	static int flyAirAllowance(int pingMs) {
+		return pingMs / 100;
+	}
+
 	// ---- Movement & Packet Checks -------------------------------------------
 
 	/** @return true if the movement packet should be cancelled/rubberbanded. */
@@ -107,6 +152,9 @@ public final class AntiCheatManager {
 		if (isExempt(player)) return false;
 		long now = System.currentTimeMillis();
 		PlayerACData d = data(player.getUUID());
+		int ping = pingOf(player);
+		boolean lagSpike = ping >= HIGH_PING_MS;
+		if (lagSpike) d.grantGrace(now, 2_000L);
 
 		// 1. BadPackets (NaN / Infinity / invalid pitch)
 		if ((hasPos && (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)))
@@ -181,7 +229,8 @@ public final class AntiCheatManager {
 			d.grantGrace(now, 1_500L);
 		}
 
-		boolean skipPhysics = d.inGrace(now)
+		boolean skipPhysics = lagSpike
+				|| d.inGrace(now)
 				|| player.isFallFlying()
 				|| player.isPassenger()
 				|| player.isInWater()
@@ -194,12 +243,12 @@ public final class AntiCheatManager {
 		boolean cancel = false;
 		if (!skipPhysics) {
 			// 3. VClip / Impossible vertical jump
-			if (dy > 2.2 && !player.hasEffect(MobEffects.JUMP_BOOST)) {
+			if (dy > 2.2 + vclipAllowance(ping) && !player.hasEffect(MobEffects.JUMP_BOOST)) {
 				cancel = flag(player, "VClip", 10, String.format("dy=%.2f", dy), true);
 			}
 
 			// 4. Speed check (generous survival cap + Speed potion + Ice/Soul blocks; requires 2 consecutive ticks)
-			double maxHoriz = 1.15;
+			double maxHoriz = 1.15 + speedAllowance(ping);
 			var speedEff = player.getEffect(MobEffects.SPEED);
 			if (speedEff != null) maxHoriz += 0.35 * (speedEff.getAmplifier() + 1);
 			Block under = player.level().getBlockState(player.blockPosition().below()).getBlock();
@@ -219,7 +268,7 @@ public final class AntiCheatManager {
 			// 5. Fly / Hover check (requires sustained non-falling hover in mid-air)
 			if (!onGround && !isNearGround(player)) {
 				d.airTicks++;
-				if (d.airTicks > 22 && dy >= -0.01) {
+				if (d.airTicks > 22 + flyAirAllowance(ping) && dy >= -0.01) {
 					d.hoverStreak++;
 					if (d.hoverStreak >= 5) {
 						cancel = flag(player, "Fly", 7, String.format("air=%d dy=%.2f", d.airTicks, dy), true) || cancel;
@@ -266,11 +315,12 @@ public final class AntiCheatManager {
 		if (isExempt(player) || target == null) return false;
 		long now = System.currentTimeMillis();
 		PlayerACData d = data(player.getUUID());
+		int ping = pingOf(player);
 
 		// 1. Reach check (eye to closest point on target AABB; survival = 3.0, allow 3.85 for lag)
 		Vec3 eye = player.getEyePosition();
 		double dist = distanceToBox(eye, target.getBoundingBox().inflate(0.35));
-		if (dist > 3.85) {
+		if (dist > 3.85 + reachAllowance(ping)) {
 			if (flag(player, "Reach", 7, String.format("dist=%.2f", dist), true)) return true;
 		}
 
@@ -333,9 +383,10 @@ public final class AntiCheatManager {
 		PlayerACData d = data(player.getUUID());
 		long now = System.currentTimeMillis();
 
-		// Reach check on block interaction (> 5.6 blocks)
+		// Reach check on block interaction (> 5.6 blocks, plus a ping allowance)
+		int ping = pingOf(player);
 		double dist = player.getEyePosition().distanceTo(Vec3.atCenterOf(pos));
-		if (dist > 5.6) {
+		if (dist > 5.6 + reachBreakAllowance(ping)) {
 			return flag(player, "ReachBreak", 6, String.format("dist=%.2f", dist), true);
 		}
 
@@ -424,6 +475,9 @@ public final class AntiCheatManager {
 		PlayerACData d = data(player.getUUID());
 		d.vl += weight;
 		d.lastViolationMs = now;
+		// Record the player's latency alongside the violation so ops can tell a
+		// genuine cheat from a lag spike at a glance.
+		detail = detail + " ping=" + pingOf(player) + "ms";
 
 		boolean enforce = isEnforce();
 		boolean shouldKick = enforce && d.vl >= Math.max(10, config.antiCheatKickVl);
@@ -458,22 +512,14 @@ public final class AntiCheatManager {
 	}
 
 	private void notifyAlerts(String playerName, String check, int vl, String detail, boolean kicked) {
-		String prefix = kicked ? "§c[AC-KICK]" : "§e[AC-ALERT]";
-		String gameMsg = prefix + " §f" + playerName + " §7» §e" + check + " §7(VL " + vl + ") §8" + detail;
-		MinecraftServer server = ClaimMap.getServer();
-		if (server != null) {
-			for (ServerPlayer op : server.getPlayerList().getPlayers()) {
-				if (op.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER)) {
-					op.sendSystemMessage(Component.literal(gameMsg));
-				}
-			}
-		}
+		// Discord only: anti-cheat notices go to their own channel (falling back
+		// to the main chat channel), never to in-game chat.
 		DiscordBridge dc = this.discord;
 		if (dc != null) {
 			String dcMsg = kicked
 					? "🚨 **[Anti-Cheat KICK]** `" + playerName + "` ถูกเตะออก (`" + check + "`, VL " + vl + " — " + detail + ")"
 					: "⚠️ **[Anti-Cheat]** `" + playerName + "` น่าสงสัย `" + check + "` (VL " + vl + " — " + detail + ")";
-			dc.sendAlert(dcMsg);
+			dc.sendAnticheat(dcMsg);
 		}
 	}
 

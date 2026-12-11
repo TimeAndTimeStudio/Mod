@@ -566,6 +566,10 @@ public final class ClaimCommands {
 	private int runSetHome(CommandSourceStack source, String name) {
 		ServerPlayer player = source.getPlayer();
 		if (player == null) return 0;
+		if (studio.timeandtime.claimmap.world.WorldManager.isLobby(player.level())) {
+			player.sendSystemMessage(Component.literal("§c[Home] ใช้ระบบบ้านไม่ได้ขณะอยู่ใน Lobby"));
+			return 0;
+		}
 		if (homeManager == null) {
 			player.sendSystemMessage(Component.literal("§c[Home] ระบบบ้านยังไม่พร้อมใช้งาน"));
 			return 0;
@@ -626,6 +630,10 @@ public final class ClaimCommands {
 	private int runDelHome(CommandSourceStack source, String name) {
 		ServerPlayer player = source.getPlayer();
 		if (player == null) return 0;
+		if (studio.timeandtime.claimmap.world.WorldManager.isLobby(player.level())) {
+			player.sendSystemMessage(Component.literal("§c[Home] ใช้ระบบบ้านไม่ได้ขณะอยู่ใน Lobby"));
+			return 0;
+		}
 		if (homeManager == null) {
 			player.sendSystemMessage(Component.literal("§c[Home] ระบบบ้านยังไม่พร้อมใช้งาน"));
 			return 0;
@@ -645,6 +653,10 @@ public final class ClaimCommands {
 	private int runHomeGui(CommandSourceStack source) {
 		ServerPlayer player = source.getPlayer();
 		if (player == null) return 0;
+		if (studio.timeandtime.claimmap.world.WorldManager.isLobby(player.level())) {
+			player.sendSystemMessage(Component.literal("§c[Home] ใช้ระบบบ้านไม่ได้ขณะอยู่ใน Lobby"));
+			return 0;
+		}
 		if (homeManager == null) {
 			player.sendSystemMessage(Component.literal("§c[Home] ระบบบ้านยังไม่พร้อมใช้งาน"));
 			return 0;
@@ -656,6 +668,10 @@ public final class ClaimCommands {
 	private int runHomeTeleport(CommandSourceStack source, String name) {
 		ServerPlayer player = source.getPlayer();
 		if (player == null) return 0;
+		if (studio.timeandtime.claimmap.world.WorldManager.isLobby(player.level())) {
+			player.sendSystemMessage(Component.literal("§c[Home] ใช้ระบบบ้านไม่ได้ขณะอยู่ใน Lobby"));
+			return 0;
+		}
 		if (homeManager == null) {
 			player.sendSystemMessage(Component.literal("§c[Home] ระบบบ้านยังไม่พร้อมใช้งาน"));
 			return 0;

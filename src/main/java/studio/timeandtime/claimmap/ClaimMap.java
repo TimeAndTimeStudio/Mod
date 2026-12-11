@@ -109,6 +109,8 @@ public class ClaimMap implements ModInitializer {
 	private static volatile studio.timeandtime.claimmap.status.EventJournal staticEvents;
 	private static volatile studio.timeandtime.claimmap.status.PlaytimeStore staticPlaytime;
 	private static volatile studio.timeandtime.claimmap.image.ImageStore staticImages;
+	private static volatile LastDeathStore staticLastDeaths;
+	private static volatile CombatTagManager staticCombatTag;
 	private static final studio.timeandtime.claimmap.perf.DynamicDistanceManager dynamicDistance =
 			new studio.timeandtime.claimmap.perf.DynamicDistanceManager();
 	private static final studio.timeandtime.claimmap.perf.ClumpOptimizer clumpOptimizer =
@@ -136,6 +138,47 @@ public class ClaimMap implements ModInitializer {
 
 	public static studio.timeandtime.claimmap.image.ImageStore images() {
 		return staticImages;
+	}
+
+	/** Last-death lookup behind {@code /d}. */
+	public static LastDeathStore lastDeaths() {
+		return staticLastDeaths;
+	}
+
+	/** Combat tagging (combat-log). */
+	public static CombatTagManager combatTag() {
+		return staticCombatTag;
+	}
+
+	/** Registers {@code /d}: reports the player's most recent death. */
+	private static void registerLastDeathCommand(
+			com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> dispatcher) {
+		dispatcher.register(net.minecraft.commands.Commands.literal("d")
+				.requires(src -> src.getPlayer() != null)
+				.executes(ctx -> {
+					net.minecraft.server.level.ServerPlayer player = ctx.getSource().getPlayer();
+					LastDeathStore.Death d = staticLastDeaths == null ? null : staticLastDeaths.get(player.getUUID());
+					if (d == null) {
+						player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+								"§7[Death] ยังไม่มีข้อมูลจุดตายของคุณ"));
+						return 0;
+					}
+					StringBuilder sb = new StringBuilder();
+					sb.append("§c[Death] คุณเสียชีวิตล่าสุดที่ §fX: ").append((int) Math.floor(d.x()))
+							.append(", Y: ").append((int) Math.floor(d.y()))
+							.append(", Z: ").append((int) Math.floor(d.z()))
+							.append(" §cมิติ §f").append(d.dimLabel());
+					String time = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+							.format(java.time.Instant.ofEpochMilli(d.atMs())
+									.atZone(java.time.ZoneId.systemDefault()));
+					sb.append(" §7• เวลา: §f").append(time);
+					if (player.level().dimension().identifier().toString().equals(d.dim())) {
+						long dist = Math.round(Math.sqrt(player.distanceToSqr(d.x(), d.y(), d.z())));
+						sb.append(" §7• ระยะจากที่ยืน: §f").append(dist).append(" บล็อก");
+					}
+					player.sendSystemMessage(net.minecraft.network.chat.Component.literal(sb.toString()));
+					return 1;
+				}));
 	}
 
 	/** Silences vanilla 26.3's noisy "standing on air - force-sending blocks below" console spam. */
@@ -268,7 +311,7 @@ public class ClaimMap implements ModInitializer {
 		salesTracker = new SalesTracker(config.dataDir(), System::currentTimeMillis, config.statusSalesMaxScan);
 		discordBridge = new DiscordBridge(config, accounts, economy, salesTracker);
 		discordBridge.register();
-		orders.attachAlert(discordBridge::sendAlert);
+		orders.attachBoard(new OrderBoardDiscord(config, orders));
 		purchasesTracker = new PurchaseTracker(config.dataDir(), System::currentTimeMillis);
 		shop = new ShopManager(config, economy, mailbox, prices, System::currentTimeMillis);
 		shop.attachAuctions(auctions);
@@ -316,16 +359,37 @@ public class ClaimMap implements ModInitializer {
 		staticAntiCheat = new studio.timeandtime.claimmap.anticheat.AntiCheatManager(
 				config, config.dataDir().resolve("anticheat"));
 		staticAntiCheat.attachDiscord(discordBridge);
+		staticLastDeaths = new LastDeathStore(new java.io.File("config/timesmp/lastdeath.json"));
+		staticCombatTag = new CombatTagManager(config);
 		net.fabricmc.fabric.api.message.v1.ServerMessageEvents.CHAT_MESSAGE.register((msg, sender, params) -> {
 			if (staticEvents != null && sender != null && msg != null) {
 				staticEvents.logPlayer(sender, "CHAT", msg.signedContent());
 			}
 		});
 		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity, src) -> {
-			if (staticEvents != null && entity instanceof net.minecraft.server.level.ServerPlayer sp) {
-				staticEvents.logPlayer(sp, "DEATH", src.getLocalizedDeathMessage(sp).getString());
+			if (entity instanceof net.minecraft.server.level.ServerPlayer sp) {
+				if (staticEvents != null) {
+					staticEvents.logPlayer(sp, "DEATH", src.getLocalizedDeathMessage(sp).getString());
+				}
+				if (staticLastDeaths != null) {
+					String dim = sp.level().dimension().identifier().toString();
+					staticLastDeaths.record(sp.getUUID(), dim, HomeManager.dimensionLabel(dim),
+							sp.getX(), sp.getY(), sp.getZ(), System.currentTimeMillis());
+				}
+				if (staticCombatTag != null) staticCombatTag.clear(sp.getUUID());
 			}
 		});
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register(
+				(entity, source, baseDamage, damage, blocked) -> {
+					if (staticCombatTag == null || !(entity instanceof net.minecraft.server.level.ServerPlayer victim)) {
+						return;
+					}
+					if (damage <= 0.0F || victim.isCreative() || victim.isSpectator()) return;
+					net.minecraft.world.entity.Entity attacker = source == null ? null : source.getEntity();
+					java.util.UUID attackerId = attacker instanceof net.minecraft.server.level.ServerPlayer ap
+							? ap.getUUID() : null;
+					staticCombatTag.mark(victim.getUUID(), attackerId);
+				});
 		net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((oldP, newP, alive) -> {
 			if (staticEvents != null && newP != null) {
 				staticEvents.logPlayer(newP, "RESPAWN", alive ? "portal" : "death");
@@ -355,6 +419,7 @@ public class ClaimMap implements ModInitializer {
 				(dispatcher, registryAccess, environment) -> {
 					studio.timeandtime.claimmap.anticheat.AntiCheatCommands.register(dispatcher, config, staticAntiCheat);
 					studio.timeandtime.claimmap.image.ImageCommands.register(dispatcher, staticImages, economy, config, mailbox);
+					registerLastDeathCommand(dispatcher);
 				});
 		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register(
 				(handler, sender, srv) -> {
@@ -375,6 +440,7 @@ public class ClaimMap implements ModInitializer {
 					if (handler.player != null) {
 						if (staticAntiCheat != null) staticAntiCheat.onPlayerQuit(handler.player.getUUID());
 						if (staticEvents != null) staticEvents.logPlayer(handler.player, "QUIT", "disconnected");
+						if (staticCombatTag != null) staticCombatTag.killIfTagged(handler.player, "ออกจากเกม");
 					}
 				});
 
@@ -388,6 +454,7 @@ public class ClaimMap implements ModInitializer {
 			if (heldPriceTicker != null) heldPriceTicker.tick(srv);
 			if (orders != null) orders.closeExpired(System.currentTimeMillis());
 			if (staticAntiCheat != null) staticAntiCheat.tick(srv);
+			if (staticCombatTag != null) staticCombatTag.tick(srv);
 			if (staticPlaytime != null) staticPlaytime.tick(srv);
 			dynamicDistance.tick(srv);
 			clumpOptimizer.tick(srv);

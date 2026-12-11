@@ -232,6 +232,11 @@ public final class WorldSpawnProtection {
 
 		// 3. On Dimension / World Change:
 		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) -> {
+			CombatTagManager combat = ClaimMap.combatTag();
+			if (combat != null && combat.inCombat(player.getUUID())) {
+				combat.killIfTagged(player, "เปลี่ยนมิติ");
+				return;
+			}
 			boolean enteringLobby = studio.timeandtime.claimmap.world.WorldManager.isLobby(destination);
 			boolean leavingLobby = studio.timeandtime.claimmap.world.WorldManager.isLobby(origin);
 			if (enteringLobby) {

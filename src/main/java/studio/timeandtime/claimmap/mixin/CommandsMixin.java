@@ -79,14 +79,23 @@ public abstract class CommandsMixin {
 			return;
 		}
 
-		boolean isAdmin = source.permissions().hasPermission(Permissions.COMMANDS_ADMIN)
-				|| (mod != null && mod.config() != null && mod.config().isAdmin(player.getScoreboardName()));
-		if (isAdmin) return;
-
 		String trimmed = command.trim();
 		if (trimmed.startsWith("/")) trimmed = trimmed.substring(1);
 		int space = trimmed.indexOf(' ');
 		String rootName = space > 0 ? trimmed.substring(0, space) : trimmed;
+
+		// Hard deny: seed-revealing commands are refused for everyone, including
+		// OPs, so the world seed cannot be recovered through the command tree.
+		if (CommandFilter.isDenied(rootName)) {
+			player.sendSystemMessage(Component.literal("§cคำสั่งนี้ไม่อนุญาต"));
+			ci.cancel();
+			return;
+		}
+
+		boolean isAdmin = source.permissions().hasPermission(Permissions.COMMANDS_ADMIN)
+				|| (mod != null && mod.config() != null && mod.config().isAdmin(player.getScoreboardName()));
+		if (isAdmin) return;
+
 		if (!CommandFilter.isAllowedCommand(rootName, mod)) {
 			player.sendSystemMessage(Component.literal("§cคำสั่งนี้ไม่อนุญาตสำหรับผู้เล่นทั่วไป"));
 			ci.cancel();

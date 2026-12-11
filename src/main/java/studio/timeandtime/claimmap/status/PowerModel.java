@@ -45,6 +45,19 @@ public final class PowerModel {
 				classify(load, tps, mspt), round2(pricePerKwh), currency);
 	}
 
+	/**
+	 * The wall-power formula, shared so the out-of-process sampler can mirror it
+	 * exactly:
+	 * <pre>wallW = (idle + (tdp - idle) * cpuPercent/100 + platformW) / psuEfficiency</pre>
+	 */
+	public static double wallWatts(double systemCpuPercent, double cpuTdpW, double cpuIdleW,
+								   double platformW, double psuEfficiency) {
+		double load = Math.max(0.0, Math.min(1.0, systemCpuPercent / 100.0));
+		double cpuW = cpuIdleW + (cpuTdpW - cpuIdleW) * load;
+		double eff = Math.max(0.3, Math.min(1.0, psuEfficiency));
+		return (cpuW + platformW) / eff;
+	}
+
 	public boolean enabled() {
 		return enabled;
 	}
