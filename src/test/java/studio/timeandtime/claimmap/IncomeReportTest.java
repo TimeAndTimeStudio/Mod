@@ -56,7 +56,7 @@ class IncomeReportTest {
 		line(ledger, NOW - 1000, "P:a", "SYSTEM", 500, "shop.buy:minecraft:dirt");      // inflow shop
 		line(ledger, NOW - 900, "SYSTEM", "P:a", 200, "shop.sell:minecraft:dirt");       // outflow expense
 		line(ledger, NOW - 800, "P:a", "SYSTEM", 100, "auction.fee:au_1");               // inflow fee
-		line(ledger, NOW - 700, "P:a", "SYSTEM", 300, "market.server_sale:sm_1");        // inflow server
+		line(ledger, NOW - 700, "P:a", "SYSTEM", 300, "market.server_sale:sm_1");        // inflow other (no server group)
 		line(ledger, NOW - 600, "P:a", "P:b", 999, "market.buy:mk_1");                    // ignored
 		line(ledger, NOW - 500, "E:au_1", "P:a", 50, "auction.refund:au_1");             // ignored (escrow)
 
@@ -79,7 +79,9 @@ class IncomeReportTest {
 		assertEquals(5.0, groups.getAsJsonObject("shop").get("inflow").getAsDouble(), 1e-9);
 		assertEquals(2.0, groups.getAsJsonObject("expense").get("outflow").getAsDouble(), 1e-9);
 		assertEquals(1.0, groups.getAsJsonObject("fee").get("inflow").getAsDouble(), 1e-9);
-		assertEquals(3.0, groups.getAsJsonObject("server").get("net").getAsDouble(), 1e-9);
+		assertEquals(3.0, groups.getAsJsonObject("other").get("net").getAsDouble(), 1e-9);
+		// "ยอดขายของเซิร์ฟเวอร์" no longer exists; server-owned sales fall into "other".
+		assertFalse(groups.has("server"));
 
 		// time series is aligned to the union of all buckets
 		assertEquals(root.getAsJsonArray("t").size(), root.getAsJsonArray("inflow").size());
@@ -103,22 +105,26 @@ class IncomeReportTest {
 	}
 
 	@Test
-	void unusedCategoriesAreOmitted(@TempDir Path tmp) throws Exception {
+	void warehousePurchasesCountAsShopSales(@TempDir Path tmp) throws Exception {
 		Path ledger = tmp.resolve("ledger.jsonl");
-		// Only a fee movement: the dashboard should list "fee" alone and leave out the
-		// shop / server-sale / expense / other categories that had no movement.
-		line(ledger, NOW - 60_000L, "P:a", "SYSTEM", 500, "auction.fee:au_1");
+		// The in-game server shop / warehouse records purchases as "warehouse.buy",
+		// which must land in the "ยอดขายร้านเซิร์ฟเวอร์" (shop) category. A failed
+		// purchase refunds the same way and nets against it.
+		line(ledger, NOW - 60_000L, "P:a", "SYSTEM", 400, "warehouse.buy:minecraft:dirt");
+		line(ledger, NOW - 50_000L, "SYSTEM", "P:a", 100, "warehouse.buy.refund:minecraft:dirt");
 
 		IncomeReport report = new IncomeReport(tmp, config(), () -> NOW, () -> 0L);
 		JsonObject root = JsonParser.parseString(report.json("24h")).getAsJsonObject();
 
-		assertEquals(1, root.getAsJsonArray("groups").size());
-		assertEquals("fee", root.getAsJsonArray("groups").get(0).getAsJsonObject().get("key").getAsString());
-		JsonObject series = root.getAsJsonObject("series");
-		assertFalse(series.has("shop"));
-		assertFalse(series.has("server"));
-		assertFalse(series.has("expense"));
-		assertFalse(series.has("other"));
+		JsonObject groups = new JsonObject();
+		root.getAsJsonArray("groups").forEach(e -> {
+			JsonObject g = e.getAsJsonObject();
+			groups.add(g.get("key").getAsString(), g);
+		});
+		JsonObject shop = groups.getAsJsonObject("shop");
+		assertEquals(4.0, shop.get("inflow").getAsDouble(), 1e-9);
+		assertEquals(1.0, shop.get("outflow").getAsDouble(), 1e-9);
+		assertEquals(3.0, shop.get("net").getAsDouble(), 1e-9);
 	}
 
 	@Test
@@ -189,6 +195,5 @@ class IncomeReportTest {
 		JsonObject root = JsonParser.parseString(report.json("24h")).getAsJsonObject();
 		assertEquals(0.0, root.getAsJsonObject("summary").get("inflow").getAsDouble(), 1e-9);
 		assertEquals(0, root.getAsJsonArray("t").size());
-		assertEquals(0, root.getAsJsonArray("groups").size());
 	}
 }

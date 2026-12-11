@@ -28,9 +28,7 @@ import java.util.function.LongSupplier;
 
 /**
  * Server income report: reads {@code ledger.jsonl} and groups every movement
- * that touches {@code SYSTEM} into fee / shop / server-sale / expense / other.
- * A category with no movement in the selected range is left out of the JSON and
- * CSV, so the dashboard lists only the ones the server actually used.
+ * that touches {@code SYSTEM} into fee / shop / expense / other.
  *
  * <p>Sign convention: money <em>into</em> SYSTEM is positive, money
  * <em>out of</em> SYSTEM is negative, so the report's net equals the economy's
@@ -91,7 +89,6 @@ public final class IncomeReport {
 		Map<String, Group> groups = new LinkedHashMap<>();
 		groups.put("fee", new Group("fee", "ค่าธรรมเนียม (ทุกประเภท)"));
 		groups.put("shop", new Group("shop", "ยอดขายร้านเซิร์ฟเวอร์"));
-		groups.put("server", new Group("server", "ยอดขายของเซิร์ฟเวอร์"));
 		groups.put("expense", new Group("expense", "รายจ่าย (รับซื้อ)"));
 		groups.put("other", new Group("other", "อื่น ๆ"));
 
@@ -129,9 +126,6 @@ public final class IncomeReport {
 			inflow += g.inflow;
 			outflow += g.outflow;
 			tx += g.count;
-			// Categories with no movement in this range are not listed: the dashboard's
-			// "แยกตามหมวด" table shows only the categories the server actually used.
-			if (g.count == 0) continue;
 			JsonObject o = new JsonObject();
 			o.addProperty("key", g.key);
 			o.addProperty("label", g.label);
@@ -166,7 +160,6 @@ public final class IncomeReport {
 		root.add("net", net);
 		JsonObject seriesObj = new JsonObject();
 		for (Map.Entry<String, TreeMap<Long, long[]>> e : series.entrySet()) {
-			if (groups.get(e.getKey()).count == 0) continue;
 			JsonArray arr = new JsonArray();
 			for (Long b : total.keySet()) {
 				long[] v = e.getValue().get(b);
@@ -199,7 +192,6 @@ public final class IncomeReport {
 		Map<String, String> labels = new LinkedHashMap<>();
 		labels.put("fee", "ค่าธรรมเนียม (ทุกประเภท)");
 		labels.put("shop", "ยอดขายร้านเซิร์ฟเวอร์");
-		labels.put("server", "ยอดขายของเซิร์ฟเวอร์");
 		labels.put("expense", "รายจ่าย (รับซื้อ)");
 		labels.put("other", "อื่น ๆ");
 
@@ -501,8 +493,10 @@ public final class IncomeReport {
 		String base = baseReason(reason);
 		return switch (base) {
 			case "auction.fee", "market.fee" -> "fee";
-			case "shop.buy" -> "shop";
-			case "auction.server_sale", "market.server_sale" -> "server";
+			// The in-game server shop / warehouse credits SYSTEM as "warehouse.buy"
+			// (older rows used "shop.buy"); a failed purchase refunds as
+			// "warehouse.buy.refund" and nets against the same category.
+			case "shop.buy", "warehouse.buy", "warehouse.buy.refund" -> "shop";
 			case "shop.sell", "admin.give", "signup" -> "expense";
 			default -> "other";
 		};
