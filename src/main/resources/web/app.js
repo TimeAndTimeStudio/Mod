@@ -366,6 +366,11 @@
       w.href = withToken("/api/warehouse.csv?" + warehouseQuery());
       w.setAttribute("download", "timesmp-warehouse.csv");
     }
+    var ord = $("export-orders");
+    if (ord) {
+      ord.href = withToken("/api/orders.csv?" + ordersQuery());
+      ord.setAttribute("download", "timesmp-orders.csv");
+    }
     var inc = $("export-income");
     if (inc) {
       inc.href = withToken("/api/income.csv?range=" + encodeURIComponent(incomeRange));
@@ -675,6 +680,52 @@
         '<td class="muted-cell">' + esc(r.lastT ? fmtDateTime(r.lastT) : "-") + '</td>' +
         '</tr>';
     }).join("") : '<tr><td colspan="7" class="muted-cell">ยังไม่มีของในคลัง</td></tr>');
+  }
+
+  /* ---------------- orders ---------------- */
+
+  function ordersQuery() {
+    var parts = [];
+    var player = $("orders-player") ? $("orders-player").value.trim() : "";
+    var status = $("orders-status") ? $("orders-status").value : "";
+    var range = $("orders-range") ? $("orders-range").value : "";
+    if (player) parts.push("player=" + encodeURIComponent(player));
+    if (status) parts.push("status=" + encodeURIComponent(status));
+    if (range) parts.push("range=" + encodeURIComponent(range));
+    return parts.join("&");
+  }
+
+  function fetchOrders() {
+    fetch(withToken("/api/orders?" + ordersQuery()), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(renderOrders)
+      .catch(function () {
+        setHTML("orders-body", '<tr><td colspan="9" class="muted-cell">โหลดกระดานออเดอร์ไม่ได้</td></tr>');
+      });
+  }
+
+  function renderOrders(d) {
+    var counts = d.counts || {};
+    setText("o-total", d.total == null ? "-" : d.total);
+    setText("o-total-sub", "ใบ");
+    setText("o-open", counts.OPEN == null ? "-" : counts.OPEN);
+    setText("o-filled", counts.FILLED == null ? "-" : counts.FILLED);
+    var closed = (counts.CANCELLED || 0) + (counts.EXPIRED || 0);
+    setText("o-closed", closed);
+    var rows = d.orders || [];
+    setHTML("orders-body", rows.length ? rows.map(function (o) {
+      return '<tr>' +
+        '<td class="muted-cell" title="' + esc(o.id) + '">' + esc(o.id) + '</td>' +
+        '<td class="item" title="' + esc(o.itemId) + '">' + esc(shortName(o.item || o.itemId)) + '</td>' +
+        '<td class="num">' + esc(o.count) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(o.price, d.currency)) + '</td>' +
+        '<td class="num">' + esc(fmtMoney(o.total, d.currency)) + '</td>' +
+        '<td>' + esc(o.buyer || "-") + '</td>' +
+        '<td class="muted-cell">' + esc(o.filler || "-") + '</td>' +
+        '<td class="muted-cell">' + esc(o.status || "-") + '</td>' +
+        '<td class="muted-cell">' + (o.expiresAt ? esc(fmtDateTime(o.expiresAt)) : "-") + '</td>' +
+        '</tr>';
+    }).join("") : '<tr><td colspan="9" class="muted-cell">ยังไม่มีออเดอร์</td></tr>');
   }
 
   /* ---------------- modrinth mod updates ---------------- */
@@ -1512,6 +1563,17 @@
     if (e.key === "Enter") { updateExports(); fetchWarehouse(); }
   });
 
+  var ordersApply = $("orders-apply");
+  if (ordersApply) ordersApply.addEventListener("click", function () { updateExports(); fetchOrders(); });
+  var ordersPlayer = $("orders-player");
+  if (ordersPlayer) ordersPlayer.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { updateExports(); fetchOrders(); }
+  });
+  var ordersStatus = $("orders-status");
+  if (ordersStatus) ordersStatus.addEventListener("change", function () { updateExports(); fetchOrders(); });
+  var ordersRange = $("orders-range");
+  if (ordersRange) ordersRange.addEventListener("change", function () { updateExports(); fetchOrders(); });
+
   var incomeRanges = $("income-ranges");
   if (incomeRanges) {
     incomeRanges.addEventListener("click", function (e) {
@@ -1590,6 +1652,7 @@
     { id: "economy", href: "economy.html", label: "เศรษฐกิจ" },
     { id: "fees", href: "fees.html", label: "ค่าธรรมเนียม" },
     { id: "market", href: "market.html", label: "ร้านค้าเซิร์ฟเวอร์" },
+    { id: "orders", href: "orders.html", label: "กระดานออเดอร์" },
     { id: "integrations", href: "integrations.html", label: "Discord & ม็อด" },
     { id: "about", href: "about.html", label: "เกี่ยวกับ" }
   ];
@@ -1644,6 +1707,9 @@
     } else if (PAGE === "market") {
       fetchWarehouse();
       setInterval(fetchWarehouse, 60000);
+    } else if (PAGE === "orders") {
+      fetchOrders();
+      setInterval(fetchOrders, 60000);
     } else if (PAGE === "integrations") {
       fetchDiscord();
       fetchMods();

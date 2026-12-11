@@ -145,6 +145,36 @@ public final class DiscordCommands {
 		pay.add("options", payOptions);
 		commands.add(pay);
 
+		JsonObject orders = new JsonObject();
+		orders.addProperty("name", "orders");
+		orders.addProperty("description", "ดูกระดานออเดอร์ของเซิร์ฟเวอร์ (อ่านอย่างเดียว ลง/ส่งของต้องทําในเกม)");
+		JsonArray ordersOptions = new JsonArray();
+		JsonObject ordersList = new JsonObject();
+		ordersList.addProperty("type", 1); // SUB_COMMAND
+		ordersList.addProperty("name", "list");
+		ordersList.addProperty("description", "ออเดอร์ที่เปิดอยู่ (สูงสุด 10 ใบ)");
+		ordersOptions.add(ordersList);
+		JsonObject ordersMine = new JsonObject();
+		ordersMine.addProperty("type", 1);
+		ordersMine.addProperty("name", "mine");
+		ordersMine.addProperty("description", "ออเดอร์ของบัญชีที่ผูกไว้");
+		ordersOptions.add(ordersMine);
+		JsonObject ordersId = new JsonObject();
+		ordersId.addProperty("type", 1);
+		ordersId.addProperty("name", "id");
+		ordersId.addProperty("description", "ดูออเดอร์ตามรหัส");
+		JsonArray ordersIdOpts = new JsonArray();
+		JsonObject ordersIdArg = new JsonObject();
+		ordersIdArg.addProperty("type", 3); // STRING
+		ordersIdArg.addProperty("name", "id");
+		ordersIdArg.addProperty("description", "รหัสออเดอร์ เช่น or_xxxxx");
+		ordersIdArg.addProperty("required", true);
+		ordersIdOpts.add(ordersIdArg);
+		ordersId.add("options", ordersIdOpts);
+		ordersOptions.add(ordersId);
+		orders.add("options", ordersOptions);
+		commands.add(orders);
+
 		JsonObject help = new JsonObject();
 		help.addProperty("name", "help");
 		help.addProperty("description", "คู่มือคําสั่งทั้งหมด ทั้งใน Discord และในเกม");

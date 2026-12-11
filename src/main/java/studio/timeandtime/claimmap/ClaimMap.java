@@ -83,6 +83,14 @@ public class ClaimMap implements ModInitializer {
 		return auctions;
 	}
 
+	public OrderManager orders() {
+		return orders;
+	}
+
+	public PriceService prices() {
+		return prices;
+	}
+
 	public TeleportManager teleports() {
 		return teleports;
 	}
@@ -185,6 +193,7 @@ public class ClaimMap implements ModInitializer {
 	private MailboxManager mailbox;
 	private ShopManager shop;
 	private AuctionManager auctions;
+	private OrderManager orders;
 	private PlayerMarket playerMarket;
 	private ConsignmentManager consignments;
 	private PlayerItemStore playerItems;
@@ -247,6 +256,8 @@ public class ClaimMap implements ModInitializer {
 		auctions = new AuctionManager(config.dataDir(), config, economy, mailbox, System::currentTimeMillis);
 		auctions.load();
 		auctions.validateEscrow();
+		orders = new OrderManager(config.dataDir(), config, economy, mailbox, System::currentTimeMillis);
+		orders.load();
 		consignments = new ConsignmentManager(config.dataDir(), System::currentTimeMillis);
 		consignments.load();
 		auctions.attachConsignments(consignments);
@@ -257,6 +268,7 @@ public class ClaimMap implements ModInitializer {
 		salesTracker = new SalesTracker(config.dataDir(), System::currentTimeMillis, config.statusSalesMaxScan);
 		discordBridge = new DiscordBridge(config, accounts, economy, salesTracker);
 		discordBridge.register();
+		orders.attachAlert(discordBridge::sendAlert);
 		purchasesTracker = new PurchaseTracker(config.dataDir(), System::currentTimeMillis);
 		shop = new ShopManager(config, economy, mailbox, prices, System::currentTimeMillis);
 		shop.attachAuctions(auctions);
@@ -373,6 +385,7 @@ public class ClaimMap implements ModInitializer {
 			if (worldManager != null) worldManager.tick();
 			if (groundItemCleaner != null) groundItemCleaner.tick(srv);
 			if (heldPriceTicker != null) heldPriceTicker.tick(srv);
+			if (orders != null) orders.closeExpired(System.currentTimeMillis());
 			if (staticAntiCheat != null) staticAntiCheat.tick(srv);
 			if (staticPlaytime != null) staticPlaytime.tick(srv);
 			dynamicDistance.tick(srv);
@@ -419,7 +432,7 @@ public class ClaimMap implements ModInitializer {
 		worldManager.attachTeleports(teleports);
 
 		new ClaimCommands(regions, links, accounts, config, economy, authGate, shop, mailbox, auctions, prices,
-				admin, teleports, homeManager, worldManager, playerMarket, salesTracker).register();
+				admin, teleports, homeManager, worldManager, playerMarket, salesTracker, orders).register();
 		new AuctionTicker(auctions, playerMarket, noticeDelivery).register();
 		noticeDelivery.register();
 		protection.register();
@@ -448,7 +461,8 @@ public class ClaimMap implements ModInitializer {
 				modrinthUpdater, modUpdateService,
 				new studio.timeandtime.claimmap.status.PlayerLedgerReport(
 						config.dataDir(), config, System::currentTimeMillis,
-						u -> accounts.nameOf(u).orElse(null)));
+						u -> accounts.nameOf(u).orElse(null)),
+				new studio.timeandtime.claimmap.status.OrdersReport(orders, config, System::currentTimeMillis));
 
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			this.server = server;

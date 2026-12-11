@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Time SMP - กระดานออเดอร์</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="orders">
+<div class="wrap">
+
+<header class="topbar" id="topbar"></header>
+  <section class="block anchor" id="orders">
+    <div class="block-head"><h2>กระดานออเดอร์</h2><span class="muted">ผู้เล่นประกาศว่าต้องการไอเท็มอะไร จำนวนเท่าไร ราคาเท่าไร — เงินถูกกันไว้ตั้งแต่ลงออเดอร์ (ลง/ส่งของทําในเกมผ่าน /order)</span></div>
+    <div class="panel">
+      <div class="sales-top">
+        <div class="sales-filters">
+          <input id="orders-player" type="search" placeholder="กรองตามชื่อผู้ลง" autocomplete="off">
+          <select id="orders-status">
+            <option value="">ทุกสถานะ</option>
+            <option value="OPEN">OPEN (เปิดอยู่)</option>
+            <option value="FILLED">FILLED (สําเร็จ)</option>
+            <option value="CANCELLED">CANCELLED (ยกเลิก)</option>
+            <option value="EXPIRED">EXPIRED (หมดอายุ)</option>
+          </select>
+          <select id="orders-range">
+            <option value="">ทุกช่วงเวลา</option>
+            <option value="24h">24 ชั่วโมง</option>
+            <option value="7d">7 วัน</option>
+            <option value="30d">30 วัน</option>
+          </select>
+          <button type="button" class="btn" id="orders-apply">กรอง</button>
+          <a class="btn" id="export-orders" download>Export CSV</a>
+        </div>
+      </div>
+      <div class="sales-kpis">
+        <div class="sales-kpi"><span>ออเดอร์ที่แสดง</span><b id="o-total">-</b><small id="o-total-sub">&nbsp;</small></div>
+        <div class="sales-kpi"><span>เปิดอยู่</span><b id="o-open">-</b><small>OPEN</small></div>
+        <div class="sales-kpi"><span>สําเร็จ</span><b id="o-filled">-</b><small>FILLED</small></div>
+        <div class="sales-kpi"><span>ยกเลิก/หมดอายุ</span><b id="o-closed">-</b><small>CANCELLED + EXPIRED</small></div>
+      </div>
+      <div class="tbl-wrap" style="max-height:520px">
+        <table class="tbl" id="orders-table">
+          <thead><tr><th>รหัส</th><th>ไอเท็ม</th><th class="num">จํานวน</th><th class="num">ราคา/ชิ้น</th><th class="num">รวมทั้งสิ้น</th><th>ผู้ลง</th><th>ผู้ส่ง</th><th>สถานะ</th><th>หมดอายุ</th></tr></thead>
+          <tbody id="orders-body"><tr><td colspan="9" class="muted-cell">Waiting for data...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="note">
+        ออเดอร์คือ "ความต้องการซื้อ" ที่ผู้เล่นตั้งไว้ ระบบจะ<strong>กันเงิน</strong> (ราคา/ชิ้น × จำนวน) ไว้ทันทีที่ลงออเดอร์
+        ผู้เล่นคนอื่นที่ถือไอเท็มนั้นส่งของได้ในเกม แล้วของจะถูกส่งเข้ากล่องจดหมายของผู้ลง (<code>/mail</code>) อัตโนมัติ
+        <br>ออเดอร์ที่ไม่มีคนส่งภายในกําหนดจะหมดอายุและคืนเงินให้ผู้ลงอัตโนมัติ — เงินไม่หาย
+        <br>หน้านี้เป็นแบบอ่านอย่างเดียว ลงออเดอร์/ส่งของต้องทําในเกมด้วย <code>/order</code> หรือกดปุ่ม <code>[ออเดอร์]</code> ในหน้า <code>/price</code>
+      </div>
+    </div>
+  </section>
+
+<div class="foot">Time SMP status dashboard &middot; orders are read-only &middot; served by the mod's Java HttpServer</div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

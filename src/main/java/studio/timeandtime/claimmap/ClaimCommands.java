@@ -58,6 +58,7 @@ public final class ClaimCommands {
 	private final HomeManager homeManager;
 	private final studio.timeandtime.claimmap.world.WorldManager worldManager;
 	private final PlayerMarket playerMarket;
+	private final OrderManager orders;
 	private final SalesTracker salesTracker;
 	private final Map<UUID, SellAllPlan> sellAllPlans = new HashMap<>();
 
@@ -100,6 +101,15 @@ public final class ClaimCommands {
 			AuctionManager auctions, PriceService prices, AdminService admin, TeleportManager teleports,
 			HomeManager homeManager, studio.timeandtime.claimmap.world.WorldManager worldManager,
 			PlayerMarket playerMarket, SalesTracker salesTracker) {
+		this(regions, links, accounts, config, economy, authGate, shop, mailbox, auctions, prices, admin, teleports,
+				homeManager, worldManager, playerMarket, salesTracker, null);
+	}
+
+	public ClaimCommands(RegionManager regions, LinkManager links, AccountManager accounts, ClaimMapConfig config,
+			EconomyManager economy, AuthGate authGate, ShopManager shop, MailboxManager mailbox,
+			AuctionManager auctions, PriceService prices, AdminService admin, TeleportManager teleports,
+			HomeManager homeManager, studio.timeandtime.claimmap.world.WorldManager worldManager,
+			PlayerMarket playerMarket, SalesTracker salesTracker, OrderManager orders) {
 		this.regions = regions;
 		this.links = links;
 		this.accounts = accounts;
@@ -116,6 +126,7 @@ public final class ClaimCommands {
 		this.worldManager = worldManager;
 		this.playerMarket = playerMarket;
 		this.salesTracker = salesTracker;
+		this.orders = orders;
 	}
 
 	public void register() {			CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> {
@@ -239,6 +250,16 @@ public final class ClaimCommands {
 
 			dispatcher.register(Commands.literal("price").requires(src -> src.getPlayer() != null)
 					.executes(ctx -> runPriceDefault(ctx.getSource())));
+
+			dispatcher.register(Commands.literal("order").requires(src -> src.getPlayer() != null)
+					.executes(ctx -> runOrderGui(ctx.getSource()))
+					.then(Commands.literal("list").executes(ctx -> runOrderList(ctx.getSource())))
+					.then(Commands.literal("create")
+							.executes(ctx -> runOrderGui(ctx.getSource())))
+					.then(Commands.literal("cancel")
+							.then(Commands.argument("id", StringArgumentType.word())
+									.executes(ctx -> runOrderCancel(ctx.getSource(),
+											StringArgumentType.getString(ctx, "id"))))));
 
 			dispatcher.register(Commands.literal("eco")
 					.requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
@@ -1007,6 +1028,62 @@ public final class ClaimCommands {
 			PriceGui.open(player, prices, shop, ws, config.currencyName, 0, 0);
 		}
 		return 1;
+	}
+
+	private int runOrderGui(CommandSourceStack src) {
+		ServerPlayer player = src.getPlayer();
+		if (player == null) return 0;
+		if (orders == null) {
+			player.sendSystemMessage(Component.literal("§cระบบออเดอร์ยังไม่พร้อมใช้งาน"));
+			return 0;
+		}
+		ItemStack stack = player.getMainHandItem();
+		if (stack != null && !stack.isEmpty()) {
+			OrderGui.startCreateFromHeld(player);
+		} else {
+			OrderGui.open(player, 0);
+		}
+		return 1;
+	}
+
+	private int runOrderList(CommandSourceStack src) {
+		ServerPlayer player = src.getPlayer();
+		if (player == null) return 0;
+		if (orders == null) {
+			player.sendSystemMessage(Component.literal("§cระบบออเดอร์ยังไม่พร้อมใช้งาน"));
+			return 0;
+		}
+		List<OrderManager.Order> open = orders.openOrders();
+		if (open.isEmpty()) {
+			player.sendSystemMessage(Component.literal("§eยังไม่มีออเดอร์เปิดอยู่ — ถือของในมือแล้วพิมพ์ §b/order §eเพื่อลงออเดอร์ใหม่"));
+			return 1;
+		}
+		player.sendSystemMessage(Component.literal("§6=== ออเดอร์เปิดอยู่ (" + open.size() + " ใบ) ==="));
+		int shown = 0;
+		for (OrderManager.Order o : open) {
+			if (shown++ >= 15) {
+				player.sendSystemMessage(Component.literal("§7... และอีก " + (open.size() - 15) + " ใบ — เปิดดูทั้งหมดด้วย /order"));
+				break;
+			}
+			player.sendSystemMessage(Component.literal("§f" + o.id + " §7| §f" + o.label + " §7x" + o.count
+					+ " §7| §6" + Money.format(o.price) + " §7/ชิ้น | รวม §6" + Money.format(o.total())
+					+ " §7| ผู้ลง §f" + o.buyerName));
+		}
+		return 1;
+	}
+
+	private int runOrderCancel(CommandSourceStack src, String id) {
+		ServerPlayer player = src.getPlayer();
+		if (player == null) return 0;
+		if (orders == null) {
+			player.sendSystemMessage(Component.literal("§cระบบออเดอร์ยังไม่พร้อมใช้งาน"));
+			return 0;
+		}
+		OrderManager.Result r = orders.cancel(player.getUUID(), false, id);
+		player.sendSystemMessage(Component.literal(r == OrderManager.Result.OK
+				? "§aยกเลิกออเดอร์ " + id + " แล้ว — คืนเงินที่กันไว้เข้ากระเป๋า"
+				: "§cยกเลิกไม่สำเร็จ: " + r));
+		return r == OrderManager.Result.OK ? 1 : 0;
 	}
 
 	private int runClaimMapGui(CommandSourceStack src) {

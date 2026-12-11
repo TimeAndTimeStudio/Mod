@@ -296,6 +296,17 @@ public final class PriceGui {
 		);
 		container.setItem(15, ahBtn);
 
+		ItemStack orderBtn = GuiButtons.button(
+				GuiButtons.CART,
+				Component.literal("§d[ออเดอร์] อยากได้ไอเท็มนี้"),
+				List.of(
+						Component.literal("§7ลงออเดอร์ว่าต้องการไอเท็มนี้ จำนวนเท่าไร"),
+						Component.literal("§7ระบบจะ§cกันเงิน§7ไว้ แล้วรอผู้เล่นคนอื่นส่งของให้"),
+						Component.literal("§e[คลิก] เปิดหน้าลงออเดอร์ (ตั้งค่าเริ่มต้นให้แล้ว)")
+				)
+		);
+		container.setItem(17, orderBtn);
+
 		ItemStack back = GuiButtons.button(
 				GuiButtons.BACK,
 				Component.literal("§e< กลับไปยังรายการราคาทั้งหมด"),
@@ -315,6 +326,8 @@ public final class PriceGui {
 						if (server != null) {
 							server.getCommands().performPrefixedCommand(sp.createCommandSourceStack(), "sell");
 						}
+					} else if (slotIndex == 17) {
+						OrderGui.openCreate(sp, validId, 1, sellPrice);
 					} else if (slotIndex == 22) {
 						open(sp, prices, shop, warehouseShop, currency, returnPage, returnCategory);
 					}

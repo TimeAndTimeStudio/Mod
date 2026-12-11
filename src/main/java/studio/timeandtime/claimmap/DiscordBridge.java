@@ -562,6 +562,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			case "skin" -> handleSkin(event, data);
 			case "m" -> handleMoney(event, data);
 			case "pay" -> handlePay(event, data);
+			case "orders" -> handleOrders(event, data);
 			case "uploadimage" -> handleUploadImage(event, data);
 			case "myimages" -> handleMyImages(event);
 			case "deleteimage" -> handleDeleteImage(event, data);
@@ -825,6 +826,70 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 				}
 			}
 		});
+	}
+
+	private void handleOrders(JsonObject event, JsonObject data) {
+		ClaimMap cm = ClaimMap.instance();
+		OrderManager mgr = cm == null ? null : cm.orders();
+		if (mgr == null || mgr.isDisabled()) {
+			respondEphemeral(event, "ระบบออเดอร์ยังไม่พร้อมใช้งาน");
+			return;
+		}
+		String sub = DiscordCommands.subcommand(data);
+		final String linked = linkedPlayer(event);
+		final String requestedId = DiscordCommands.stringOption(data, "id").trim();
+		defer(event, true);
+		MinecraftServer server = ClaimMap.getServer();
+		if (server == null) {
+			editOriginal(event, "เซิร์ฟเวอร์ยังไม่พร้อม", null);
+			return;
+		}
+		server.execute(() -> {
+			String currency = config.currencyName;
+			if ("id".equals(sub)) {
+				OrderManager.Order o = mgr.find(requestedId);
+				if (o == null) {
+					editOriginal(event, "ไม่พบออเดอร์รหัส `" + requestedId + "`", null);
+					return;
+				}
+				editOriginal(event, renderOrders("ออเดอร์ " + o.id, List.of(o), currency), null);
+				return;
+			}
+			if ("mine".equals(sub)) {
+				if (linked == null || linked.isBlank()) {
+					editOriginal(event, "บัญชีนี้ยังไม่ได้ผูกกับชื่อในเกม ให้แอดมินเพิ่มใน `discordPlayerLinks`", null);
+					return;
+				}
+				Optional<UUID> uuid = accounts.anyUuidOf(linked);
+				if (uuid.isEmpty()) {
+					editOriginal(event, "ไม่พบบัญชีในเกมของ **" + linked + "**", null);
+					return;
+				}
+				editOriginal(event, renderOrders("ออเดอร์ของ " + linked, mgr.byBuyer(uuid.get().toString()), currency), null);
+				return;
+			}
+			editOriginal(event, renderOrders("ออเดอร์ที่เปิดอยู่", mgr.openOrders(), currency), null);
+		});
+	}
+
+	/** Read-only text render of at most 10 orders for a Discord reply. */
+	private static String renderOrders(String title, List<OrderManager.Order> orders, String currency) {
+		StringBuilder out = new StringBuilder();
+		out.append("**").append(title).append("** (").append(orders.size()).append(" ใบ)\n");
+		int shown = 0;
+		for (OrderManager.Order o : orders) {
+			if (shown++ >= 10) {
+				out.append("… และอีก ").append(orders.size() - 10).append(" ใบ\n");
+				break;
+			}
+			out.append("• `").append(o.id).append("` **").append(o.label).append("** x").append(o.count)
+					.append(" — ").append(Money.format(o.price)).append(' ').append(currency)
+					.append("/ชิ้น (รวม ").append(Money.format(o.total())).append(") · ผู้ลง ").append(o.buyerName)
+					.append(" · สถานะ ").append(o.status).append('\n');
+		}
+		if (orders.isEmpty()) out.append("_(ว่าง)_\n");
+		out.append("อ่านอย่างเดียว — ลงออเดอร์/ส่งของทําในเกมด้วย `/order`");
+		return out.toString();
 	}
 
 	private void handleMyImages(JsonObject event) {
@@ -1163,6 +1228,13 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 					• `/skin upload <ไฟล์ PNG> [steve|alex]` — เปลี่ยนสกินด้วยการแนบไฟล์ (ไม่ต้องมีลิงก์)
 					• `/skin url <ลิงก์ PNG> [steve|alex]` — เปลี่ยนสกินจากลิงก์ (ต้องมี role ที่อนุญาต)
 					• `/skin whoami` — ดูชื่อในเกมที่ผูกกับบัญชีนี้"""};
+			case "orders" -> new String[]{"/orders", """
+					ดูกระดานออเดอร์ของเซิร์ฟเวอร์ (อ่านอย่างเดียว)
+					• `/orders list` — ออเดอร์ที่เปิดอยู่ (สูงสุด 10 ใบ)
+					• `/orders mine` — ออเดอร์ของบัญชีที่ผูกไว้
+					• `/orders id <รหัส>` — ดูออเดอร์ตามรหัส
+					ตัวอย่าง: `/orders id or_abc123`
+					ลงออเดอร์/ส่งของต้องทําในเกมด้วย `/order`"""};
 			case "help" -> new String[]{"/help", "คู่มือคําสั่งทั้งหมด หรือ `/help <คําสั่ง>` เพื่อดูรายละเอียด"};
 			default -> null;
 		};
@@ -1177,6 +1249,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		out.append("• `/time [world]` — เวลาในเกมและเวลาจริงของแต่ละโลก\n");
 		out.append("• `/m` — ยอดเงินในเกมของบัญชีที่ผูกไว้\n");
 		out.append("• `/pay <ผู้เล่น> <จํานวน>` — โอนเงินในเกมให้ผู้เล่นคนอื่นจากบัญชีที่ผูกไว้\n");
+		out.append("• `/orders [list|mine|id <รหัส>]` — ดูกระดานออเดอร์ (อ่านอย่างเดียว)\n");
 		out.append("• `/skin url <ลิงก์ PNG> [steve|alex]` — เปลี่ยนสกินจากลิงก์\n");
 		out.append("• `/skin whoami` — ดูชื่อในเกมที่ผูกกับบัญชีนี้\n");
 		out.append("• `/help [คําสั่ง]` — คู่มือนี้\n\n");

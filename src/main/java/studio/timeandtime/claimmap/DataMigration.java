@@ -35,6 +35,7 @@ public final class DataMigration {
 			"mailbox.json",
 			"shop-usage.json",
 			"auctions.json",
+			"orders.json",
 			"player-market.json",
 			"consignments.json",
 			"positions.json",

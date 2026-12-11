@@ -42,6 +42,7 @@ public final class StatusHttpServer {
 	private final WriteAuth writeAuth;
 	private final IncomeReport income;
 	private final PlayerLedgerReport ledger;
+	private final OrdersReport orders;
 	private final ModrinthUpdater modrinth;
 	private final ModUpdateService modUpdate;
 	private final byte[] css;
@@ -76,6 +77,12 @@ public final class StatusHttpServer {
 	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
 	                        MarketWebApi market, AuditLog audit, IncomeReport income, ModrinthUpdater modrinth,
 	                        ModUpdateService modUpdate, PlayerLedgerReport ledger) {
+		this(config, collector, history, market, audit, income, modrinth, modUpdate, ledger, null);
+	}
+
+	public StatusHttpServer(ClaimMapConfig config, StatusCollector collector, StatusHistoryStore history,
+	                        MarketWebApi market, AuditLog audit, IncomeReport income, ModrinthUpdater modrinth,
+	                        ModUpdateService modUpdate, PlayerLedgerReport ledger, OrdersReport orders) {
 		this.config = config;
 		this.collector = collector;
 		this.history = history;
@@ -83,6 +90,7 @@ public final class StatusHttpServer {
 		this.audit = audit;
 		this.income = income;
 		this.ledger = ledger;
+		this.orders = orders;
 		this.modrinth = modrinth;
 		this.modUpdate = modUpdate;
 		this.writeAuth = new WriteAuth(config, System::currentTimeMillis);
@@ -92,6 +100,7 @@ public final class StatusHttpServer {
 		pages.put("economy", loadAsset("economy.html", 0));
 		pages.put("fees", loadAsset("fees.html", 0));
 		pages.put("market", loadAsset("market.html", 0));
+		pages.put("orders", loadAsset("orders.html", 0));
 		pages.put("integrations", loadAsset("integrations.html", 0));
 		pages.put("about", loadAsset("about.html", 0));
 	}
@@ -188,6 +197,7 @@ public final class StatusHttpServer {
 				case "/economy", "/economy.html" -> send(exchange, 200, HTML, page("economy"));
 				case "/fees", "/fees.html" -> send(exchange, 200, HTML, page("fees"));
 				case "/market", "/market.html" -> send(exchange, 200, HTML, page("market"));
+				case "/orders", "/orders.html" -> send(exchange, 200, HTML, page("orders"));
 				case "/integrations", "/integrations.html" -> send(exchange, 200, HTML, page("integrations"));
 				case "/about", "/about.html" -> send(exchange, 200, HTML, page("about"));
 				case "/api/status" -> send(exchange, 200, JSON, collector.statusJson());
@@ -419,6 +429,20 @@ public final class StatusHttpServer {
 							market.purchasesCsv(query));
 				}
 				case "/api/discord" -> send(exchange, 200, JSON, discordJson());
+				case "/api/orders" -> {
+					if (orders == null) {
+						send(exchange, 503, TEXT, "orders api disabled");
+						break;
+					}
+					send(exchange, 200, JSON, orders.json(query(exchange)));
+				}
+				case "/api/orders.csv" -> {
+					if (orders == null) {
+						send(exchange, 503, TEXT, "orders api disabled");
+						break;
+					}
+					sendCsv(exchange, "timesmp-orders.csv", orders.csv(query(exchange)));
+				}
 				case "/healthz" -> send(exchange, 200, TEXT, "ok");
 				default -> send(exchange, 404, TEXT, "not found");
 			}
@@ -539,7 +563,8 @@ public final class StatusHttpServer {
 				|| path.equals("/api/mods/updates")
 				|| path.equals("/api/discord")
 				|| path.equals("/api/weather") || path.equals("/api/weather.csv")
-				|| path.equals("/api/warehouse") || path.equals("/api/warehouse.csv");
+				|| path.equals("/api/warehouse") || path.equals("/api/warehouse.csv")
+				|| path.equals("/api/orders") || path.equals("/api/orders.csv");
 	}
 
 	private static String writeAction(String path) {

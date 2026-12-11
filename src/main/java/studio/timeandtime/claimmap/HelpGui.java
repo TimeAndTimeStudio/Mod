@@ -34,7 +34,7 @@ public final class HelpGui {
 
 	private static final List<String> NAMES = List.of(
 			"help", "wo", "main",
-			"pay", "price", "sell", "buy", "ah",
+			"pay", "price", "sell", "buy", "ah", "order",
 			"map", "claim", "home", "sethome", "delhome",
 			"mail", "tpa", "sb", "skin",
 			"worlds", "twhite", "timesmp");
@@ -100,6 +100,11 @@ public final class HelpGui {
 					"ตลาดประมูลไอเท็มและโฉนดที่ดินระหว่างผู้เล่น — แข่งราคา ไม่มีซื้อทันที",
 					"ลงประมูลฟรี; ขายได้หักค่าธรรมเนียม 5%", "ไม่มี", "/ah sell 100 24",
 					List.of("mail", "claim"));
+			case "order" -> new CommandInfo("order", "เศรษฐกิจ",
+					List.of("/order", "/order list", "/order cancel <รหัส>"),
+					"ลงออเดอร์ว่าต้องการของอะไร จำนวนเท่าไร ราคาเท่าไร — ระบบกันเงินไว้ให้",
+					"กันเงิน price × count ไว้จนมีคนส่งของ (ไม่โดนหักถ้าไม่มีคนส่ง)", "ไม่มี",
+					"/order (ถือของในมือ)", List.of("ah", "mail", "price"));
 			case "map" -> new CommandInfo("map", "ที่ดิน & บ้าน",
 					List.of("/map", "/claim"),
 					"เปิดแผนที่เรดาร์เพื่อดูและซื้อ/จัดการที่ดินรอบตัว",
