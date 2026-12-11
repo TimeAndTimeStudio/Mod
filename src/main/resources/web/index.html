@@ -58,6 +58,16 @@
       <div class="kpi-value" id="s-uptime">-</div>
       <div class="kpi-sub">since restart</div>
     </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">View dist</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 5v2M12 17v2M5 12h2M17 12h2"/></svg></span></div>
+      <div class="kpi-value text" id="s-view">-</div>
+      <div class="kpi-sub">chunks &middot; auto-scaled</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-head"><span class="kpi-label">Sim dist</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/></svg></span></div>
+      <div class="kpi-value text" id="s-sim">-</div>
+      <div class="kpi-sub">chunks &middot; auto-scaled</div>
+    </div>
   </section>
   <section class="block">
     <div class="block-head"><h2>Worlds</h2><span class="muted" id="world-total"></span></div>
@@ -159,6 +169,27 @@
       </div>
     </div>
     <div class="note">บันทึกข้อมูลทุก 1 นาที เก็บย้อนหลัง 30 วัน และ<b>แสดงข้อมูลเดิมต่อเนื่องแม้รีสตาร์ทเซิร์ฟเวอร์</b> (อ่านจากไฟล์บนดิสก์ ไม่ได้อยู่ในหน่วยความจำ) ช่วงที่เซิร์ฟเวอร์ปิดจะเห็นเป็นช่องว่าง — วางเมาส์บนกราฟเพื่อดูค่าตรงจุด และปุ่ม Export CSV จะดาวน์โหลดชุดข้อมูลเดียวกับกราฟ (รวมค่าไฟและอุณหภูมิ)</div>
+  </section>
+  <section class="block">
+    <div class="block-head"><h2>Dynamic distance</h2>
+      <div class="head-actions">
+        <div class="seg" id="distance-ranges">
+          <button data-range="1h">1h</button>
+          <button data-range="6h">6h</button>
+          <button data-range="24h">24h</button>
+          <button data-range="7d">7d</button>
+          <button data-range="30d" class="active">30d</button>
+        </div>
+        <a class="btn accent" id="export-distance" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+          Export CSV
+        </a>
+      </div>
+    </div>
+    <div class="charts">
+      <div class="chart wide"><h3>View &amp; Simulation distance (chunks)</h3><canvas class="chart-canvas" id="c-distance"></canvas></div>
+    </div>
+    <div class="note">ระยะที่เซิร์ฟเวอร์ส่งและจำลองชิ้น (chunk) ให้ผู้เล่น — ระบบจะ<b>ลดอัตโนมัติเมื่อ MSPT สูง</b> และ<b>เพิ่มกลับเมื่อเซิร์ฟว่าง</b> (view 4–12, sim 3–4) ช่วงที่ยังไม่มีการบันทึกค่าจะเห็นเป็นช่องว่าง ไม่ใช่ศูนย์</div>
   </section>
   <section class="block">
     <div class="block-head"><h2>Host</h2><span class="muted">machine running the server</span></div>

@@ -76,6 +76,8 @@ public final class StatusHistoryStore {
 			line.addProperty("tps", server.tps());
 			line.addProperty("mspt", server.mspt());
 			line.addProperty("msptP95", server.msptP95());
+			line.addProperty("viewDistance", server.viewDistance());
+			line.addProperty("simulationDistance", server.simulationDistance());
 			line.addProperty("playersOnline", server.playersOnline());
 			line.addProperty("heapUsedMb", server.heapUsedMb());
 			line.addProperty("heapCommittedMb", server.heapCommittedMb());
@@ -293,6 +295,82 @@ public final class StatusHistoryStore {
 				sb.append(',').append(chunks == null ? 0 : Math.round(chunks / a.worldCount(label)));
 				sb.append(',').append(entities == null ? 0 : Math.round(entities / a.worldCount(label)));
 			}
+			sb.append("\r\n");
+		}
+		return sb.toString();
+	}
+
+	/**
+	 * JSON for {@code /api/distance?range=30d}: view-distance and
+	 * simulation-distance as the dynamic manager moved them, averaged per bucket.
+	 * A bucket with no sample (server off, or a time before the metric was
+	 * recorded) emits null so the chart breaks the line instead of bridging it.
+	 */
+	public String distanceJson(String range, Integer requestedStepSec) {
+		long now = System.currentTimeMillis();
+		long rangeMs = rangeMs(range);
+		int step = requestedStepSec == null ? defaultStep(rangeMs) : clampStep(requestedStepSec);
+		List<Sample> samples = read(now - rangeMs);
+
+		long bucketMs = step * 1000L;
+		TreeMap<Long, Aggregate> buckets = new TreeMap<>();
+		for (Sample s : samples) {
+			buckets.computeIfAbsent((s.ts / bucketMs) * bucketMs, k -> new Aggregate()).add(s);
+		}
+
+		JsonArray ts = new JsonArray();
+		JsonArray view = new JsonArray();
+		JsonArray sim = new JsonArray();
+		for (long key : fullBuckets(buckets, bucketMs)) {
+			ts.add(key);
+			Aggregate a = buckets.get(key);
+			if (a == null || a.distKnown == 0) {
+				view.add(JsonNull.INSTANCE);
+				sim.add(JsonNull.INSTANCE);
+				continue;
+			}
+			view.add(round2(a.viewDistance / a.distKnown));
+			sim.add(round2(a.simulationDistance / a.distKnown));
+		}
+
+		JsonObject root = new JsonObject();
+		root.addProperty("range", range);
+		root.addProperty("stepSec", step);
+		root.add("t", ts);
+		root.add("viewDistance", view);
+		root.add("simulationDistance", sim);
+		return root.toString();
+	}
+
+	/**
+	 * CSV for {@code /api/distance.csv?range=30d}: the same buckets the chart
+	 * draws. An empty bucket (server off, or the metric not recorded yet) is a
+	 * blank row, matching the broken line on the chart.
+	 */
+	public String distanceCsv(String range, Integer requestedStepSec) {
+		long now = System.currentTimeMillis();
+		long rangeMs = rangeMs(range);
+		int step = requestedStepSec == null ? defaultStep(rangeMs) : clampStep(requestedStepSec);
+		List<Sample> samples = read(now - rangeMs);
+
+		long bucketMs = step * 1000L;
+		TreeMap<Long, Aggregate> buckets = new TreeMap<>();
+		for (Sample s : samples) {
+			buckets.computeIfAbsent((s.ts / bucketMs) * bucketMs, k -> new Aggregate()).add(s);
+		}
+
+		StringBuilder sb = new StringBuilder(1024);
+		sb.append("time_iso,unix_ms,view_distance,simulation_distance\r\n");
+		for (long ts : fullBuckets(buckets, bucketMs)) {
+			sb.append(ISO_TIME.format(Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault())));
+			sb.append(',').append(ts);
+			Aggregate a = buckets.get(ts);
+			if (a == null || a.distKnown == 0) {
+				sb.append(",,\r\n");
+				continue;
+			}
+			sb.append(',').append(fmt(round2(a.viewDistance / a.distKnown)));
+			sb.append(',').append(fmt(round2(a.simulationDistance / a.distKnown)));
 			sb.append("\r\n");
 		}
 		return sb.toString();
@@ -657,6 +735,10 @@ public final class StatusHistoryStore {
 			s.tps = number(o, "tps");
 			s.mspt = number(o, "mspt");
 			s.msptP95 = number(o, "msptP95");
+			// Absent before the dynamic-distance chart existed: keep it unknown
+			// (NaN) so the series shows a gap instead of a misleading zero.
+			s.viewDistance = o.has("viewDistance") ? number(o, "viewDistance") : Double.NaN;
+			s.simulationDistance = o.has("simulationDistance") ? number(o, "simulationDistance") : Double.NaN;
 			s.online = number(o, "playersOnline");
 			s.heap = number(o, "heapUsedMb");
 			s.heapCommitted = number(o, "heapCommittedMb");
@@ -800,6 +882,8 @@ public final class StatusHistoryStore {
 		double tps;
 		double mspt;
 		double msptP95;
+		double viewDistance;
+		double simulationDistance;
 		double online;
 		double heap;
 		double heapCommitted;
@@ -857,6 +941,9 @@ public final class StatusHistoryStore {
 		double tps;
 		double mspt;
 		double msptP95;
+		double viewDistance;
+		double simulationDistance;
+		int distKnown;
 		double online;
 		double heap;
 		double heapCommitted;
@@ -894,6 +981,11 @@ public final class StatusHistoryStore {
 			tps += s.tps;
 			mspt += s.mspt;
 			msptP95 += s.msptP95;
+			if (!Double.isNaN(s.viewDistance)) {
+				viewDistance += s.viewDistance;
+				simulationDistance += s.simulationDistance;
+				distKnown++;
+			}
 			online += s.online;
 			heap += s.heap;
 			heapCommitted += s.heapCommitted;

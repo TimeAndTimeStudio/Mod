@@ -16,6 +16,8 @@
   var chartItemsSig = "";
   var historyData = null;
   var lastStatus = null;
+  var distanceRange = "30d";
+  var distanceData = null;
 
   var LEVEL_COLORS = {
     Idle: "#3ddc97", Light: "#8fe0c0", Normal: "#5b8cff",
@@ -141,6 +143,8 @@
       ? "server paused (empty)"
       : "system CPU " + fmtNum(host.systemCpuPercent, 1) + "%");
     setText("s-uptime", fmtDur(s.uptimeSec));
+    setText("s-view", s.viewDistance == null ? "-" : String(s.viewDistance));
+    setText("s-sim", s.simulationDistance == null ? "-" : String(s.simulationDistance));
     setText("updated", (paused ? "Paused · " : "Updated ")
       + new Date(d.ts).toLocaleTimeString());
 
@@ -314,11 +318,37 @@
       .catch(function () { historyData = null; drawAll(); });
   }
 
+  function fetchDistance() {
+    fetch(withToken("/api/distance?range=" + encodeURIComponent(distanceRange)), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (d) { distanceData = d; drawDistance(); })
+      .catch(function () { distanceData = null; drawDistance(); });
+  }
+
+  function drawDistance() {
+    var canvas = $("c-distance");
+    if (!canvas) return;
+    var d = distanceData;
+    if (!d || !d.t || !d.t.length) {
+      drawChart(canvas, [], [], { empty: "ยังไม่มีประวัติ view/sim distance" });
+      return;
+    }
+    drawChart(canvas, d.t, [
+      { name: "View distance", color: "#5b8cff", values: d.viewDistance || [] },
+      { name: "Simulation distance", color: "#3ddc97", values: d.simulationDistance || [] }
+    ], { min: 0, max: 12 });
+  }
+
   function updateExports() {
     var h = $("export-history");
     if (h) {
       h.href = withToken("/api/history.csv?range=" + encodeURIComponent(range));
       h.setAttribute("download", "timesmp-history-" + range + ".csv");
+    }
+    var dist = $("export-distance");
+    if (dist) {
+      dist.href = withToken("/api/distance.csv?range=" + encodeURIComponent(distanceRange));
+      dist.setAttribute("download", "timesmp-distance-" + distanceRange + ".csv");
     }
     var ph = $("export-players-history");
     if (ph) {
@@ -1095,6 +1125,7 @@
   function drawAll() {
     drawCharts();
     drawSparks();
+    drawDistance();
     drawSalesCharts();
     if (ledgerData) drawBalanceChart(ledgerData);
   }
@@ -1477,7 +1508,21 @@
     });
   }
 
-  ["c-tps", "c-mspt", "c-cpu", "c-syscpu", "c-mem", "c-power", "c-worlds", "c-weather"].forEach(function (id) {
+  var distanceRanges = $("distance-ranges");
+  if (distanceRanges) {
+    distanceRanges.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-range]");
+      if (!btn) return;
+      distanceRange = btn.getAttribute("data-range");
+      Array.prototype.forEach.call(this.querySelectorAll("button"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      updateExports();
+      fetchDistance();
+    });
+  }
+
+  ["c-tps", "c-mspt", "c-cpu", "c-syscpu", "c-mem", "c-power", "c-worlds", "c-weather", "c-distance"].forEach(function (id) {
     attachHover($(id));
   });
   ["c-price", "c-shop", "c-volume", "c-mult", "c-income", "c-fees", "c-balance"].forEach(function (id) {
@@ -1698,10 +1743,12 @@
       fetchPower();
       fetchHistory();
       fetchWeather();
+      fetchDistance();
       setInterval(fetchStatus, REFRESH_MS);
       setInterval(fetchPower, 60000);
       setInterval(fetchHistory, 60000);
       setInterval(fetchWeather, 60000);
+      setInterval(fetchDistance, 60000);
     } else if (PAGE === "economy") {
       fetchLedger();
       fetchSales();

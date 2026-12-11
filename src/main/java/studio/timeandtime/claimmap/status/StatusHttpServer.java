@@ -232,6 +232,17 @@ public final class StatusHttpServer {
 					sendCsv(exchange, "timesmp-history-" + range + ".csv",
 							history.historyCsv(range, parseStep(query.get("step"))));
 				}
+				case "/api/distance" -> {
+					Map<String, String> query = query(exchange);
+					send(exchange, 200, JSON,
+							history.distanceJson(safeRange(query.get("range")), parseStep(query.get("step"))));
+				}
+				case "/api/distance.csv" -> {
+					Map<String, String> query = query(exchange);
+					String range = safeRange(query.get("range"));
+					sendCsv(exchange, "timesmp-distance-" + range + ".csv",
+							history.distanceCsv(range, parseStep(query.get("step"))));
+				}
 				case "/api/players-history.csv" -> {
 					Map<String, String> query = query(exchange);
 					String range = safeRange(query.get("range"));

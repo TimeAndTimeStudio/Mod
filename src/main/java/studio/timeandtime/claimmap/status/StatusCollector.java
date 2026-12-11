@@ -149,12 +149,31 @@ public final class StatusCollector {
 		}
 	}
 
+	/** Current view-distance, or 0 when the player list is not ready yet. */
+	private static int viewDistance(MinecraftServer srv) {
+		try {
+			return srv.getPlayerList() == null ? 0 : srv.getPlayerList().getViewDistance();
+		} catch (RuntimeException e) {
+			return 0;
+		}
+	}
+
+	/** Current simulation-distance, or 0 when the player list is not ready yet. */
+	private static int simulationDistance(MinecraftServer srv) {
+		try {
+			return srv.getPlayerList() == null ? 0 : srv.getPlayerList().getSimulationDistance();
+		} catch (RuntimeException e) {
+			return 0;
+		}
+	}
+
 	private static StatusSnapshot rebuild(StatusSnapshot cur, long uptimeSec, boolean paused, long now) {
 		StatusSnapshot.ServerInfo old = cur.server();
 		StatusSnapshot.ServerInfo info = new StatusSnapshot.ServerInfo(
 				uptimeSec, old.tps(), old.mspt(), old.msptP95(), old.playersOnline(),
 				old.heapUsedMb(), old.heapCommittedMb(), old.heapMaxMb(), old.nonHeapMb(),
-				old.rssMb(), old.cpuPercent(), old.gcCount(), old.gcTimeMs(), paused);
+				old.rssMb(), old.cpuPercent(), old.gcCount(), old.gcTimeMs(),
+				old.viewDistance(), old.simulationDistance(), paused);
 		return new StatusSnapshot(now, info, cur.host(), cur.power(),
 				cur.threads(), cur.processes(), cur.worlds(), cur.players());
 	}
@@ -348,6 +367,8 @@ public final class StatusCollector {
 				round2(hostMetrics.processCpuPercent()),
 				gcCount,
 				gcTime,
+				viewDistance(srv),
+				simulationDistance(srv),
 				pausedNow(srv, now));
 
 		StatusSnapshot.HostInfo host = new StatusSnapshot.HostInfo(

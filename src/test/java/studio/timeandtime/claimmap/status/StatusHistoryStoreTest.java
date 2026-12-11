@@ -19,7 +19,7 @@ class StatusHistoryStoreTest {
 
 	private static StatusSnapshot snapshot(long ts) {
 		StatusSnapshot.ServerInfo server = new StatusSnapshot.ServerInfo(
-				3600, 19.98, 8.4, 12.6, 1, 1500, 2048, 4096, 220, 3100, 42.5, 7, 123, false);
+				3600, 19.98, 8.4, 12.6, 1, 1500, 2048, 4096, 220, 3100, 42.5, 7, 123, 8, 4, false);
 		StatusSnapshot.HostInfo host = new StatusSnapshot.HostInfo(
 				"Test CPU", 4, "Linux", "25", 17.5, 0.8, 0.7, 0.6, 43.0,
 				4200, 8192, 15.5, 108.5, 90000);
@@ -53,6 +53,30 @@ class StatusHistoryStoreTest {
 		assertTrue(row.contains("42.5"), "process cpu not stored: " + row);
 		assertTrue(row.contains("0.85"), "psu efficiency not stored: " + row);
 		assertTrue(row.contains("188"), "world chunks not stored: " + row);
+	}
+
+	@Test
+	void distanceCsvStoresViewAndSimulationDistance() {
+		StatusHistoryStore store = new StatusHistoryStore(tmp, 30, 60);
+		store.append(snapshot(System.currentTimeMillis()));
+
+		String csv = store.distanceCsv("30d", null);
+		String header = csv.lines().findFirst().orElse("");
+		assertTrue(header.contains("view_distance"), "missing view_distance column: " + header);
+		assertTrue(header.contains("simulation_distance"), "missing simulation_distance column: " + header);
+		String row = csv.lines().skip(1).findFirst().orElse("");
+		assertTrue(row.contains(",8,4"), "distances not stored: " + row);
+	}
+
+	@Test
+	void distanceJsonKeepsTheSeriesAndGapsUnknownSamples() {
+		StatusHistoryStore store = new StatusHistoryStore(tmp, 30, 60);
+		store.append(snapshot(System.currentTimeMillis()));
+
+		String json = store.distanceJson("30d", null);
+		assertTrue(json.contains("\"viewDistance\""), "missing view series: " + json);
+		assertTrue(json.contains("\"simulationDistance\""), "missing sim series: " + json);
+		assertTrue(json.contains("8"), "value not stored: " + json);
 	}
 
 	@Test

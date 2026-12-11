@@ -31,6 +31,10 @@ public record StatusSnapshot(
 			double cpuPercent,
 			long gcCount,
 			long gcTimeMs,
+			/** Current server view-distance (chunk radius sent to clients). */
+			int viewDistance,
+			/** Current server simulation-distance (chunk radius ticked). */
+			int simulationDistance,
 			/** True while the server tick is paused because it has no players. */
 			boolean paused
 	) {

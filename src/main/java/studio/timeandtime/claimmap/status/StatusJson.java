@@ -31,6 +31,8 @@ public final class StatusJson {
 		server.addProperty("cpuPercent", info.cpuPercent());
 		server.addProperty("gcCount", info.gcCount());
 		server.addProperty("gcTimeMs", info.gcTimeMs());
+		server.addProperty("viewDistance", info.viewDistance());
+		server.addProperty("simulationDistance", info.simulationDistance());
 		server.addProperty("paused", info.paused());
 		root.add("server", server);
 
