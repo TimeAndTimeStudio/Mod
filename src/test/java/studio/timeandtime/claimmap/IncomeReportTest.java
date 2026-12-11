@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -102,6 +103,25 @@ class IncomeReportTest {
 	}
 
 	@Test
+	void unusedCategoriesAreOmitted(@TempDir Path tmp) throws Exception {
+		Path ledger = tmp.resolve("ledger.jsonl");
+		// Only a fee movement: the dashboard should list "fee" alone and leave out the
+		// shop / server-sale / expense / other categories that had no movement.
+		line(ledger, NOW - 60_000L, "P:a", "SYSTEM", 500, "auction.fee:au_1");
+
+		IncomeReport report = new IncomeReport(tmp, config(), () -> NOW, () -> 0L);
+		JsonObject root = JsonParser.parseString(report.json("24h")).getAsJsonObject();
+
+		assertEquals(1, root.getAsJsonArray("groups").size());
+		assertEquals("fee", root.getAsJsonArray("groups").get(0).getAsJsonObject().get("key").getAsString());
+		JsonObject series = root.getAsJsonObject("series");
+		assertFalse(series.has("shop"));
+		assertFalse(series.has("server"));
+		assertFalse(series.has("expense"));
+		assertFalse(series.has("other"));
+	}
+
+	@Test
 	void csvContainsLabeledBuckets(@TempDir Path tmp) throws Exception {
 		Path ledger = tmp.resolve("ledger.jsonl");
 		line(ledger, NOW - 60_000L, "P:a", "SYSTEM", 500, "auction.fee:au_1");
@@ -169,5 +189,6 @@ class IncomeReportTest {
 		JsonObject root = JsonParser.parseString(report.json("24h")).getAsJsonObject();
 		assertEquals(0.0, root.getAsJsonObject("summary").get("inflow").getAsDouble(), 1e-9);
 		assertEquals(0, root.getAsJsonArray("t").size());
+		assertEquals(0, root.getAsJsonArray("groups").size());
 	}
 }

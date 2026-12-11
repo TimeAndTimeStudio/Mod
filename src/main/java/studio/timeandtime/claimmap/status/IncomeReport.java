@@ -29,6 +29,8 @@ import java.util.function.LongSupplier;
 /**
  * Server income report: reads {@code ledger.jsonl} and groups every movement
  * that touches {@code SYSTEM} into fee / shop / server-sale / expense / other.
+ * A category with no movement in the selected range is left out of the JSON and
+ * CSV, so the dashboard lists only the ones the server actually used.
  *
  * <p>Sign convention: money <em>into</em> SYSTEM is positive, money
  * <em>out of</em> SYSTEM is negative, so the report's net equals the economy's
@@ -127,6 +129,9 @@ public final class IncomeReport {
 			inflow += g.inflow;
 			outflow += g.outflow;
 			tx += g.count;
+			// Categories with no movement in this range are not listed: the dashboard's
+			// "แยกตามหมวด" table shows only the categories the server actually used.
+			if (g.count == 0) continue;
 			JsonObject o = new JsonObject();
 			o.addProperty("key", g.key);
 			o.addProperty("label", g.label);
@@ -161,6 +166,7 @@ public final class IncomeReport {
 		root.add("net", net);
 		JsonObject seriesObj = new JsonObject();
 		for (Map.Entry<String, TreeMap<Long, long[]>> e : series.entrySet()) {
+			if (groups.get(e.getKey()).count == 0) continue;
 			JsonArray arr = new JsonArray();
 			for (Long b : total.keySet()) {
 				long[] v = e.getValue().get(b);
