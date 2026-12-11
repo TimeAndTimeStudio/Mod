@@ -407,52 +407,6 @@ public final class ShopManager {
 		}
 	}
 
-	/** Sells items taken from one resolved source (claim chest, ender, inventory). */
-	public SellOutcome sellFromSource(UUID uuid, ItemSources.Source source, int qty, String ref) {
-		if (source == null) return new SellOutcome(Result.NOT_ENOUGH_ITEMS, 0, 0, economy.balance(uuid));
-		String itemId = ItemCodecs.idOf(source.get());
-		if (itemId.isEmpty() || !ItemRegistryAdapter.exists(itemId)) {
-			return new SellOutcome(Result.INVALID_ITEM, 0, 0, economy.balance(uuid));
-		}
-		if (qty < 1 || qty > cfg.shopMaxQtyPerTx) {
-			return new SellOutcome(Result.INVALID_QTY, 0, 0, economy.balance(uuid));
-		}
-		synchronized (Market.LOCK) {
-			if (isDisabled()) return new SellOutcome(Result.DISABLED, 0, 0, economy.balance(uuid));
-			if (economy.isFrozen(uuid)) return new SellOutcome(Result.FROZEN, 0, 0, economy.balance(uuid));
-			if (prices.isBlocked(itemId)) return new SellOutcome(Result.BLOCKED, 0, 0, economy.balance(uuid));
-			if (prices.sellPrice(itemId).isEmpty()) {
-				return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
-			}
-			ItemStack before = source.get().copy();
-			if (before.isEmpty() || before.getCount() < qty) {
-				return new SellOutcome(Result.NOT_ENOUGH_ITEMS, 0, 0, economy.balance(uuid));
-			}
-			ItemStack part = before.copyWithCount(qty);
-			long total = sellValue(part);
-			if (total < 1) return new SellOutcome(Result.NO_PRICE, 0, 0, economy.balance(uuid));
-			if (economy.balance(uuid) > EconomyManager.MAX_BALANCE - total) {
-				return new SellOutcome(Result.OVERFLOW, 0, 0, economy.balance(uuid));
-			}
-			ItemStack rest = before.copy();
-			rest.setCount(before.getCount() - qty);
-			source.set(rest.isEmpty() ? ItemStack.EMPTY : rest);
-			TxResult credit = economy.deposit(uuid, total, "shop.sell:" + itemId, ref);
-			if (credit != TxResult.OK) {
-				source.set(before);
-				return new SellOutcome(credit == TxResult.FROZEN ? Result.FROZEN : Result.IO_ERROR, 0, 0,
-						economy.balance(uuid));
-			}
-			prices.recordSale(itemId, qty);
-			SalesTracker st = salesTracker;
-			if (st != null) {
-				st.record(uuid, playerName(uuid), itemId, itemId, qty, total, Math.max(1L, total / qty), "inventory");
-			}
-			depositToWarehouse(part, "inventory", playerName(uuid), null);
-			return new SellOutcome(Result.OK, qty, total, economy.balance(uuid));
-		}
-	}
-
 	public record BulkSellOutcome(int soldCount, long totalEarned, int returnedCount, long balance) {
 	}
 

@@ -60,7 +60,7 @@ class PlayerItemStoreTest {
 	}
 
 	@Test
-	void carriedRefreshKeepsContainerRowsButReplacesInventory() {
+	void carriedRefreshReplacesTheCacheWithCarriedRowsOnly() {
 		PlayerItemStore store = new PlayerItemStore(dir.resolve("player-items"));
 		UUID uuid = UUID.randomUUID();
 		store.record(uuid, "Alex", "online", List.of(
@@ -68,9 +68,11 @@ class PlayerItemStoreTest {
 				entry("container|minecraft:overworld|1|2|3|0", "Chest (1, 2, 3)",
 						"minecraft:diamond", 3, "container", 0, 1, 2, 3)));
 
-		PlayerItemStore.Snapshot merged = store.mergeCarried(uuid, "Alex", List.of());
+		PlayerItemStore.Snapshot merged = store.mergeCarried(uuid, "Alex", List.of(
+				entry("inv|0", "กระเป๋า", "minecraft:stone", 7, "inventory", 0, 0, 64, 0)));
 		assertEquals(1, merged.items().size());
-		assertEquals("container", merged.items().get(0).container());
-		assertFalse(merged.items().stream().anyMatch(e -> e.ref().startsWith("inv|")));
+		assertEquals("inventory", merged.items().get(0).container());
+		assertEquals(7, merged.items().get(0).count());
+		assertFalse(merged.items().stream().anyMatch(e -> e.ref().startsWith("container|")));
 	}
 }

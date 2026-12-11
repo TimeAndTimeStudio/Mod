@@ -142,7 +142,7 @@ public final class ServerWarehouse {
 	 * non-plain items, or {@code null}/blank for plain items.
 	 *
 	 * <p>Package-private on purpose: the warehouse is fed only by player sales
-	 * ({@link ShopManager#sell}/{@link ShopManager#sellFromSource}), so the
+	 * ({@link ShopManager#sell}), so the
 	 * in-game warehouse shop can never offer items that nobody sold. There is
 	 * no admin/web endpoint that deposits stock.
 	 */

@@ -250,10 +250,36 @@ public final class ClaimCommands {
 					.executes(ctx -> runClaimHelp(ctx.getSource()))
 					.then(Commands.literal("add")
 							.then(Commands.argument("player", StringArgumentType.word())
+									.suggests((ctx, builder) -> {
+										MinecraftServer s = ctx.getSource().getServer();
+										if (s != null) {
+											String prefix = builder.getRemainingLowerCase();
+											for (String name : TWhiteCommand.whitelistNames(s)) {
+												if (prefix.isEmpty() || name.toLowerCase(java.util.Locale.ROOT)
+														.startsWith(prefix)) {
+													builder.suggest(name);
+												}
+											}
+										}
+										return builder.buildFuture();
+									})
 									.executes(ctx -> runClaimAddHere(ctx.getSource(),
 											StringArgumentType.getString(ctx, "player")))))
 					.then(Commands.literal("remove")
 							.then(Commands.argument("player", StringArgumentType.word())
+									.suggests((ctx, builder) -> {
+										MinecraftServer s = ctx.getSource().getServer();
+										if (s != null) {
+											String prefix = builder.getRemainingLowerCase();
+											for (String name : TWhiteCommand.whitelistNames(s)) {
+												if (prefix.isEmpty() || name.toLowerCase(java.util.Locale.ROOT)
+														.startsWith(prefix)) {
+													builder.suggest(name);
+												}
+											}
+										}
+										return builder.buildFuture();
+									})
 									.executes(ctx -> runClaimRemoveHere(ctx.getSource(),
 											StringArgumentType.getString(ctx, "player")))))
 					.then(Commands.literal("tp")
@@ -262,6 +288,19 @@ public final class ClaimCommands {
 											StringArgumentType.getString(ctx, "cellId")))))
 					.then(Commands.literal("tf")
 							.then(Commands.argument("player", StringArgumentType.word())
+									.suggests((ctx, builder) -> {
+										MinecraftServer s = ctx.getSource().getServer();
+										if (s != null) {
+											String prefix = builder.getRemainingLowerCase();
+											for (String name : TWhiteCommand.whitelistNames(s)) {
+												if (prefix.isEmpty() || name.toLowerCase(java.util.Locale.ROOT)
+														.startsWith(prefix)) {
+													builder.suggest(name);
+												}
+											}
+										}
+										return builder.buildFuture();
+									})
 									.executes(ctx -> runClaimTransferHere(ctx.getSource(),
 											StringArgumentType.getString(ctx, "player")))))
 					.then(Commands.literal("at")

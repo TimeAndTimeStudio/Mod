@@ -22,11 +22,11 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Per-player item cache stored as {@code player-items/<uuid>.json}.
  *
- * <p>Every row keeps the opaque source ref <em>and</em> the concrete location
- * (inventory/ender/container, slot, dimension and block coordinates) so a
- * later web sale or market listing can decrement the exact stack it showed.
- * The cache is only a projection: the live inventory or saved player data is
- * still authoritative and is re-resolved by {@link ItemSources}.
+ * <p>The cache only lists what the player carries (`inv|`/`ender|` rows): the
+ * inventory and the ender chest. Items in world containers are not listed —
+ * selling is from the player's own items only. The cache is only a projection:
+ * the live inventory is still authoritative and is re-read by
+ * {@link ItemSources}.
  */
 public final class PlayerItemStore {
 	private static final Gson GSON = new GsonBuilder().create();
@@ -86,18 +86,13 @@ public final class PlayerItemStore {
 	}
 
 	/**
-	 * Replaces only inventory/ender rows and keeps known container rows. Used by
-	 * the 5-second live tick: cheap, and it catches items used or picked up.
+	 * Replaces the cached rows with a carried scan (inventory/ender only). Used
+	 * by the 5-second live tick: cheap, and it catches items used or picked up.
+	 * Any stale container rows from older files are dropped here.
 	 */
 	public Snapshot mergeCarried(UUID uuid, String name, List<ItemSources.Entry> carried) {
 		if (uuid == null) throw new IllegalArgumentException("uuid");
-		Snapshot old = get(uuid).orElse(null);
 		List<ItemSources.Entry> merged = new ArrayList<>();
-		if (old != null) {
-			for (ItemSources.Entry e : old.items()) {
-				if (!isCarried(e)) merged.add(e);
-			}
-		}
 		for (ItemSources.Entry e : clean(carried)) {
 			if (isCarried(e)) merged.add(e);
 		}
