@@ -207,8 +207,9 @@ public final class Protection {
 
 	/**
 	 * Player-vs-player damage inside a claim follows that claim's own PvP flag.
-	 * Wilderness keeps the server-wide {@code pvp} setting. The owner toggles
-	 * the flag from the claim GUI; it applies to every claimed cell.
+	 * In the wilderness (no claim) damage is always allowed — there is no
+	 * server-wide PvP setting in this mod. The owner toggles the flag from the
+	 * claim GUI; it applies to every claimed cell.
 	 */
 	private boolean allowPvpDamage(LivingEntity entity, DamageSource source, float amount) {
 		if (!(entity instanceof ServerPlayer victim)) return true;
