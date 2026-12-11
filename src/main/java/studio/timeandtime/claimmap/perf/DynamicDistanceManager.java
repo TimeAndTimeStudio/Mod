@@ -4,12 +4,12 @@ import net.minecraft.server.MinecraftServer;
 import studio.timeandtime.claimmap.ClaimMap;
 
 /**
- * Dynamically adjusts server view-distance (5..10) and simulation-distance (3..5)
+ * Dynamically adjusts server view-distance (4..12) and simulation-distance (3..4)
  * based on rolling MSPT so the server stays at a steady 20 TPS as player count grows.
  */
 public final class DynamicDistanceManager {
 	private static final int MIN_VIEW = 4;
-	private static final int MAX_VIEW = 7;
+	private static final int MAX_VIEW = 12;
 	private static final int MIN_SIM = 3;
 	private static final int MAX_SIM = 4;
 
