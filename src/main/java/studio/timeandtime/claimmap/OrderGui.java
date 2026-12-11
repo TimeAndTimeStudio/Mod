@@ -27,7 +27,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Delivered goods are mailed to the poster, so an offline poster is fine.
  */
 public final class OrderGui {
-	private static final int PAGE_SIZE = 45;
+	private static final int PAGE_SIZE = 36;
+	/** First grid slot: row 2, so the header clock on row 1 is never overwritten. */
+	private static final int LIST_START = 9;
 	private static final int[] OPTIONS = {1, 5, 10, 16, 32, 64};
 	private static final int[] OPTION_SLOTS = {10, 11, 12, 13, 14, 15};
 	private static final long[] PRICE_STEPS = {-1000L, -100L, 100L, 1000L};
@@ -63,7 +65,7 @@ public final class OrderGui {
 
 		for (int i = start; i < end; i++) {
 			OrderManager.Order o = list.get(i);
-			int slot = i - start;
+			int slot = LIST_START + (i - start);
 			boolean own = o.buyer.equals(player.getUUID().toString());
 			int have = countInInventory(player, o.itemId);
 
@@ -113,8 +115,6 @@ public final class OrderGui {
 			container.setItem(51, GuiButtons.button(GuiButtons.NEXT,
 					Component.literal("§eหน้าถัดไป > (" + (curPage + 2) + "/" + maxPages + ")"), List.of()));
 		}
-		container.setItem(53, GuiButtons.button(GuiButtons.BACK,
-				Component.literal("§7[ปิด]"), List.of(Component.literal("§7กด Esc ก็ปิดได้"))));
 
 		// Inline confirmation bar for a selected delivery.
 		String selectedId = pending.get(player.getUUID());
@@ -135,8 +135,8 @@ public final class OrderGui {
 				6, true, container,
 				(slotIndex, button, clickedStack, sp) -> {
 					OrderManager mgr = orders;
-					if (slotIndex >= 0 && slotIndex < end - start) {
-						clickOrder(sp, mgr, list.get(start + slotIndex), curPage);
+					if (slotIndex >= LIST_START && slotIndex < LIST_START + (end - start)) {
+						clickOrder(sp, mgr, list.get(start + (slotIndex - LIST_START)), curPage);
 					} else if (slotIndex == 45 && curPage > 0) {
 						pending.remove(sp.getUUID());
 						open(sp, curPage - 1);
@@ -151,9 +151,6 @@ public final class OrderGui {
 					} else if (slotIndex == 50) {
 						pending.remove(sp.getUUID());
 						open(sp, curPage);
-					} else if (slotIndex == 53) {
-						pending.remove(sp.getUUID());
-						sp.closeContainer();
 					}
 				}, null);
 	}

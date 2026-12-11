@@ -104,6 +104,7 @@ public final class OrderManager {
 	private final LongSupplier now;
 	private final List<Order> orders = new ArrayList<>();
 	private volatile Consumer<String> alert;
+	private volatile MarketNotifier notifier;
 	private volatile boolean disabled;
 	private long lastPruneMs;
 	private int idCounter;
@@ -120,6 +121,11 @@ public final class OrderManager {
 	/** Receives short human-readable lines for the main Discord chat channel. */
 	public void attachAlert(Consumer<String> alert) {
 		this.alert = alert;
+	}
+
+	/** Receives per-player notices (the poster is told when an order is filled). */
+	public void attachNotifier(MarketNotifier notifier) {
+		this.notifier = notifier;
 	}
 
 	private void alert(String message) {
@@ -415,6 +421,10 @@ public final class OrderManager {
 			o.fillerName = fillerName;
 			o.filledAt = nowMs;
 			save();
+			MarketNotifier n = notifier;
+			if (n != null) {
+				n.orderFilled(o.buyer, o.itemId, o.label, o.count, o.total(), safe(fillerName), o.id);
+			}
 			alert("§a[ออเดอร์สำเร็จ] §f" + safe(fillerName) + " §7ส่ง §f" + safe(o.label) + " §7x" + o.count
 					+ " ให้ §f" + safe(o.buyerName) + " §7รับ §6" + Money.format(o.total()));
 			return Result.OK;

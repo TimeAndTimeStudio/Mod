@@ -258,6 +258,19 @@ public final class ClaimCommands {
 							.executes(ctx -> runOrderGui(ctx.getSource())))
 					.then(Commands.literal("cancel")
 							.then(Commands.argument("id", StringArgumentType.word())
+									.suggests((ctx, builder) -> {
+										ServerPlayer p = ctx.getSource().getPlayer();
+										if (p != null && orders != null) {
+											String prefix = builder.getRemainingLowerCase();
+											for (OrderManager.Order o : orders.byBuyer(p.getUUID().toString())) {
+												if (o.isOpen() && (prefix.isEmpty()
+														|| o.id.toLowerCase(java.util.Locale.ROOT).startsWith(prefix))) {
+													builder.suggest(o.id);
+												}
+											}
+										}
+										return builder.buildFuture();
+									})
 									.executes(ctx -> runOrderCancel(ctx.getSource(),
 											StringArgumentType.getString(ctx, "id"))))));
 

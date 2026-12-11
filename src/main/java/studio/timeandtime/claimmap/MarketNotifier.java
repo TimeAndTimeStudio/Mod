@@ -68,6 +68,13 @@ public final class MarketNotifier {
 		store.add(winnerUuid, "auction_won", itemId, label, count, amount, null, ref);
 	}
 
+	/** The poster is told their order was delivered (goods are in the mailbox). */
+	public void orderFilled(String buyerUuid, String itemId, String label, int count,
+	                        long amount, String fillerName, String ref) {
+		if (!cfg.chatNotifyMarket || buyerUuid == null) return;
+		store.add(buyerUuid, "order_filled", itemId, label, count, amount, fillerName, ref);
+	}
+
 	/** A server-owned fixed-price listing was bought (web activity feed). */
 	public void serverSale(String itemId, String label, int count, long amount,
 	                       String buyerName, String ref) {

@@ -287,6 +287,7 @@ public class ClaimMap implements ModInitializer {
 		noticeDelivery = new MarketNoticeDelivery(noticeStore, config);
 		auctions.attachNotifier(marketNotifier);
 		playerMarket.attachNotifier(marketNotifier);
+		orders.attachNotifier(marketNotifier);
 		auctions.attachPurchases(purchasesTracker);
 		playerMarket.attachPurchases(purchasesTracker);
 		admin = new AdminService(config, economy, accounts, links, prices, auctions, mailbox, shop, audit,

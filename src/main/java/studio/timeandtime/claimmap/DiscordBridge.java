@@ -208,7 +208,26 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 	public void sendAlert(String message) {
 		if (!config.discordEnabled || !"connected".equals(state)) return;
 		if (config.discordChatChannelId.isBlank() || message == null || message.isBlank()) return;
-		rest.sendMessage(config.discordChatChannelId, message);
+		rest.sendMessage(config.discordChatChannelId, stripLegacy(message));
+	}
+
+	/**
+	 * Removes Minecraft legacy formatting codes ({@code §}-prefixed) so a chat
+	 * string copied straight from the game reads cleanly in Discord instead of
+	 * showing raw {@code §d}/§7 markers.
+	 */
+	private static String stripLegacy(String text) {
+		if (text == null || text.indexOf('\u00a7') < 0) return text;
+		StringBuilder out = new StringBuilder(text.length());
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if (c == '\u00a7' && i + 1 < text.length()) {
+				i++;
+				continue;
+			}
+			out.append(c);
+		}
+		return out.toString();
 	}
 
 	private CompletableFuture<Webhook> ensureWebhook(String player) {
@@ -562,7 +581,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			case "skin" -> handleSkin(event, data);
 			case "m" -> handleMoney(event, data);
 			case "pay" -> handlePay(event, data);
-			case "orders" -> handleOrders(event, data);
+			case "order" -> handleOrders(event, data);
 			case "uploadimage" -> handleUploadImage(event, data);
 			case "myimages" -> handleMyImages(event);
 			case "deleteimage" -> handleDeleteImage(event, data);
@@ -573,12 +592,18 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 
 	/**
 	 * Answers a Discord autocomplete request (interaction type 4). Used by
-	 * {@code /pay} so the player option lists the whitelist names to pick from.
+	 * {@code /pay} so the player option lists the whitelist names, and by
+	 * {@code /order id} so the id option lists open order ids.
 	 */
 	private void handleAutocomplete(JsonObject event) {
 		JsonObject data = event.has("data") && event.get("data").isJsonObject()
 				? event.getAsJsonObject("data") : new JsonObject();
-		if (!"pay".equals(string(data, "name"))) {
+		String command = string(data, "name");
+		if ("order".equals(command)) {
+			autocompleteOrder(event, data);
+			return;
+		}
+		if (!"pay".equals(command)) {
 			respondAutocomplete(event, new JsonArray());
 			return;
 		}
@@ -601,6 +626,31 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 			}
 			respondAutocomplete(event, choices);
 		});
+	}
+
+	/** `/order id` autocomplete: lists the ids of currently OPEN orders. */
+	private void autocompleteOrder(JsonObject event, JsonObject data) {
+		String focused = focusedOptionValue(data, "id");
+		ClaimMap cm = ClaimMap.instance();
+		OrderManager mgr = cm == null ? null : cm.orders();
+		if (mgr == null || mgr.isDisabled()) {
+			respondAutocomplete(event, new JsonArray());
+			return;
+		}
+		String needle = focused == null ? "" : focused.toLowerCase(Locale.ROOT);
+		JsonArray choices = new JsonArray();
+		for (OrderManager.Order o : mgr.openOrders()) {
+			if (choices.size() >= 25) break; // Discord caps autocomplete at 25
+			if (!needle.isEmpty() && !o.id.toLowerCase(Locale.ROOT).startsWith(needle)) continue;
+			String label = o.label == null || o.label.isBlank() ? o.itemId : o.label;
+			String shown = o.id + " — " + label + " x" + o.count;
+			if (shown.length() > 100) shown = shown.substring(0, 100);
+			JsonObject choice = new JsonObject();
+			choice.addProperty("name", shown);
+			choice.addProperty("value", o.id);
+			choices.add(choice);
+		}
+		respondAutocomplete(event, choices);
 	}
 
 	/** Value currently typed into the focused option, or "" when unknown. */
@@ -1228,12 +1278,12 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 					• `/skin upload <ไฟล์ PNG> [steve|alex]` — เปลี่ยนสกินด้วยการแนบไฟล์ (ไม่ต้องมีลิงก์)
 					• `/skin url <ลิงก์ PNG> [steve|alex]` — เปลี่ยนสกินจากลิงก์ (ต้องมี role ที่อนุญาต)
 					• `/skin whoami` — ดูชื่อในเกมที่ผูกกับบัญชีนี้"""};
-			case "orders" -> new String[]{"/orders", """
+			case "order" -> new String[]{"/order", """
 					ดูกระดานออเดอร์ของเซิร์ฟเวอร์ (อ่านอย่างเดียว)
-					• `/orders list` — ออเดอร์ที่เปิดอยู่ (สูงสุด 10 ใบ)
-					• `/orders mine` — ออเดอร์ของบัญชีที่ผูกไว้
-					• `/orders id <รหัส>` — ดูออเดอร์ตามรหัส
-					ตัวอย่าง: `/orders id or_abc123`
+					• `/order list` — ออเดอร์ที่เปิดอยู่ (สูงสุด 10 ใบ)
+					• `/order mine` — ออเดอร์ของบัญชีที่ผูกไว้
+					• `/order id <รหัส>` — ดูออเดอร์ตามรหัส (พิมพ์แล้วกด TAB เลือกได้)
+					ตัวอย่าง: `/order id or_abc123`
 					ลงออเดอร์/ส่งของต้องทําในเกมด้วย `/order`"""};
 			case "help" -> new String[]{"/help", "คู่มือคําสั่งทั้งหมด หรือ `/help <คําสั่ง>` เพื่อดูรายละเอียด"};
 			default -> null;
@@ -1249,7 +1299,7 @@ public final class DiscordBridge implements DiscordGateway.Listener {
 		out.append("• `/time [world]` — เวลาในเกมและเวลาจริงของแต่ละโลก\n");
 		out.append("• `/m` — ยอดเงินในเกมของบัญชีที่ผูกไว้\n");
 		out.append("• `/pay <ผู้เล่น> <จํานวน>` — โอนเงินในเกมให้ผู้เล่นคนอื่นจากบัญชีที่ผูกไว้\n");
-		out.append("• `/orders [list|mine|id <รหัส>]` — ดูกระดานออเดอร์ (อ่านอย่างเดียว)\n");
+		out.append("• `/order [list|mine|id <รหัส>]` — ดูกระดานออเดอร์ (อ่านอย่างเดียว)\n");
 		out.append("• `/skin url <ลิงก์ PNG> [steve|alex]` — เปลี่ยนสกินจากลิงก์\n");
 		out.append("• `/skin whoami` — ดูชื่อในเกมที่ผูกกับบัญชีนี้\n");
 		out.append("• `/help [คําสั่ง]` — คู่มือนี้\n\n");

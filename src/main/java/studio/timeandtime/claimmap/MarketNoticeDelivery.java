@@ -83,6 +83,8 @@ public final class MarketNoticeDelivery {
 			case "auction_outbid" -> "§9• §fคุณถูกแซงราคา " + amountText + " §7(ตอนนี้ §6" + money + "§7)";
 			case "auction_sold" -> "§a• §fขาย " + amountText + " ได้ §a" + money + " §7(ผู้ซื้อ " + who + ")";
 			case "auction_won" -> "§6• §fคุณชนะประมูล " + amountText + " §7ที่ §6" + money;
+			case "order_filled" -> "§a• §f" + who + " ส่ง " + amountText
+					+ " ตามออเดอร์ของคุณแล้ว §7(อยู่ในกล่องรับของ, จ่ายไป §6" + money + "§7)";
 			case "server_bid" -> "§e• §f" + who + " ประมูล " + amountText + " §7ที่ §6" + money;
 			case "server_sale" -> "§a• §f" + who + " ซื้อ " + amountText + " §7→ §a+" + money;
 			default -> "§7• §f" + amountText + " §7" + money;

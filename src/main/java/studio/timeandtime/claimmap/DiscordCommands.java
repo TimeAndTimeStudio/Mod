@@ -146,7 +146,7 @@ public final class DiscordCommands {
 		commands.add(pay);
 
 		JsonObject orders = new JsonObject();
-		orders.addProperty("name", "orders");
+		orders.addProperty("name", "order");
 		orders.addProperty("description", "ดูกระดานออเดอร์ของเซิร์ฟเวอร์ (อ่านอย่างเดียว ลง/ส่งของต้องทําในเกม)");
 		JsonArray ordersOptions = new JsonArray();
 		JsonObject ordersList = new JsonObject();
@@ -167,8 +167,9 @@ public final class DiscordCommands {
 		JsonObject ordersIdArg = new JsonObject();
 		ordersIdArg.addProperty("type", 3); // STRING
 		ordersIdArg.addProperty("name", "id");
-		ordersIdArg.addProperty("description", "รหัสออเดอร์ เช่น or_xxxxx");
+		ordersIdArg.addProperty("description", "รหัสออเดอร์ เช่น or_xxxxx (พิมพ์แล้วกด TAB เลือกได้)");
 		ordersIdArg.addProperty("required", true);
+		ordersIdArg.addProperty("autocomplete", true);
 		ordersIdOpts.add(ordersIdArg);
 		ordersId.add("options", ordersIdOpts);
 		ordersOptions.add(ordersId);
