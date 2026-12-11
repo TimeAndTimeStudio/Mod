@@ -63,6 +63,10 @@ public final class TimeSmpHubScreen extends Screen {
 		addCmd(left, r5, bw, bh, "§dOrder", "order");
 		int mapW = (right + bw) - mid;
 		addCmd(mid, r5, mapW, bh, "§aMap", "map");
+
+		// Row 6: TPA — opens the vanilla /tpa flow (server lists the TWhite names).
+		int r6 = r5 + bh + gapY;
+		addCmd(left, r6, bw * 3 + gapX * 2, bh, "§5TPA", "tpa");
 	}
 
 	private void addCmd(int x, int y, int w, int h, String label, String command) {
