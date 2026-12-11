@@ -65,7 +65,7 @@ class StatusHistoryStoreTest {
 		assertTrue(header.contains("view_distance"), "missing view_distance column: " + header);
 		assertTrue(header.contains("simulation_distance"), "missing simulation_distance column: " + header);
 		String row = csv.lines().skip(1).findFirst().orElse("");
-		assertTrue(row.contains(",8,4"), "distances not stored: " + row);
+		assertTrue(row.endsWith(",8.0,4.0"), "distances not stored: " + row);
 	}
 
 	@Test
