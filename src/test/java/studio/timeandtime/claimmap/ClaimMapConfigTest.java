@@ -110,4 +110,25 @@ class ClaimMapConfigTest {
 		reloaded.load();
 		assertEquals(5, reloaded.statusWebWriteRatePerSec);
 	}
+
+	@Test
+	void enchantBonusDefaultsAndRoundTrips(@TempDir Path tmp) throws Exception {
+		Path file = tmp.resolve("timesmp.properties");
+		ClaimMapConfig c = new ClaimMapConfig(file);
+		c.load();
+		assertTrue(c.enchantSellBonusEnabled);
+		assertEquals(10, c.enchantSellBonusPercentPerLevel);
+		assertEquals(200, c.enchantSellBonusMaxPercent);
+
+		c.enchantSellBonusEnabled = false;
+		c.enchantSellBonusPercentPerLevel = 25;
+		c.enchantSellBonusMaxPercent = 500;
+		c.save();
+
+		ClaimMapConfig reloaded = new ClaimMapConfig(file);
+		reloaded.load();
+		assertFalse(reloaded.enchantSellBonusEnabled);
+		assertEquals(25, reloaded.enchantSellBonusPercentPerLevel);
+		assertEquals(500, reloaded.enchantSellBonusMaxPercent);
+	}
 }

@@ -82,15 +82,14 @@ public final class HeldItemPriceTicker {
 		if (action != null) ActionBar.sendPrice(player, action);
 	}
 
-	/** The overlay text for a single item (scaled by durability), or {@code null} when unpriced. */
+	/** The overlay text for a single item (durability + enchantments), or {@code null} when unpriced. */
 	private String lineFor(ItemStack stack, String itemId) {
 		if (itemId.isEmpty() || !ItemRegistryAdapter.exists(itemId) || prices.isBlocked(itemId)) {
 			return null;
 		}
-		float factor = ItemCodecs.durabilityFactor(stack);
-		long sell = PriceMath.scaleByDurability(shop.sellUnitPrice(itemId), factor);
+		long sell = shop.sellUnitPrice(stack);
 		int stock = warehouseShop == null ? 0 : warehouseShop.stockCount(itemId);
-		long warehouseUnit = warehouseShop == null || stock <= 0 ? 0L : warehouseShop.unitPrice(itemId, factor);
+		long warehouseUnit = warehouseShop == null || stock <= 0 ? 0L : warehouseShop.unitPriceFor(stack);
 		if (sell <= 0 && warehouseUnit <= 0) return null;
 		return format(ItemRegistryAdapter.label(itemId), sell, warehouseUnit, stock, config.currencyName);
 	}

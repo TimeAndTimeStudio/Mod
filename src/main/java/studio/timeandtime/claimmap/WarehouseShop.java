@@ -164,7 +164,21 @@ public final class WarehouseShop {
 		return PriceMath.scaleByDurability(unitPrice(itemId), durabilityFactor);
 	}
 
-	/** Price for one unit of a specific warehouse row, taking its durability into account. */
+	/**
+	 * Price for one unit of a whole stack: the warehouse price scaled by the
+	 * stack's remaining durability and its enchantment bonus. Used by the held-item
+	 * overlay, which has the real stack rather than a stored row.
+	 */
+	public synchronized long unitPriceFor(ItemStack stack) {
+		if (stack == null || stack.isEmpty()) return 0L;
+		long base = unitPrice(ItemCodecs.idOf(stack));
+		if (base < 1L) return 0L;
+		long scaled = PriceMath.scaleByDurability(base, ItemCodecs.durabilityFactor(stack));
+		if (scaled < 1L) return 0L;
+		return PriceMath.applyPercent(scaled, 100L + EnchantPricing.bonusPercent(stack, cfg));
+	}
+
+	/** Price for one unit of a specific warehouse row, taking its durability and enchantments into account. */
 	public synchronized long unitPrice(ServerWarehouse.Row row, RegistryAccess access) {
 		if (row == null) return 0L;
 		long base = unitPrice(row.itemId());
@@ -172,7 +186,14 @@ public final class WarehouseShop {
 		if (row.itemJson() == null || row.itemJson().isBlank() || access == null) return base;
 		var decoded = ItemCodecs.decode(ServerWarehouse.deliveryJson(row.itemId(), row.itemJson()), access);
 		if (decoded.isEmpty()) return base;
-		return PriceMath.scaleByDurability(base, ItemCodecs.durabilityFactor(decoded.get()));
+		long scaled = PriceMath.scaleByDurability(base, ItemCodecs.durabilityFactor(decoded.get()));
+		if (scaled < 1L) return 0L;
+		return PriceMath.applyPercent(scaled, 100L + EnchantPricing.bonusPercent(decoded.get(), cfg));
+	}
+
+	/** The enchantment bonus percent a row's price already includes (0 when none). */
+	public synchronized int enchantBonusPercent(ServerWarehouse.Row row, RegistryAccess access) {
+		return EnchantPricing.bonusPercent(row, access, cfg);
 	}
 
 	/** Total price for {@code qty} units, or {@link Long#MAX_VALUE} on overflow. */

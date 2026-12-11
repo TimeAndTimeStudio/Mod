@@ -80,4 +80,41 @@ class PriceMathTest {
 			assertTrue(price > sell, "sell=" + sell + " price=" + price + " surge=" + surge);
 		}
 	}
+
+	@Test
+	void enchantPointsSumLevelTimesAnvilCost() {
+		// Sharpness V (cost 1) + Mending (cost 8) = 5 + 8 = 13.
+		var levels = java.util.List.of(
+				new PriceMath.EnchantLevel(1, 5),
+				new PriceMath.EnchantLevel(8, 1));
+		assertTrue(PriceMath.enchantPoints(levels) == 13L);
+		assertTrue(PriceMath.enchantPoints(java.util.List.of()) == 0L);
+		assertTrue(PriceMath.enchantPoints(null) == 0L);
+		// Non-positive parts add nothing.
+		assertTrue(PriceMath.enchantPoints(java.util.List.of(
+				new PriceMath.EnchantLevel(0, 5),
+				new PriceMath.EnchantLevel(3, 0))) == 0L);
+	}
+
+	@Test
+	void enchantBonusIsCappedAndClamped() {
+		// 10% per point, cap 200%: 13 points -> 130%.
+		assertTrue(PriceMath.enchantBonusPercent(13, 10, 200) == 130);
+		// 40 points would be 400%, clamped to the 200% cap.
+		assertTrue(PriceMath.enchantBonusPercent(40, 10, 200) == 200);
+		// No points / disabled (perLevel or cap 0) adds nothing.
+		assertTrue(PriceMath.enchantBonusPercent(0, 10, 200) == 0);
+		assertTrue(PriceMath.enchantBonusPercent(13, 0, 200) == 0);
+		assertTrue(PriceMath.enchantBonusPercent(13, 10, 0) == 0);
+	}
+
+	@Test
+	void applyPercentRoundsDownAndSaturates() {
+		// 100 + 130 bonus = 230% of 7 -> 16.1 -> 16.
+		assertTrue(PriceMath.applyPercent(7L, 230L) == 16L);
+		assertTrue(PriceMath.applyPercent(100L, 100L) == 100L);
+		assertTrue(PriceMath.applyPercent(0L, 230L) == 0L);
+		assertTrue(PriceMath.applyPercent(7L, 0L) == 0L);
+		assertTrue(PriceMath.applyPercent(Long.MAX_VALUE, 200L) == Long.MAX_VALUE);
+	}
 }

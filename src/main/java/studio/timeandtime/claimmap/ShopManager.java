@@ -130,11 +130,12 @@ public final class ShopManager {
 	}
 
 	/**
-	 * What the shop pays for one whole stack right now. Items with a durability
-	 * bar are valued from the fraction of the bar that is still left; potions,
-	 * enchanted gear and other component-carrying items are accepted too.
+	 * What the shop pays for one unit of {@code stack} right now: the base sell
+	 * price scaled by the remaining durability and by the stack's enchantment
+	 * bonus (rarity-weighted, "style B"). 0 when the item is unpriced, blocked or
+	 * broken, like {@link #sellValue}.
 	 */
-	public long sellValue(ItemStack stack) {
+	public long sellUnitPrice(ItemStack stack) {
 		if (stack == null || stack.isEmpty()) return 0L;
 		String itemId = ItemCodecs.idOf(stack);
 		if (itemId.isEmpty() || !ItemRegistryAdapter.exists(itemId) || prices.isBlocked(itemId)) return 0L;
@@ -143,6 +144,17 @@ public final class ShopManager {
 		float factor = ItemCodecs.durabilityFactor(stack);
 		if (factor <= 0f) return 0L;
 		long perItem = Math.max(1L, Math.round(unit * factor));
+		return PriceMath.applyPercent(perItem, 100L + EnchantPricing.bonusPercent(stack, cfg));
+	}
+
+	/**
+	 * What the shop pays for one whole stack right now. Items with a durability
+	 * bar are valued from the fraction of the bar that is still left; enchantments
+	 * (on gear and on enchanted books) add a rarity-weighted bonus on top.
+	 */
+	public long sellValue(ItemStack stack) {
+		long perItem = sellUnitPrice(stack);
+		if (perItem < 1L) return 0L;
 		return multiplyMoney(perItem, stack.getCount());
 	}
 

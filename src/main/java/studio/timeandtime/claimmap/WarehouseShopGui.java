@@ -64,6 +64,10 @@ public final class WarehouseShopGui {
 			lore.add(Component.literal("§7------------------------"));
 			lore.add(Component.literal("§eคงเหลือในคลัง: §f" + row.count()));
 			lore.add(Component.literal("§eราคา/ชิ้น: §6" + Money.format(unit) + " " + currency));
+			int enchantBonus = shop.enchantBonusPercent(row, access);
+			if (enchantBonus > 0) {
+				lore.add(Component.literal("§d+เอนชานต์ +" + enchantBonus + "%"));
+			}
 			var sellers = cm.warehouse() == null ? java.util.Map.<String, Long>of() : cm.warehouse().sellersFor(row.key());
 			if (!sellers.isEmpty()) {
 				lore.add(Component.literal("§7ผู้ลงขายเข้าคลัง:"));

@@ -50,6 +50,10 @@ public final class ClaimMapConfig {
 	/** Shop percentages of the base price (integers, PHASES.md 4.2). */
 	public int sellPercent = 70;
 	public int buyPercent = 130;
+	/** Enchantment bonus on sell / warehouse prices (rarity-weighted, style B). */
+	public boolean enchantSellBonusEnabled = true;
+	public int enchantSellBonusPercentPerLevel = 10;
+	public int enchantSellBonusMaxPercent = 200;
 	/** Items that can never be bought, sold or auctioned. */
 	public String blockedItems = "bedrock,command_block,barrier";
 	/** Maximum items per shop transaction (36 stacks x 64). */
@@ -541,12 +545,18 @@ public final class ClaimMapConfig {
 		}
 		sellPercent = sell;
 		buyPercent = buy;
+		enchantSellBonusEnabled = getBool("enchantSellBonusEnabled", enchantSellBonusEnabled);
+		enchantSellBonusPercentPerLevel = getInt("enchantSellBonusPercentPerLevel",
+				enchantSellBonusPercentPerLevel, 0, 1_000);
+		enchantSellBonusMaxPercent = getInt("enchantSellBonusMaxPercent",
+				enchantSellBonusMaxPercent, 0, 1_000_000);
 
 		boolean changed = false;
 		// Surface the new keys in the owner's file so they can edit them.
 		for (String key : new String[]{"players", "admins", "currencyName", "startingBalance",
 				"pbkdf2Iterations", "pricesUrl", "pricesAccessKey", "priceRefreshSeconds", "sellPercent",
-				"buyPercent", "blockedItems", "shopMaxQtyPerTx", "shopDailyBuyQty", "mailboxMaxEntries",
+				"buyPercent", "enchantSellBonusEnabled", "enchantSellBonusPercentPerLevel",
+				"enchantSellBonusMaxPercent", "blockedItems", "shopMaxQtyPerTx", "shopDailyBuyQty", "mailboxMaxEntries",
 				"warehouseShopMultiplier", "warehouseShopSurgePerUnitPercent", "warehouseShopSurgeMaxPercent",
 				"priceAdjustIntervalMinutes",
 				"auctionMaxActivePerPlayer", "auctionDefaultHours", "auctionMaxHours", "auctionFeePercent",
@@ -597,6 +607,9 @@ public final class ClaimMapConfig {
 					case "priceRefreshSeconds" -> Integer.toString(priceRefreshSeconds);
 					case "sellPercent" -> Integer.toString(sellPercent);
 					case "buyPercent" -> Integer.toString(buyPercent);
+					case "enchantSellBonusEnabled" -> Boolean.toString(enchantSellBonusEnabled);
+					case "enchantSellBonusPercentPerLevel" -> Integer.toString(enchantSellBonusPercentPerLevel);
+					case "enchantSellBonusMaxPercent" -> Integer.toString(enchantSellBonusMaxPercent);
 					case "blockedItems" -> blockedItems;
 					case "shopMaxQtyPerTx" -> Integer.toString(shopMaxQtyPerTx);
 					case "shopDailyBuyQty" -> Integer.toString(shopDailyBuyQty);
@@ -738,6 +751,9 @@ public final class ClaimMapConfig {
 		props.setProperty("priceRefreshSeconds", Integer.toString(priceRefreshSeconds));
 		props.setProperty("sellPercent", Integer.toString(sellPercent));
 		props.setProperty("buyPercent", Integer.toString(buyPercent));
+		props.setProperty("enchantSellBonusEnabled", Boolean.toString(enchantSellBonusEnabled));
+		props.setProperty("enchantSellBonusPercentPerLevel", Integer.toString(enchantSellBonusPercentPerLevel));
+		props.setProperty("enchantSellBonusMaxPercent", Integer.toString(enchantSellBonusMaxPercent));
 		props.setProperty("blockedItems", blockedItems);
 		props.setProperty("shopMaxQtyPerTx", Integer.toString(shopMaxQtyPerTx));
 		props.setProperty("shopDailyBuyQty", Integer.toString(shopDailyBuyQty));
