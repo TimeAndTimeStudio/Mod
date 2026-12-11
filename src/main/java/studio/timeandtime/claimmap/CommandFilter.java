@@ -12,11 +12,11 @@ public final class CommandFilter {
 	private CommandFilter() {}
 
 	public static final Set<String> ALLOWED_MOD_COMMANDS = Set.of(
-			"pay", "sell", "buy", "mail", "ah", "price",
+			"pay", "sell", "buy", "mail", "ah", "price", "order",
 			"claim", "timesmp", "map", "help",
 			"sethome", "delhome", "home", "d",
 			"tpa", "tpaccept", "tpdeny", "tpacancel",
-			"main", "sb", "wo"
+			"main", "sb", "wo", "skin"
 	);
 
 	public static final Set<String> ALLOWED_WHISPER_COMMANDS = Set.of(
