@@ -3,6 +3,8 @@ package studio.timeandtime.timesmpclient;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import org.slf4j.Logger;
@@ -14,7 +16,14 @@ import java.lang.reflect.Method;
 public final class TimeSmpClient implements ClientModInitializer {
 	public static final String MOD_ID = "timesmp-client";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-	private static boolean wasMDown = false;
+
+	/**
+	 * Opens the Quick Hub. Registered as a real key mapping (default {@code M}) so
+	 * players can rebind it from Options → Controls → Key Binds instead of being
+	 * locked to {@code M}.
+	 */
+	public static KeyMapping openHubKey;
+
 	private static Method setScreenMethod;
 	private static Field screenField;
 	private static boolean resolved;
@@ -57,50 +66,21 @@ public final class TimeSmpClient implements ClientModInitializer {
 		}
 	}
 
-	// InputConstants.isKeyDown changed across versions: MC 26.2 takes
-	// (Window, int) keyed by a GLFW keycode, while MC 26.3 uses SDL and takes a
-	// single int scancode. Resolve the overload reflectively so one source tree
-	// compiles for both, and pass InputConstants.KEY_M (the per-version constant).
-	private static Method keyDownMethod;
-	private static boolean keyDownResolved;
-
-	private static boolean isKeyDown(Minecraft client) {
-		if (client == null) return false;
-		if (!keyDownResolved) {
-			keyDownResolved = true;
-			for (Method m : InputConstants.class.getMethods()) {
-				if (!m.getName().equals("isKeyDown") || m.getReturnType() != boolean.class) continue;
-				Class<?>[] p = m.getParameterTypes();
-				if ((p.length == 1 && p[0] == int.class) || (p.length == 2 && p[1] == int.class)) {
-					keyDownMethod = m;
-					break;
-				}
-			}
-		}
-		if (keyDownMethod == null) return false;
-		try {
-			if (keyDownMethod.getParameterCount() == 1) {
-				return (Boolean) keyDownMethod.invoke(null, InputConstants.KEY_M);
-			}
-			return (Boolean) keyDownMethod.invoke(null, client.getWindow(), InputConstants.KEY_M);
-		} catch (Exception e) {
-			return false;
-		}
-	}
-
 	@Override
 	public void onInitializeClient() {
+		// Registered during init (not a static initializer) so it never runs before
+		// the client is ready to accept key mappings.
+		openHubKey = KeyMappingHelper.registerKeyMapping(
+				new KeyMapping("key.timesmp.hub", InputConstants.KEY_M, KeyMapping.Category.MISC));
+
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
-			if (client.player == null || hasOpenScreen(client)) {
-				wasMDown = false;
-				return;
+			if (openHubKey == null) return;
+			while (openHubKey.consumeClick()) {
+				if (client.player != null && !hasOpenScreen(client)) {
+					openScreen(client, new TimeSmpHubScreen());
+				}
 			}
-			boolean down = isKeyDown(client);
-			if (down && !wasMDown) {
-				openScreen(client, new TimeSmpHubScreen());
-			}
-			wasMDown = down;
 		});
-		LOGGER.info("[timesmp-client] Initialized TimeSMP Skin & Quick Hub Client Mod (press M)");
+		LOGGER.info("[timesmp-client] Initialized TimeSMP Skin & Quick Hub Client Mod (rebindable key, default M)");
 	}
 }
