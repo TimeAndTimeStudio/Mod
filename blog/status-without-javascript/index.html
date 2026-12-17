@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<title>หน้าเว็บเช็คผู้เล่นได้อย่างไรโดยไม่มี JavaScript — Time SMP Open World</title>
-<meta name="description" content="เบราว์เซอร์เปิด TCP ไปคุยโปรโตคอล Minecraft ไม่ได้ สคริปต์จึงต้องเป็นคนถามให้แล้วเขียนผลลง HTML">
+<title>หน้าเว็บเช็คผู้เล่นอย่างไร — Time SMP Open World</title>
+<meta name="description" content="เบราว์เซอร์ยิง API ตอนเปิดหน้า ไม่ต้องรันสคริปต์บนเครื่อง">
 <meta name="keywords" content="minecraft server, ไทย, open world, 2b2t, smp, anarchy, time smp, เซิร์ฟ minecraft, minecraft 26.3">
 <meta name="author" content="Time And Time Studio">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -20,8 +20,8 @@
 <meta property="og:type" content="article">
 <meta property="og:locale" content="th_TH">
 <meta property="og:site_name" content="Time SMP Open World">
-<meta property="og:title" content="หน้าเว็บเช็คผู้เล่นได้อย่างไรโดยไม่มี JavaScript — Time SMP Open World">
-<meta property="og:description" content="เบราว์เซอร์เปิด TCP ไปคุยโปรโตคอล Minecraft ไม่ได้ สคริปต์จึงต้องเป็นคนถามให้แล้วเขียนผลลง HTML">
+<meta property="og:title" content="หน้าเว็บเช็คผู้เล่นอย่างไร — Time SMP Open World">
+<meta property="og:description" content="เบราว์เซอร์ยิง API ตอนเปิดหน้า ไม่ต้องรันสคริปต์บนเครื่อง">
 <meta property="og:url" content="https://timeandtimestudio.github.io/Mod/blog/status-without-javascript/">
 <meta property="og:image" content="https://timeandtimestudio.github.io/Mod/blog/status-without-javascript/og.png">
 <meta property="og:image:width" content="1200">
@@ -29,8 +29,8 @@
 <meta property="og:image:alt" content="Time SMP Open World — โลกเดียว ไม่มีที่ดิน ไม่มีโซนปลอดภัย">
 
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="หน้าเว็บเช็คผู้เล่นได้อย่างไรโดยไม่มี JavaScript — Time SMP Open World">
-<meta name="twitter:description" content="เบราว์เซอร์เปิด TCP ไปคุยโปรโตคอล Minecraft ไม่ได้ สคริปต์จึงต้องเป็นคนถามให้แล้วเขียนผลลง HTML">
+<meta name="twitter:title" content="หน้าเว็บเช็คผู้เล่นอย่างไร — Time SMP Open World">
+<meta name="twitter:description" content="เบราว์เซอร์ยิง API ตอนเปิดหน้า ไม่ต้องรันสคริปต์บนเครื่อง">
 <meta name="twitter:image" content="https://timeandtimestudio.github.io/Mod/blog/status-without-javascript/og.png">
 
 <link rel="icon" href="../../favicon.ico" sizes="32x32">
@@ -70,8 +70,8 @@
       "@type": "BlogPosting",
       "@id": "https://timeandtimestudio.github.io/Mod/blog/status-without-javascript/#post",
       "url": "https://timeandtimestudio.github.io/Mod/blog/status-without-javascript/",
-      "headline": "หน้าเว็บเช็คผู้เล่นได้อย่างไรโดยไม่มี JavaScript",
-      "description": "เบราว์เซอร์เปิด TCP ไปคุยโปรโตคอล Minecraft ไม่ได้ สคริปต์จึงต้องเป็นคนถามให้แล้วเขียนผลลง HTML",
+      "headline": "หน้าเว็บเช็คผู้เล่นอย่างไร",
+      "description": "เบราว์เซอร์ยิง API ตอนเปิดหน้า ไม่ต้องรันสคริปต์บนเครื่อง",
       "datePublished": "2026-12-17",
       "dateModified": "2026-12-17",
       "inLanguage": "th-TH",
@@ -107,37 +107,32 @@
 
 	<article class="post">
 	<div class="intro">
-		<h1>หน้าเว็บเช็คผู้เล่นได้อย่างไรโดยไม่มี JavaScript</h1>
+		<h1>หน้าเว็บเช็คผู้เล่นอย่างไร</h1>
 		<p>
-			เบราว์เซอร์เปิด TCP ไปคุยโปรโตคอล Minecraft ไม่ได้ สคริปต์จึงต้องเป็นคนถามให้แล้วเขียนผลลง HTML
+			เบราว์เซอร์ยิง API ตอนเปิดหน้า ไม่ต้องรันสคริปต์บนเครื่อง
 		</p>
 	</div>
 
 	<div class="page-meta"><span>2026-12-17</span><span>เทคนิค</span></div>
 		<p class="prose">
-			หน้า Multiplayer ของเกมรู้จำนวนผู้เล่นได้เพราะมันเปิด TCP ไปคุยโปรโตคอลเอง เบราว์เซอร์ทำแบบนั้นไม่ได้เลย ไม่ใช่เพราะยังไม่ได้ทำ แต่เพราะมันไม่ใช่สิ่งที่เบราว์เซอร์ยอมให้ทำ
+			เบราว์เซอร์เปิด TCP ไปคุยโปรโตคอล Minecraft ไม่ได้ แต่เรียก HTTP API ได้ เราจึงใช้ mcsrvstat.us เป็นตัวกลาง — เว็บยิง API ตอนผู้ชมเปิดหน้า แล้วเขียนผลลงกล่องสถานะ
 		</p>
 
 	<h2>ทางที่เลือก</h2>
 
 		<p class="prose">
-			สคริปต์บนเครื่องส่ง handshake แล้วขอ status กลับมา เขียนผลลง HTML ตรง ๆ หน้าเว็บจึงเป็น HTML นิ่งที่เร็วและไม่พังเมื่อบล็อกสคริปต์
+			หน้าเว็บเป็น HTML นิ่งที่มีกล่องสถานะรออยู่ พอเปิดหน้า script เล็ก ๆ ในหน้าจะเรียก API แล้วอัปเดตกล่อง ไม่มีสคริปต์รันบนเครื่อง ไม่มี cron ไม่มี commit อัตโนมัติ
 		</p>
 
 		<p class="prose">
-			ข้อเสียข้อเดียวคือตัวเลขเก่าได้ตามรอบเช็ค เราจึงพิมพ์เวลาที่เช็คไว้ข้าง ๆ ทุกครั้ง ไม่ปล่อยให้คนอ่านเข้าใจผิดว่าเป็นค่าสด
+			ข้อดีคือค่าที่เห็นเป็นค่าสดจาก API เสมอ ไม่ใช่ค่าที่เขียนไว้ตั้งแต่รอบเช็คล่าสุด
 		</p>
-
-	<pre><code>python3 tools/status.py         # เช็คครั้งเดียว
-python3 tools/watch.sh 120       # วนทุก 2 นาที</code></pre>
 
 	<h2>ทำไมไม่มี ping</h2>
 
 		<p class="prose">
-			เว็บนี้ไม่แสดง ping เลย ค่า ping วัดจากการเชื่อมต่อของเครื่องที่รันสคริปต์ ซึ่งมักเป็นเครื่องเซิร์ฟเวอร์หรือเครื่องของคนดูแล ไม่ใช่เครื่องของคุณ เอามาแสดงก็มีแต่ทำให้เข้าใจผิด
+			เว็บนี้ไม่แสดง ping เลย ค่า ping วัดจากการเชื่อมต่อของเครื่องที่เรียก API ไม่ใช่ของผู้ชม เอามาแสดงก็มีแต่ทำให้เข้าใจผิด
 		</p>
-
-		<p class="more-links back"><a href="/Mod/blog/">← บทความทั้งหมด</a></p>
 	</article>
 
 </div>
@@ -153,6 +148,55 @@ python3 tools/watch.sh 120       # วนทุก 2 นาที</code></pre>
 		</p>
 	</div>
 </footer>
+
+<script>
+(function(){
+  var panels=document.querySelectorAll('.status-panel[data-address]');
+  if(!panels.length)return;
+  var api='https://api.mcsrvstat.us/3/';
+  panels.forEach(function(p){
+    var host=p.getAttribute('data-address');
+    var port=p.getAttribute('data-port');
+    if(!host)return;
+    fetch(api+host+':'+port)
+      .then(function(r){return r.json()})
+      .then(function(d){
+        var online=!!d.online;
+        var cls=online?'online':'offline';
+        var title=online?'ออนไลน์':'ออฟไลน์';
+        var players=d.players||{};
+        var po=players.online,pm=players.max;
+        var sample=(players.list||[]).map(function(e){return e.name}).filter(Boolean);
+        var total=po!=null?(pm!=null?po+'/'+pm:String(po)):null;
+        var body;
+        if(online){
+          if(!po)body='ยังไม่มีคนเล่น'+(total?' · '+total:'');
+          else if(sample.length)body=(total||'')+' · '+sample.join(', ');
+          else body='มีผู้เล่น '+(total||'');
+        }else{
+          body='ไม่ตอบสนอง';
+        }
+        var now=new Date();
+        var ts=now.toISOString().replace('T',' ').replace(/\.\d+Z$/,' UTC');
+        var note=online?'เช็คล่าสุด '+ts:'ลองล่าสุด '+ts;
+        p.className='status-panel '+cls;
+        p.innerHTML=
+          '<p class="status-head"><span class="dot" aria-hidden="true"></span>'+
+          '<strong>'+title+'</strong>'+
+          '<span class="status-note">— '+note+'</span></p>'+
+          '<p class="status-players">'+body+'</p>';
+      })
+      .catch(function(){
+        p.className='status-panel offline';
+        p.innerHTML=
+          '<p class="status-head"><span class="dot" aria-hidden="true"></span>'+
+          '<strong>ออฟไลน์</strong>'+
+          '<span class="status-note">— ต่อ API ไม่ได้</span></p>'+
+          '<p class="status-why">ไม่สามารถเช็คสถานะได้ในตอนนี้</p>';
+      });
+  });
+})();
+</script>
 
 </body>
 </html>

@@ -87,48 +87,42 @@ def sub_table(pairs, head) -> str:
     return "\n".join(out)
 
 
-# ---------------------------------------------------------------- status
+# ---------------------------------------------------------------- monitor
 
 
-def load_status() -> dict:
-    path = ROOT / "status.json"
+def load_monitor() -> dict:
+    path = ROOT / "monitor.json"
     if not path.exists():
-        return {"online": False, "checked_at": None}
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return {"online": False, "checked_at": None}
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-def monitor_ip(status: dict) -> str:
-    if status.get("address"):
-        return f'{status["address"]}:{status.get("port", 25565)}'
-    return "ยังไม่ประกาศ"
+def monitor_address() -> str:
+    m = load_monitor()
+    host = (m.get("address") or "").strip()
+    if not host:
+        return "ยังไม่ประกาศ"
+    return f'{host}:{m.get("port", 25565)}'
 
 
-def status_panel(status: dict) -> str:
-    """กล่องสถานะเริ่มต้น — tools/status.py จะเขียนทับด้วยค่าจริงทุกรอบ
+def pending_panel() -> str:
+    """กล่องสถานะที่ยังไม่มีข้อมูล — script ในหน้าเว็บจะยิง API เองตอนเปิดหน้า
 
-    ใช้ "เช็คล่าสุดเมื่อไหร่" แบบเวลาสัมบูรณ์ ไม่ใช่ "กี่นาทีที่แล้ว"
-    เพราะถ้าใช้เวลาสัมพัทธ์ การ build ซ้ำจะได้ผลไม่เหมือนเดิมทุกวินาที
-    ทำให้ diff รกและตรวจสอบย้อนหลังไม่ได้
+    ไม่มีการรันสคริปต์บนเครื่องอีกต่อไป ทุกอย่างเกิดในเบราว์เซอร์
     """
-    import time
-
-    sys.path.insert(0, str(ROOT / "tools"))
-    import status as monitor  # ตัวสร้างกล่องตัวเดียวกับตอนเช็ค
-
-    checked_at = status.get("checked_at")
-    now = checked_at or int(time.time())
-    body = monitor.render_panel(status, now)
-
-    if not checked_at:
-        body = body.replace(
-            "<strong>ออฟไลน์</strong>", "<strong>ยังไม่มีข้อมูล</strong>"
-        )
-
-    lines = [line.lstrip("\t") for line in body.splitlines()]
-    return "\n".join("\t\t" + line if line else line for line in lines)
+    m = load_monitor()
+    host = (m.get("address") or "").strip()
+    port = m.get("port", 25565)
+    return (
+        f'\t\t<div class="status-panel pending" data-address="{attr(host)}" data-port="{port}">\n'
+        f'\t\t\t<p class="status-head">\n'
+        f'\t\t\t\t<span class="dot" aria-hidden="true"></span>\n'
+        f'\t\t\t\t<strong>กำลังเช็ค...</strong>\n'
+        f'\t\t\t\t<span class="status-note"></span>\n'
+        f'\t\t\t</p>\n'
+        f'\t\t\t<p class="status-players">รอสักครู่</p>\n'
+        f'\t\t</div>'
+    )
 
 
 # ---------------------------------------------------------------- blocks
@@ -138,9 +132,9 @@ def block_join(b: dict, slug: str, cfg: dict) -> str:
     """กล่องข้อมูลเซิร์ฟเวอร์ + กล่องสถานะผู้เล่น
 
     ที่อยู่โชว์เฉพาะหน้าที่ตั้ง `"address": true` — ต้องการให้เห็นแค่หน้าเข้าเกม
-    ที่อยู่ต้องมาจาก monitor.json ผ่าน marker เท่านั้น ห้ามพิมพ์ใน site.json
+    ที่อยู่มาจาก monitor.json เท่านั้น ห้ามพิมพ์ใน site.json
+    กล่องสถานะเป็น HTML นิ่ง — script ในหน้าเว็บยิง API เองตอนเปิดหน้า
     """
-    status = load_status()
     meta = "\n".join(
         f'\t\t\t\t<div>{inline(m["label"])} <strong>{inline(m["value"])}</strong></div>'
         for m in b["meta"]
@@ -159,9 +153,7 @@ def block_join(b: dict, slug: str, cfg: dict) -> str:
         label = b.get("address_label") or "ที่อยู่เซิร์ฟเวอร์"
         address = f'''			<div class="join-ip">
 				<span class="label">{inline(label)}</span>
-				<!-- MONITOR:ip:start -->
-				<span class="address">{inline(monitor_ip(status))}</span>
-				<!-- MONITOR:ip:end -->
+				<span class="address">{inline(monitor_address())}</span>
 			</div>
 '''
 
@@ -172,9 +164,7 @@ def block_join(b: dict, slug: str, cfg: dict) -> str:
 			</div>
 		</div>
 
-		<!-- MONITOR:panel:start -->
-{status_panel(status)}
-		<!-- MONITOR:panel:end -->
+{pending_panel()}
 
 		<div class="notice">
 			<p>
@@ -283,14 +273,6 @@ def block_repo_credit(b: dict, slug: str = "/", cfg: dict | None = None) -> str:
     )
 
 
-def block_back(b: dict, slug: str = "/", cfg: dict | None = None) -> str:
-    href = "/" + cfg["blog"]["slug"] + "/"
-    return (
-        f'\t\t<p class="more-links back">'
-        f'<a href="{attr(href)}">← {inline(cfg["blog"]["back"])}</a></p>'
-    )
-
-
 def block_posts(b: dict, slug: str = "/", cfg: dict | None = None) -> str:
     posts = load_blog()["posts"][: int(b.get("limit") or 3)]
     if not posts:
@@ -371,7 +353,6 @@ PAGE_BLOCKS = {
     "promises": block_promises,
     "credit": block_credit,
     "repo_credit": block_repo_credit,
-    "back": block_back,
     "posts": block_posts,
 }
 
@@ -701,17 +682,9 @@ def post_pages(cfg: dict) -> list[dict]:
                 "date": p["date"],
                 "url": cfg["site"]["url"] + f'{blog["slug"]}/{p["slug"]}/',
                 "blocks": blocks,
-                "_back": True,
             }
         )
     return pages
-
-
-def render_post(cfg: dict, page: dict) -> str:
-    """บทความใช้โครงเดียวกับหน้าอื่น แต่ปิดท้ายด้วยลิงก์กลับสารบัญ"""
-    page = dict(page)
-    page["blocks"] = list(page["blocks"]) + [{"type": "back"}]
-    return render(cfg, page)
 
 
 # ---------------------------------------------------------------- output
@@ -865,7 +838,7 @@ def main() -> int:
 
     rendered: dict[Path, str] = {}
     for p in pages:
-        text = render_post(cfg, p) if p.get("kind") == "post" else render(cfg, p)
+        text = render(cfg, p)
         rendered[output_path(p["slug"])] = text
 
     # ---------- ตรวจ ----------
@@ -885,25 +858,16 @@ def main() -> int:
                 problems.append(f"slug ซ้ำ: {p['slug']}")
             dup.add(p["slug"])
 
-        # หน้าแรกคือหน้าเข้าเกม จึงต้องมีทั้งที่อยู่และกล่องสถานะ
-        requirements = {
-            ROOT / "index.html": (
-                "MONITOR:panel:start",
-                "MONITOR:panel:end",
-                "MONITOR:ip:start",
-                "MONITOR:ip:end",
-            ),
-        }
-        for path, markers in requirements.items():
-            if path not in rendered:
-                problems.append(f"ไม่มีหน้าที่ต้องสร้าง: {path.relative_to(ROOT)}")
-                continue
-            for marker in markers:
-                if marker not in rendered[path]:
-                    problems.append(f"{path.relative_to(ROOT)} ไม่มี marker {marker}")
+        # หน้าแรกต้องมีกล่องสถานะที่ script จะยิง API เอง
+        home = rendered.get(ROOT / "index.html", "")
+        if "data-address" not in home:
+            problems.append("หน้าแรกไม่มี data-address สำหรับ script เช็คสถานะ")
 
         for path, text in rendered.items():
-            if "<script>" in text.replace('<script type="application/ld+json">', ""):
+            # อนุญาต <script> ที่เป็น JSON-LD และ script เช็คสถานะ
+            stripped = text.replace('<script type="application/ld+json">', "")
+            stripped = re.sub(r"<script>.*?</script>", "", stripped, flags=re.DOTALL)
+            if "<script>" in stripped:
                 problems.append(f"พบ <script> ที่ไม่ได้ตั้งใจ: {path.relative_to(ROOT)}")
 
         print(f"หน้า: {len(pages)} | title สูงสุด {max(len(p['title']) for p in pages)} ตัวอักษร "

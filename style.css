@@ -524,6 +524,11 @@ p.credit {
 	background: var(--panel-alt);
 }
 
+.status-panel.pending {
+	border-left: 3px solid var(--line);
+	opacity: 0.7;
+}
+
 .status-head {
 	display: flex;
 	flex-wrap: wrap;
@@ -687,12 +692,6 @@ article.post .intro p {
 	max-width: none;
 	margin-left: 0;
 	margin-right: 0;
-}
-
-article.post .more-links.back {
-	margin-top: 28px;
-	padding-top: 14px;
-	border-top: 1px solid var(--line);
 }
 
 blockquote p {

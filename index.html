@@ -111,9 +111,7 @@
 		<div class="join">
 			<div class="join-ip">
 				<span class="label">ที่อยู่เซิร์ฟเวอร์</span>
-				<!-- MONITOR:ip:start -->
 				<span class="address">ngsgame.thddns.net:5550</span>
-				<!-- MONITOR:ip:end -->
 			</div>
 			<div class="join-meta">
 				<div>เวอร์ชัน <strong>26.3</strong></div>
@@ -122,16 +120,14 @@
 			</div>
 		</div>
 
-		<!-- MONITOR:panel:start -->
-		<div class="status-panel online">
-		<p class="status-head">
-		<span class="dot" aria-hidden="true"></span>
-		<strong>ออนไลน์</strong>
-		<span class="status-note">— เช็คล่าสุด 2026-12-17 13:48:20 UTC</span>
-		</p>
-		<p class="status-players">1/10 · ray_</p>
+		<div class="status-panel pending" data-address="ngsgame.thddns.net" data-port="5550">
+			<p class="status-head">
+				<span class="dot" aria-hidden="true"></span>
+				<strong>กำลังเช็ค...</strong>
+				<span class="status-note"></span>
+			</p>
+			<p class="status-players">รอสักครู่</p>
 		</div>
-		<!-- MONITOR:panel:end -->
 
 		<div class="notice">
 			<p>
@@ -215,6 +211,55 @@
 		</p>
 	</div>
 </footer>
+
+<script>
+(function(){
+  var panels=document.querySelectorAll('.status-panel[data-address]');
+  if(!panels.length)return;
+  var api='https://api.mcsrvstat.us/3/';
+  panels.forEach(function(p){
+    var host=p.getAttribute('data-address');
+    var port=p.getAttribute('data-port');
+    if(!host)return;
+    fetch(api+host+':'+port)
+      .then(function(r){return r.json()})
+      .then(function(d){
+        var online=!!d.online;
+        var cls=online?'online':'offline';
+        var title=online?'ออนไลน์':'ออฟไลน์';
+        var players=d.players||{};
+        var po=players.online,pm=players.max;
+        var sample=(players.list||[]).map(function(e){return e.name}).filter(Boolean);
+        var total=po!=null?(pm!=null?po+'/'+pm:String(po)):null;
+        var body;
+        if(online){
+          if(!po)body='ยังไม่มีคนเล่น'+(total?' · '+total:'');
+          else if(sample.length)body=(total||'')+' · '+sample.join(', ');
+          else body='มีผู้เล่น '+(total||'');
+        }else{
+          body='ไม่ตอบสนอง';
+        }
+        var now=new Date();
+        var ts=now.toISOString().replace('T',' ').replace(/\.\d+Z$/,' UTC');
+        var note=online?'เช็คล่าสุด '+ts:'ลองล่าสุด '+ts;
+        p.className='status-panel '+cls;
+        p.innerHTML=
+          '<p class="status-head"><span class="dot" aria-hidden="true"></span>'+
+          '<strong>'+title+'</strong>'+
+          '<span class="status-note">— '+note+'</span></p>'+
+          '<p class="status-players">'+body+'</p>';
+      })
+      .catch(function(){
+        p.className='status-panel offline';
+        p.innerHTML=
+          '<p class="status-head"><span class="dot" aria-hidden="true"></span>'+
+          '<strong>ออฟไลน์</strong>'+
+          '<span class="status-note">— ต่อ API ไม่ได้</span></p>'+
+          '<p class="status-why">ไม่สามารถเช็คสถานะได้ในตอนนี้</p>';
+      });
+  });
+})();
+</script>
 
 </body>
 </html>
