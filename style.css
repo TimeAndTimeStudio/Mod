@@ -139,44 +139,49 @@ a:focus-visible {
 	color: var(--ink-soft);
 }
 
-/* ---------- address in header ---------- */
+/* ---------- join panel ---------- */
 
-.head-address {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 4px 10px;
-	margin: 0;
-	width: 100%;
-	padding-top: 6px;
-	border-top: 1px solid var(--line);
-	font-size: 14px;
-	color: var(--ink-soft);
-	flex-basis: 100%;
+.join {
+	display: grid;
+	gap: 0;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius);
+	background: var(--panel);
+	overflow: hidden;
 }
 
-.head-address .label {
-	font-size: 11px;
+.join-ip {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 16px;
+	padding: 18px 20px;
+}
+
+.join-ip .label {
+	flex: 0 0 auto;
+	font-size: 12px;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 	color: var(--muted);
 }
 
-.head-address .address {
-	font-size: 16px;
+.address {
+	font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+		"Liberation Mono", monospace;
+	font-size: 22px;
 	font-weight: 700;
+	color: var(--ink);
+	letter-spacing: -0.01em;
+	word-break: break-all;
 }
-
-/* ---------- join panel ---------- */
 
 .join-meta {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0;
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
+	border-top: 1px solid var(--line);
 	background: var(--panel-alt);
-	overflow: hidden;
 }
 
 .join-meta div {
@@ -446,10 +451,6 @@ ul.rules li strong {
 		font-size: 26px;
 	}
 
-	.head-address .address {
-		font-size: 14px;
-	}
-
 	td:first-child {
 		width: 50%;
 	}
@@ -639,58 +640,61 @@ p.more-links {
 	color: var(--line-strong);
 }
 
-article.post,
-.post {
+/* บทความ: ตัว <article> ถูกจำกัดความกว้างและจัดกลางแค่ที่เดียว
+   ข้างในจึงเป็นความกว้างเต็มของ article ไม่ต้องใส่ max-width ซ้ำที่ลูกทุกตัว */
+article.post {
 	max-width: 64ch;
-	margin-left: auto;
-	margin-right: auto;
+	margin: 0 auto;
 }
 
-body.post .intro h1,
-body.post .intro p,
-body.post .page-meta,
-body.post .post,
-body.post .prose,
-body.post .post-list,
-body.post blockquote,
-body.post pre,
-body.post p.credit,
-body.post .more-links {
-	max-width: 64ch;
-	margin-left: auto;
-	margin-right: auto;
-}
-
-.post h2 {
-	margin: 28px auto 6px;
-	max-width: 64ch;
+article.post h2 {
+	margin: 28px 0 6px;
 	font-size: 18px;
 	border-bottom: 1px solid var(--line);
 	padding-bottom: 6px;
 }
 
-.post h2:first-child {
+article.post h2:first-child {
 	margin-top: 0;
 }
 
-ul.post-list {
-	max-width: 64ch;
-	margin: 10px auto 16px;
+article.post ul.post-list {
+	margin: 10px 0 16px;
 	padding-left: 22px;
 	color: var(--ink-soft);
 	font-size: 15px;
 	list-style: square;
 }
 
-ul.post-list li {
+article.post ul.post-list li {
 	margin: 5px 0;
 }
 
-blockquote {
-	max-width: 64ch;
-	margin: 20px auto;
+article.post blockquote {
+	margin: 20px 0;
 	padding: 4px 0 4px 18px;
 	border-left: 3px solid var(--accent);
+}
+
+article.post pre {
+	margin: 12px 0;
+}
+
+/* ในบทความ ทุกบล็อกใช้ความกว้างเต็ม article — ไม่ต้องจำกัดซ้ำ
+   ไม่งั้นย่อหน้าจะแคบกว่าหัวข้อและถูกจัดกลางจนขอบไม่ตรงกัน */
+article.post p.prose,
+article.post .lede,
+article.post p.credit,
+article.post .intro p {
+	max-width: none;
+	margin-left: 0;
+	margin-right: 0;
+}
+
+article.post .more-links.back {
+	margin-top: 28px;
+	padding-top: 14px;
+	border-top: 1px solid var(--line);
 }
 
 blockquote p {

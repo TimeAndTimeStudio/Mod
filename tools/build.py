@@ -145,13 +145,14 @@ def status_panel(status: dict) -> str:
 
 
 def block_join(b: dict, slug: str, cfg: dict) -> str:
-    """panels: สถานะผู้เล่น + ข้อมูลเซิร์ฟเวอร์
+    """กล่องที่อยู่ + ข้อมูลเซิร์ฟเวอร์ + กล่องสถานะผู้เล่น
 
-    ที่อยู่เซิร์ฟเวอร์ถูกย้ายไปอยู่บนหัวเว็บแล้ว (เห็นได้ทุกหน้า ไม่ใช่แค่หน้านี้)
+    ที่อยู่ต้องมาจาก monitor.json ผ่าน marker เท่านั้น — ห้ามพิมพ์ใน site.json
+    เพราะรอบเช็คถัดไปจะเขียนทับ
     """
     status = load_status()
     meta = "\n".join(
-        f'\t\t\t<div>{inline(m["label"])} <strong>{inline(m["value"])}</strong></div>'
+        f'\t\t\t\t<div>{inline(m["label"])} <strong>{inline(m["value"])}</strong></div>'
         for m in b["meta"]
     )
 
@@ -164,8 +165,16 @@ def block_join(b: dict, slug: str, cfg: dict) -> str:
         links = f'\n\t\t<p class="more-links">\n{items}\n\t\t</p>'
 
     return f'''	<section id="join">
-		<div class="join-meta">
+		<div class="join">
+			<div class="join-ip">
+				<span class="label">{inline(b["address_label"])}</span>
+				<!-- MONITOR:ip:start -->
+				<span class="address">{inline(monitor_ip(status))}</span>
+				<!-- MONITOR:ip:end -->
+			</div>
+			<div class="join-meta">
 {meta}
+			</div>
 		</div>
 
 		<!-- MONITOR:panel:start -->
@@ -575,8 +584,6 @@ def render(cfg: dict, page: dict) -> str:
         "JSONLD": build_jsonld(cfg, page),
         "HOME_HREF": rel(slug) or "./",
         "BRAND_NAME": inline(brand["name"]),
-        "ADDRESS_LABEL": inline(cfg["header"]["address_label"]),
-        "ADDRESS": inline(monitor_ip(load_status())),
         "BRAND_TAG": inline(brand["tag"]),
         "NAV": active_nav(cfg, slug),
         "H1": inline(page["h1"]),
@@ -586,6 +593,7 @@ def render(cfg: dict, page: dict) -> str:
         "FOOTER_LINE1": inline(footer["line1"]),
         "FOOTER_META": footer_meta(cfg, page),
         "BODY_CLASS": "post" if page.get("kind") == "post" else "page",
+        "ARTICLE_CLASS": "post" if page.get("kind") == "post" else "page",
     }
 
     template = TEMPLATE.read_text(encoding="utf-8")
