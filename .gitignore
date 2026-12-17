@@ -1,4 +1,3 @@
-# ไม่มี build step — ไฟล์ HTML/CSS คือของจริงที่ deploy
 .DS_Store
 Thumbs.db
 *.swp

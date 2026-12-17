@@ -199,6 +199,15 @@ def esc(text: str) -> str:
     )
 
 
+def indent_block(text: str, depth: int) -> str:
+    """ย่อหน้าทั้งบล็อกให้ตรงระดับ marker ที่ล้อมอยู่ — ตัดย่อหน้าเดิมก่อน"""
+    pad = "\t" * depth
+    return "\n".join(
+        pad + line.lstrip("\t") if line.strip() else line
+        for line in text.splitlines()
+    )
+
+
 def render_panel(record: dict, now: int) -> str:
     """สร้าง HTML ของกล่องสถานะ — แทนที่ระหว่าง marker ทั้งคู่
 
@@ -254,41 +263,61 @@ def render_panel(record: dict, now: int) -> str:
 
 
 def render_page(record: dict, now: int) -> bool:
-    """แทนที่ระหว่าง marker ใน index.html คืน True ถ้ามีการแก้ไฟล์"""
-    page = ROOT / "index.html"
-    if not page.exists():
-        return False
+    """แทนที่ระหว่าง marker ในทุกหน้าที่มี marker คืน True ถ้ามีการแก้ไฟล์
 
-    html = page.read_text(encoding="utf-8")
+    หน้าหลักกับหน้า /join/ ต่างก็มีที่อยู่และกล่องสถานะ ถ้าเขียนแค่หน้าแรก
+    หน้า /join/ จะค้างค่าที่ build ไว้ตลอดไป
+    """
     address = f'{esc(record["address"])}:{record["port"]}'
+    changed = False
+    found = False
 
-    panel_marker = re.compile(
-        r"(<!-- MONITOR:panel:start -->).*?(<!-- MONITOR:panel:end -->)", re.S
-    )
-    ip_marker = re.compile(
-        r"(<!-- MONITOR:ip:start -->).*?(<!-- MONITOR:ip:end -->)", re.S
-    )
+    for page in sorted(ROOT.rglob("index.html")):
+        if ".git" in page.parts:
+            continue
+        html = page.read_text(encoding="utf-8")
 
-    if not panel_marker.search(html) or not ip_marker.search(html):
-        print("warning: index.html ไม่มี MONITOR marker — ข้ามการเขียนหน้า", file=sys.stderr)
-        return False
+        panel_marker = re.compile(
+            r"(<!-- MONITOR:panel:start -->).*?(<!-- MONITOR:panel:end -->)", re.S
+        )
+        ip_marker = re.compile(
+            r"(<!-- MONITOR:ip:start -->).*?(<!-- MONITOR:ip:end -->)", re.S
+        )
 
-    html = panel_marker.sub(
-        lambda m: f"{m.group(1)}\n\t\t{render_panel(record, now)}\n\t\t{m.group(2)}", html
-    )
-    html = ip_marker.sub(
-        lambda m: (
-            f'{m.group(1)}\n\t\t\t\t<span class="address">{address}</span>\n'
-            f"\t\t\t\t{m.group(2)}"
-        ),
-        html,
-    )
+        if not panel_marker.search(html) and not ip_marker.search(html):
+            continue
 
-    # canonical/sitemap ไม่ต้องแตะ — เวลาที่แก้อยู่ใน status.json อยู่แล้ว
-    temp = page.with_suffix(".html.tmp")
-    temp.write_text(html, encoding="utf-8")
-    os.replace(temp, page)
-    return True
+        found = True
+        original = html
+        if panel_marker.search(html):
+            html = panel_marker.sub(
+                lambda m: f"{m.group(1)}\n{indent_block(render_panel(record, now), 2)}\n\t\t{m.group(2)}",
+                html,
+            )
+        if ip_marker.search(html):
+            html = ip_marker.sub(
+                lambda m: (
+                    f'{m.group(1)}\n\t\t\t\t<span class="address">{address}</span>\n'
+                    f"\t\t\t\t{m.group(2)}"
+                ),
+                html,
+            )
+
+        if html == original:
+            continue
+
+        # canonical/sitemap ไม่ต้องแตะ — เวลาที่แก้อยู่ใน status.json อยู่แล้ว
+        temp = page.with_suffix(".html.tmp")
+        temp.write_text(html, encoding="utf-8")
+        os.replace(temp, page)
+        changed = True
+
+    if not found:
+        print(
+            "warning: ไม่พบ MONITOR marker ในหน้าใดเลย — ข้ามการเขียนหน้า",
+            file=sys.stderr,
+        )
+    return changed
 
 
 def main() -> int:

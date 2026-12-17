@@ -1,42 +1,99 @@
 # Time SMP Open World — เว็บไซต์
 
 หน้าเว็บสาธารณะของเซิร์ฟ **Time SMP Open World** (แบรนด์ open world เท่านั้น)
-HTML/CSS ล้วน — ไม่มี JavaScript ที่รันบนหน้าเว็บ (มีเฉพาะ JSON-LD), ไม่มีฟอนต์จากภายนอก,
-ไม่มี build step เปิด GitHub Pages ได้ตรงจากรากรีโปนี้
+HTML/CSS ล้วน — ไม่มี JavaScript ที่รันบนหน้าเว็บ (มีเฉพาะ JSON-LD), ไม่มีฟอนต์จากภายนอก
+หน้าเว็บถูก **สร้างจาก config** ด้วย `tools/build.py` จึงแก้เนื้อหาได้โดยไม่ต้องแตะ HTML
 
-## ไฟล์
+## แก้เนื้อหา
 
-| ไฟล์ | หน้าที่ |
+| อยากเปลี่ยน | แก้ที่ |
 |---|---|
-| `index.html` | หน้าเดียวของเว็บ — เข้าเกม, กติกา, เกี่ยวกับ, สนับสนุน |
-| `404.html` | หน้าแจ้งไม่พบ (GitHub Pages ใช้เอง) |
-| `style.css` | ธีมส้ม-เทา ใช้ทั้งเว็บ |
-| `manifest.webmanifest` | ข้อมูลสำหรับติดตั้งเป็นแอป / ไอคอน |
-| `robots.txt` | อนุญาต index + ชี้ไป sitemap |
-| `sitemap.xml` | sitemap (มี image entry) |
-| `favicon.ico` `favicon-32.png` | ไอคอนแท็บเบราว์เซอร์ |
-| `apple-touch-icon.png` `icon-512.png` | ไอคอนมือถือ / PWA |
-| `og.png` | ภาพตัวอย่างเวลาแชร์ลิงก์ (1200×630) |
-| `set-url.sh` | เปลี่ยน URL ฐานทั้งเว็บในคำสั่งเดียว |
-| `monitor.json` | ที่อยู่เซิร์ฟเวอร์ที่ใช้ยิงเช็ค + protocol + ช่วงเวลา |
-| `status.json` | ผลเช็คล่าสุด (เขียนโดย `tools/ping.py`) |
-| `tools/ping.py` | ยิง Server List Ping แล้วเขียน `status.json` + อัปเดตกล่อง status ในหน้า |
-| `tools/watch.sh` | วนยิงเช็คเองบนเครื่อง (ทางเลือกแทน GitHub Actions) |
-| `.github/workflows/monitor.yml` | ยิงเช็คทุก 10 นาทีบน GitHub Actions |
+| ข้อความหน้าใดหน้าหนึ่ง | `site.json` → `pages` (หา `slug` ของหน้านั้น) |
+| เมนูด้านบน / ชื่อแบรนด์ / footer | `site.json` → `nav`, `brand`, `footer` |
+| ที่อยู่เซิร์ฟเวอร์ / protocol ที่ยิงเช็ค | `monitor.json` |
+| บทความ | `blog.json` → เพิ่มรายการใน `posts` |
+| สี / หน้าตา | `style.css` |
+
+แก้แล้วรัน:
+
+```bash
+python3 tools/build.py          # สร้างทุกหน้าใหม่
+python3 tools/build.py --check  # ตรวจอย่างเดียว ไม่เขียนไฟล์
+```
+
+**ไฟล์ที่ build สร้างขึ้นห้ามแก้ด้วยมือ** — รอบถัดไปจะถูกเขียนทับ
+
+## หน้าที่มี
+
+| path | ไฟล์ | เนื้อหา |
+|---|---|---|
+| `/` | `index.html` | แนะนำ + ที่อยู่ + สถานะ + ลิงก์ไปหน้าอื่น + บทความล่าสุด |
+| `/join/` | `join/index.html` | วิธีเข้าเกม, สถานะ, ความหมายของค่า, เรื่องชื่อผู้เล่น |
+| `/rules/` | `rules/index.html` | กติกา |
+| `/about/` | `about/index.html` | ที่มา, สิ่งที่เอาจาก 2b2t/SMP, คำสั่ง |
+| `/donate/` | `donate/index.html` | สนับสนุน, สิ่งที่สัญญา |
+| `/blog/` | `blog/index.html` | รายการบทความ |
+| `/blog/<slug>/` | `blog/<slug>/index.html` | บทความหนึ่งชิ้น |
+
+ทุกหน้าอยู่ใน `site.json` → `pages` ยกเว้นบทความซึ่งมาจาก `blog.json`
+
+## เพิ่มบทความ
+
+เปิด `blog.json` แล้วเพิ่มหนึ่งรายการ:
+
+```json
+{
+  "slug": "ชื่อไฟล์-hook",
+  "title": "หัวข้อบทความ",
+  "date": "2026-12-18",
+  "tag": "ประกาศ",
+  "lede": "ประโยคเปิดที่ใช้เป็น description ด้วย",
+  "blocks": [
+    { "type": "prose", "text": "ย่อหน้าปกติ รองรับ <code>code</code>" },
+    { "type": "heading", "text": "หัวข้อย่อย" },
+    { "type": "list", "items": ["ข้อหนึ่ง", "ข้อสอง"] },
+    { "type": "code", "text": "/main" },
+    { "type": "quote", "text": "คำพูดที่ยกมา" }
+  ]
+}
+```
+
+- `slug` ต้องเป็น `a-z` `0-9` และขีดกลาง (ใช้เป็นชื่อโฟลเดอร์)
+- รายการเรียงจาก `date` ใหม่ไปเก่าเอง ไม่ต้องเรียงในไฟล์
+- `lede` ถูกใช้เป็น `<meta name="description">` และ OG description
+- รองรับ `prose`, `heading`, `list`, `code`, `quote`, `table`
+
+## บล็อกที่ใช้ในหน้า (`site.json` → `pages[].blocks`)
+
+| type | ใช้ทำอะไร |
+|---|---|
+| `join` | กล่องที่อยู่ + กล่องสถานะ (มี MONITOR marker) |
+| `section` | หัวข้อ + lede + บล็อกซ้อนข้างใน |
+| `steps` | ลำดับขั้นแบบมีเลข |
+| `table` | ตารางสองคอลัมน์ (`gap: true` = เว้นระยะบน) |
+| `links` | ลิสต์ลิงก์ไปหน้าอื่นพร้อมคำอธิบาย |
+| `posts` | บทความล่าสุด (`limit`) |
+| `notice` | กล่องเตือนสีส้ม |
+| `prose` | ย่อหน้าอ่านยาว |
+| `pill` | ป้ายสถานะ + คำอธิบาย |
+| `promises` | กล่องรายการสัญญา |
+| `credit` / `repo_credit` / `back` | เครดิตท้ายหน้า / เครดิตที่มีลิงก์ repo / ลิงก์กลับสารบัญ |
+
+ข้อความทุกค่าถูก escape ก่อน แล้วค่อยเปิด `code` `strong` `em` `b` `i` กลับ
+จึงแทรก `<script>` ผ่าน config ไม่ได้
 
 ## ระบบเช็คสถานะและ ping
 
-หน้าเว็บแสดงสถานะจริง ไม่ใช่ตัวเลขที่พิมพ์ค้างไว้ แต่ **ไม่มี JavaScript ในหน้า** —
-ค่าถูกเขียนลง HTML โดยสคริปต์เป็นรอบ ๆ แทน
+หน้าเว็บแสดงสถานะจริงโดยไม่มี JavaScript — ค่าถูกเขียนลง HTML โดยสคริปต์เป็นรอบ ๆ
 
 ```bash
-python3 tools/ping.py            # เช็คครั้งเดียว เขียน status.json + อัปเดต index.html
+python3 tools/ping.py            # เช็คครั้งเดียว เขียน status.json + อัปเดตทุกหน้าที่มี marker
 python3 tools/ping.py --print    # ดูผลเฉย ๆ ไม่เขียนไฟล์
-python3 tools/watch.sh 120       # วนทุก 2 นาที + commit/push (ใช้บนเครื่องเซิร์ฟเวอร์)
+python3 tools/watch.sh 120       # วนทุก 2 นาที + commit/push
 ```
 
-สคริปต์คุยโปรโตคอล Minecraft เอง (handshake → status → ping/pong) ด้วย socket
-ล้วน ไม่ใช้ไลบรารีภายนอก และวัดได้สองค่า:
+กล่องสถานะอยู่ทั้งหน้าแรกและหน้า `/join/` — สคริปต์เขียนทับ **ทุก** `index.html`
+ที่มี marker ไม่ใช่แค่หน้าแรก
 
 | ค่า | คืออะไร |
 |---|---|
@@ -44,53 +101,41 @@ python3 tools/watch.sh 120       # วนทุก 2 นาที + commit/push 
 | `status_ms` | เวลาไปกลับของ ping packet — ค่าที่หน้าเว็บแสดง |
 
 > **ping นี้คือ ping ของเครื่องที่ยิงเช็ค ไม่ใช่ ping ของคนอ่านเว็บ**
-> GitHub Actions อยู่ต่างประเทศ ตัวเลขจึงสูงกว่าที่ผู้เล่นไทยเห็นจริง
-> ถ้าจะให้ตรง ให้รัน `tools/watch.sh` บนเครื่องเซิร์ฟเวอร์เองแทน Actions
 
-แก้ที่อยู่หรือเวอร์ชันที่ใช้ยิงเช็คได้ที่ `monitor.json` (`address`, `port`,
-`protocol`) — ค่า `protocol` ต้องตรงกับเวอร์ชันเกม ไม่งั้นเซิร์ฟเวอร์จะปฏิเสธ
-handshake ทั้งที่ยังออนไลน์อยู่
+ดูรายละเอียดที่ [`docs/PING.md`](docs/PING.md)
 
-ในหน้าเว็บ กล่องสถานะและที่อยู่ถูกล้อมด้วย marker:
+## ไอคอน
 
-```html
-<!-- MONITOR:panel:start --> ... <!-- MONITOR:panel:end -->
-<!-- MONITOR:ip:start --> ... <!-- MONITOR:ip:end -->
+```bash
+python3 tools/icons.py
 ```
 
-ทุกอย่างระหว่าง marker ถูกเขียนทับทุกรอบ **อย่าแก้ด้วยมือ** — ถ้าลบ marker
-หาย สคริปต์จะข้ามการเขียนหน้าและเตือนใน stderr
+สร้าง `favicon.ico`, `favicon-32.png`, `apple-touch-icon.png`, `icon-512.png`, `og.png`
+จากค่า `site.icon_glyph` / `icon_label` / `icon_subtitle` และสีใน `site.colors`
 
-## SEO ที่ใส่ไว้
+ต้องมี Pillow ที่ build พร้อม raqm (HarfBuzz) — ไม่มีแล้วอักษรไทยจะเรียงผิด
+เพราะ Java 2D ไม่ทำ complex text shaping
 
-- `<title>` 59 ตัวอักษร, `description` 138 ตัวอักษร (ไม่ถูกตัดในผลค้นหา)
+## SEO ที่ใส่ไว้ทุกหน้า
+
+- `title` / `description` ต่อหน้า (ตรวจความยาวด้วย `--check`)
 - `canonical` + `hreflang` (`th`, `x-default`)
-- Open Graph ครบ (type, locale, image 1200×630, image:alt) สำหรับ Facebook/LINE
-- Twitter Card แบบ `summary_large_image`
-- JSON-LD: `WebSite`, `Organization`, `VideoGame`, `FAQPage` (4 ข้อ)
-- `robots.txt` + `sitemap.xml` + `manifest.webmanifest`
-- `theme-color` ส้ม `#d2601a` ให้แถบเบราว์เซอร์มือถือเข้าธีม
-
-## แก้เนื้อหา
-
-ข้อความทั้งหมดอยู่ใน `index.html` ที่เดียว ไม่มีไฟล์อื่นต้องแก้
-แก้แล้วเปิดดูได้เลย ไม่ต้อง build
+- Open Graph + Twitter Card (บทความใช้ `og:type=article`)
+- JSON-LD: `WebSite`, `Organization` ทุกหน้า; `VideoGame` + `FAQPage` หน้าแรก;
+  `Blog` หน้าสารบัญ; `BlogPosting` บทความ; `WebPage` หน้าปกติ
+- `robots.txt` + `sitemap.xml` (ทุกหน้าใน sitemap) + `manifest.webmanifest`
 
 ## ย้ายไปโดเมนของตัวเอง
 
-```bash
-./set-url.sh https://โดเมนของคุณ/
-```
+แก้ `site.url` ใน `site.json` แล้วรัน `python3 tools/build.py`
 
-สคริปต์จะเปลี่ยน `canonical`, `og:url`, `og:image`, `twitter:image`, `hreflang`,
-`robots.txt` และ `sitemap.xml` ให้ตรงกันทั้งหมด (ต้องมี `/` ปิดท้าย)
+`tools/build.py` เติม base path ให้ลิงก์ภายในเอง (ตอนนี้คือ `/Mod/`)
+ลิงก์ใน config เขียนเป็น `/join/` ได้เลย ไม่ต้องใส่ `/Mod/`
 
 ## กติกาการแก้
 
-- **ที่อยู่ในหน้าเว็บมาจาก `monitor.json`** — อย่าพิมพ์ที่อยู่ลงใน `index.html` เอง
-  เพราะจะถูกเขียนทับรอบถัดไป ให้แก้ที่ `monitor.json` แทน
+- **ที่อยู่ในหน้าเว็บมาจาก `monitor.json`** — อย่าพิมพ์ที่อยู่ลงใน config ของหน้า
+  เพราะจะถูกเขียนทับรอบถัดไป
 - **อย่าใส่ IP ของแบรนด์อื่น** — เว็บนี้เป็นของ openworld เท่านั้น
-- **ห้ามใส่ที่อยู่เซิร์ฟเวอร์ที่ยังไม่ยืนยัน** — ถ้ายังไม่ยืนยัน ให้ลบ `address`
-  ออกจาก `monitor.json` แล้วแก้ marker ในหน้าให้กลับเป็นข้อความปกติ
 - ไม่ใส่ JavaScript และไม่ใส่ลิงก์บริจาคที่ยังไม่เปิด
-- รักษาความยาว title/description ไว้ใกล้ค่าปัจจุบัน เพื่อไม่ให้ถูกตัดในผลค้นหา
+- รักษาความยาว title/description ให้ผ่าน `--check`
