@@ -124,7 +124,8 @@ a:focus-visible {
 }
 
 .intro h1 {
-	margin: 0 0 10px;
+	max-width: 64ch;
+	margin: 0 auto 10px;
 	font-size: 34px;
 	line-height: 1.25;
 	letter-spacing: -0.02em;
@@ -132,65 +133,50 @@ a:focus-visible {
 }
 
 .intro p {
-	margin: 0;
+	margin: 0 auto;
 	max-width: 60ch;
 	font-size: 17px;
 	color: var(--ink-soft);
 }
 
-/* ---------- join panel ---------- */
+/* ---------- address in header ---------- */
 
-.join {
-	display: grid;
-	gap: 0;
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
-	background: var(--panel);
-	overflow: hidden;
-}
-
-.join main {
-	display: block;
-}
-
-.join-ip {
+.head-address {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px 16px;
-	padding: 18px 20px;
+	align-items: baseline;
+	gap: 4px 10px;
+	margin: 0;
+	width: 100%;
+	padding-top: 6px;
+	border-top: 1px solid var(--line);
+	font-size: 14px;
+	color: var(--ink-soft);
+	flex-basis: 100%;
 }
 
-.join-ip .label {
-	flex: 0 0 auto;
-	font-size: 12px;
+.head-address .label {
+	font-size: 11px;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 	color: var(--muted);
 }
 
-.address {
-	font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
-		"Liberation Mono", monospace;
-	font-size: 22px;
+.head-address .address {
+	font-size: 16px;
 	font-weight: 700;
-	color: var(--ink);
-	letter-spacing: -0.01em;
-	word-break: break-all;
 }
 
-.address.edit {
-	color: var(--muted);
-	font-size: 16px;
-	font-weight: 400;
-}
+/* ---------- join panel ---------- */
 
 .join-meta {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0;
-	border-top: 1px solid var(--line);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius);
 	background: var(--panel-alt);
+	overflow: hidden;
 }
 
 .join-meta div {
@@ -254,7 +240,7 @@ h2 .count {
 }
 
 .lede {
-	margin: 0 0 16px;
+	margin: 0 auto 16px;
 	max-width: 60ch;
 	color: var(--ink-soft);
 	font-size: 15px;
@@ -460,8 +446,8 @@ ul.rules li strong {
 		font-size: 26px;
 	}
 
-	.address {
-		font-size: 18px;
+	.head-address .address {
+		font-size: 14px;
 	}
 
 	td:first-child {
@@ -482,7 +468,7 @@ ul.rules li strong {
 
 p.prose {
 	max-width: 62ch;
-	margin: 0 0 12px;
+	margin: 0 auto 12px;
 	color: var(--ink-soft);
 	font-size: 15.5px;
 }
@@ -496,10 +482,10 @@ p.prose + p.prose {
 }
 
 p.credit {
-	margin-top: 20px;
+	max-width: 62ch;
+	margin: 20px auto 0;
 	color: var(--muted);
 	font-size: 14px;
-	max-width: 62ch;
 }
 
 /* ---------- 404 ---------- */
@@ -515,6 +501,8 @@ p.credit {
 
 .error-page p {
 	max-width: 55ch;
+	margin-left: auto;
+	margin-right: auto;
 	color: var(--ink-soft);
 }
 
@@ -573,34 +561,11 @@ p.credit {
 	color: var(--accent-dark);
 }
 
-.status-grid {
-	display: grid;
-	grid-template-columns: max-content 1fr;
-	gap: 4px 18px;
+.status-players {
 	margin: 0;
 	font-size: 14px;
-}
-
-.status-grid dt {
-	color: var(--muted);
-	font-size: 12px;
-	letter-spacing: 0.05em;
-	text-transform: uppercase;
-	align-self: center;
-}
-
-.status-grid dd {
-	margin: 0;
 	color: var(--ink);
-	font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
-		"Liberation Mono", monospace;
-	font-size: 14px;
-}
-
-.status-names {
-	margin: 10px 0 0;
-	font-size: 13px;
-	color: var(--ink-soft);
+	word-break: break-word;
 }
 
 .status-why {
@@ -677,18 +642,28 @@ p.more-links {
 article.post,
 .post {
 	max-width: 64ch;
+	margin-left: auto;
+	margin-right: auto;
 }
 
-body.post .intro,
+body.post .intro h1,
+body.post .intro p,
+body.post .page-meta,
+body.post .post,
 body.post .prose,
 body.post .post-list,
 body.post blockquote,
-body.post pre {
+body.post pre,
+body.post p.credit,
+body.post .more-links {
 	max-width: 64ch;
+	margin-left: auto;
+	margin-right: auto;
 }
 
 .post h2 {
-	margin: 28px 0 6px;
+	margin: 28px auto 6px;
+	max-width: 64ch;
 	font-size: 18px;
 	border-bottom: 1px solid var(--line);
 	padding-bottom: 6px;
@@ -699,7 +674,8 @@ body.post pre {
 }
 
 ul.post-list {
-	margin: 10px 0 16px;
+	max-width: 64ch;
+	margin: 10px auto 16px;
 	padding-left: 22px;
 	color: var(--ink-soft);
 	font-size: 15px;
@@ -711,7 +687,8 @@ ul.post-list li {
 }
 
 blockquote {
-	margin: 20px 0;
+	max-width: 64ch;
+	margin: 20px auto;
 	padding: 4px 0 4px 18px;
 	border-left: 3px solid var(--accent);
 }

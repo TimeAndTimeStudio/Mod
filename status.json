@@ -1,15 +1,13 @@
 {
   "address": "ngsgame.thddns.net",
   "port": 5550,
-  "checked_at": 1797514321,
-  "checked_at_iso": "2026-12-17T13:32:01Z",
+  "checked_at": 1797514869,
+  "checked_at_iso": "2026-12-17T13:41:09Z",
   "online": true,
   "players_online": 0,
   "players_max": 10,
   "player_sample": [],
   "version": "26.3",
   "protocol": 777,
-  "motd": "Time SMP",
-  "ping_ms": 46.3,
-  "status_ms": 19.9
+  "motd": "Time SMP"
 }

@@ -107,7 +107,7 @@ def monitor_ip(status: dict) -> str:
 
 
 def status_panel(status: dict) -> str:
-    """กล่องสถานะเริ่มต้น — tools/ping.py จะเขียนทับด้วยค่าจริงทุกรอบ
+    """กล่องสถานะเริ่มต้น — tools/status.py จะเขียนทับด้วยค่าจริงทุกรอบ
 
     ใช้ "เช็คล่าสุดเมื่อไหร่" แบบเวลาสัมบูรณ์ ไม่ใช่ "กี่นาทีที่แล้ว"
     เพราะถ้าใช้เวลาสัมพัทธ์ การ build ซ้ำจะได้ผลไม่เหมือนเดิมทุกวินาที
@@ -116,24 +116,24 @@ def status_panel(status: dict) -> str:
     import time
 
     sys.path.insert(0, str(ROOT / "tools"))
-    import ping  # ตัวสร้างกล่องตัวเดียวกับตอนยิงเช็ค
+    import status as monitor  # ตัวสร้างกล่องตัวเดียวกับตอนเช็ค
 
     checked_at = status.get("checked_at")
     now = checked_at or int(time.time())
-    body = ping.render_panel(status, now)
+    body = monitor.render_panel(status, now)
 
     if not checked_at:
         body = body.replace(
             "<strong>ออฟไลน์</strong>", "<strong>ยังไม่มีข้อมูล</strong>"
         )
         body = body.replace(
-            f"— {ping.relative_time(now, now)}",
+            f"— {monitor.relative_time(now, now)}",
             "— ยังไม่เคยเช็ค",
         )
     elif status.get("checked_at_iso"):
         stamp = status["checked_at_iso"].replace("T", " ").replace("Z", " UTC")
         body = body.replace(
-            f"เช็คล่าสุด {ping.relative_time(checked_at, now)}",
+            f"เช็คล่าสุด {monitor.relative_time(checked_at, now)}",
             f"เช็คล่าสุด {stamp}",
         )
 
@@ -145,6 +145,10 @@ def status_panel(status: dict) -> str:
 
 
 def block_join(b: dict, slug: str, cfg: dict) -> str:
+    """panels: สถานะผู้เล่น + ข้อมูลเซิร์ฟเวอร์
+
+    ที่อยู่เซิร์ฟเวอร์ถูกย้ายไปอยู่บนหัวเว็บแล้ว (เห็นได้ทุกหน้า ไม่ใช่แค่หน้านี้)
+    """
     status = load_status()
     meta = "\n".join(
         f'\t\t\t<div>{inline(m["label"])} <strong>{inline(m["value"])}</strong></div>'
@@ -160,16 +164,8 @@ def block_join(b: dict, slug: str, cfg: dict) -> str:
         links = f'\n\t\t<p class="more-links">\n{items}\n\t\t</p>'
 
     return f'''	<section id="join">
-		<div class="join">
-			<div class="join-ip">
-				<span class="label">{inline(b["address_label"])}</span>
-				<!-- MONITOR:ip:start -->
-				<span class="address">{inline(monitor_ip(status))}</span>
-				<!-- MONITOR:ip:end -->
-			</div>
-			<div class="join-meta">
+		<div class="join-meta">
 {meta}
-			</div>
 		</div>
 
 		<!-- MONITOR:panel:start -->
@@ -579,6 +575,8 @@ def render(cfg: dict, page: dict) -> str:
         "JSONLD": build_jsonld(cfg, page),
         "HOME_HREF": rel(slug) or "./",
         "BRAND_NAME": inline(brand["name"]),
+        "ADDRESS_LABEL": inline(cfg["header"]["address_label"]),
+        "ADDRESS": inline(monitor_ip(load_status())),
         "BRAND_TAG": inline(brand["tag"]),
         "NAV": active_nav(cfg, slug),
         "H1": inline(page["h1"]),

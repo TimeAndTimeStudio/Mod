@@ -17,13 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ping:
+  status:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: ping เซิร์ฟเวอร์
-        run: python3 tools/ping.py
+      - name: เช็คสถานะเซิร์ฟเวอร์
+        run: python3 tools/status.py
 
       - name: commit ถ้ามีการเปลี่ยนแปลง
         run: |

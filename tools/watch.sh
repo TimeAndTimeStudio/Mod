@@ -13,7 +13,7 @@ INTERVAL="${1:-120}"
 
 echo "เริ่ม monitor ทุก ${INTERVAL}s — กด Ctrl+C เพื่อหยุด"
 while true; do
-	if python3 tools/ping.py; then
+	if python3 tools/status.py; then
 		if ! git diff --quiet -- '*.html' status.json; then
 			git add -- '*.html' status.json
 			git commit -q -m "monitor: refresh server status $(date -u +%Y-%m-%dT%H:%MZ)"

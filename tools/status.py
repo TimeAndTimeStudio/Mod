@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""ยิงเช็คเซิร์ฟเวอร์ Minecraft ผ่าน Server List Ping (SLP)
+"""เช็คว่าเซิร์ฟเวอร์ Minecraft ออนไลน์อยู่ไหม และมีใครเล่นอยู่
 
 อ่านที่อยู่จาก monitor.json แล้วเขียน status.json ให้เว็บอ่าน
-วัด ping ได้สองค่า:
 
-  ping_ms        เวลาที่ใช้ไปกลับของ TCP handshake (จากเครื่องที่รันสคริปต์)
-  status_ms      เวลาที่ใช้ไปกลับของ ping packet ในโปรโตคอล (แม่นกว่า)
+สคริปต์นี้อ่านแค่รายชื่อผู้เล่น ไม่ได้วัดความเร็วการเชื่อมต่อ
+เบราว์เซอร์ไม่สามารถเปิด TCP ไปคุยโปรโตคอลเกมได้เอง สคริปต์จึงต้องเป็นคนถามให้
+แล้วเขียนผลลง HTML — หน้าเว็บจึงเป็น HTML นิ่ง ไม่มี JavaScript
 
 ไม่ใช้ไลบรารีภายนอก และไม่แตะเซิร์ฟเวอร์เลย — เป็นการอ่านค่าแบบที่หน้า
 Multiplayer ของเกมทำอยู่แล้ว
 
-    python3 tools/ping.py            # เขียน status.json
-    python3 tools/ping.py --print    # แสดงผลเฉย ๆ ไม่เขียนไฟล์
+    python3 tools/status.py            # เขียน status.json
+    python3 tools/status.py --print    # แสดงผลเฉย ๆ ไม่เขียนไฟล์
 """
 
 from __future__ import annotations
@@ -92,12 +92,14 @@ def handshake_payload(host: str, port: int, protocol: int) -> bytes:
     )
 
 
-def ping(host: str, port: int, protocol: int, timeout: float) -> dict:
-    tcp_start = time.perf_counter()
+def query(host: str, port: int, protocol: int, timeout: float) -> dict:
+    """handshake แล้วขอ status กลับมา — ไม่มีการวัดเวลาใด ๆ
+
+    ไม่ส่ง ping/pong ต่อ เพราะเราไม่ได้ใช้ค่าความหน่วง ส่งแค่ให้ได้รายชื่อผู้เล่น
+    ก็ปิดการเชื่อมต่อได้เลย
+    """
     sock = socket.create_connection((host, port), timeout=timeout)
     try:
-        tcp_ms = (time.perf_counter() - tcp_start) * 1000
-
         payload = handshake_payload(host, port, protocol)
         sock.sendall(varint(len(payload)) + payload)
         sock.sendall(varint(1) + varint(0x00))  # request
@@ -108,17 +110,6 @@ def ping(host: str, port: int, protocol: int, timeout: float) -> dict:
         if packet_id != 0x00:
             raise ValueError(f"ได้แพ็กเก็ตผิดชนิด: 0x{packet_id:02x}")
         status = json.loads(read_string(sock))
-
-        # ping/pong: ส่ง payload เดิมกลับมา วัดเวลาจริงของโปรโตคอล
-        nonce = struct.pack(">q", int(time.time() * 1000))
-        pong_body = varint(0x01) + nonce
-        rtt_start = time.perf_counter()
-        sock.sendall(varint(len(pong_body)) + pong_body)
-        read_varint(sock)
-        if read_varint(sock) != 0x01:
-            raise ValueError("ไม่ได้ pong กลับมา")
-        read_exact(sock, 8)
-        status_ms = (time.perf_counter() - rtt_start) * 1000
 
         players = status.get("players") or {}
         version = status.get("version") or {}
@@ -136,8 +127,6 @@ def ping(host: str, port: int, protocol: int, timeout: float) -> dict:
             "version": version.get("name"),
             "protocol": version.get("protocol"),
             "motd": flatten_motd(status.get("description")),
-            "ping_ms": round(tcp_ms, 1),
-            "status_ms": round(status_ms, 1),
         }
     finally:
         sock.close()
@@ -208,10 +197,27 @@ def indent_block(text: str, depth: int) -> str:
     )
 
 
+def player_line(record: dict) -> str:
+    """ข้อความเดียวที่บอกว่ามีใครเล่นอยู่ — ใช้ทั้งในกล่องและหน้าแรก"""
+    players = record.get("players_online")
+    max_players = record.get("players_max")
+    if players is None:
+        return "ไม่ทราบจำนวนผู้เล่น"
+    total = f"{players}/{max_players}" if max_players is not None else str(players)
+    if not players:
+        return f"ยังไม่มีคนเล่น · {total}"
+    sample = record.get("player_sample") or []
+    if sample:
+        return f"{total} · " + ", ".join(esc(n) for n in sample)
+    # เซิร์ฟเวอร์ไม่ได้ส่งรายชื่อมา (sample ว่าง) แต่มีคนเล่นอยู่
+    return f"มีผู้เล่น {total}"
+
+
 def render_panel(record: dict, now: int) -> str:
     """สร้าง HTML ของกล่องสถานะ — แทนที่ระหว่าง marker ทั้งคู่
 
-    ไม่มี JavaScript: ค่าที่เห็นคือค่าที่เขียนไว้ตอนรันสคริปต์
+    แสดงแค่ชื่อผู้เล่น ไม่มีตัวเลขความหน่วง เพราะค่านั้นวัดจากเครื่องที่เช็ค
+    ไม่ใช่ของคนอ่าน และทำให้คนอ่านเข้าใจผิดว่าเป็น ping ของตัวเอง
     """
     online = bool(record.get("online"))
     state = "online" if online else "offline"
@@ -220,29 +226,7 @@ def render_panel(record: dict, now: int) -> str:
 
     if online:
         title = "ออนไลน์"
-        players = record.get("players_online")
-        max_players = record.get("players_max")
-        count = f"{players}/{max_players}" if players is not None else "ไม่ทราบ"
-        ping_ms = record.get("status_ms") or record.get("ping_ms")
-        ping_text = f"{ping_ms:.0f} ms" if ping_ms is not None else "ไม่ทราบ"
-        version = record.get("version") or "?"
-        sample = record.get("player_sample") or []
-
-        rows = [
-            ("ผู้เล่น", count),
-            ("ping", ping_text),
-            ("เวอร์ชัน", esc(str(version))),
-        ]
-        names = ""
-        if sample:
-            names = (
-                '<p class="status-names">กำลังเล่น: '
-                + ", ".join(esc(n) for n in sample)
-                + "</p>"
-            )
-        body = '<dl class="status-grid">' + "".join(
-            f"<dt>{esc(k)}</dt><dd>{v}</dd>" for k, v in rows
-        ) + "</dl>" + names
+        body = f'<p class="status-players">{player_line(record)}</p>'
         note = f"เช็คล่าสุด {when}"
     else:
         title = "ออฟไลน์"
@@ -339,7 +323,7 @@ def main() -> int:
     }
 
     try:
-        record.update(ping(host, port, protocol, timeout))
+        record.update(query(host, port, protocol, timeout))
     except (OSError, EOFError, ValueError, json.JSONDecodeError) as err:
         record.update(
             {
@@ -348,8 +332,6 @@ def main() -> int:
                 "players_online": None,
                 "players_max": None,
                 "player_sample": [],
-                "ping_ms": None,
-                "status_ms": None,
             }
         )
 
@@ -364,11 +346,8 @@ def main() -> int:
         render_page(record, now)
 
     state = "ออนไลน์" if record["online"] else "ออฟไลน์"
-    players = record.get("players_online")
-    ping_ms = record.get("status_ms") or record.get("ping_ms")
-    detail = f"{players} ผู้เล่น" if players is not None else "-"
-    ms = f"{ping_ms} ms" if ping_ms is not None else "-"
-    print(f"{host}:{port} -> {state} · {detail} · {ms}")
+    detail = player_line(record).replace("&amp;", "&")
+    print(f"{host}:{port} -> {state} · {detail}")
     return 0 if record["online"] else 1
 
 

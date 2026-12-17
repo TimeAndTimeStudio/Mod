@@ -94,6 +94,12 @@
 			<a href="/Mod/about/">เกี่ยวกับ</a>
 			<a href="/Mod/donate/">สนับสนุน</a>
 		</nav>
+		<p class="head-address">
+			<span class="label">ที่อยู่เซิร์ฟเวอร์</span>
+			<!-- MONITOR:ip:start -->
+			<span class="address">ngsgame.thddns.net:5550</span>
+			<!-- MONITOR:ip:end -->
+		</p>
 	</div>
 </header>
 
@@ -108,18 +114,10 @@
 	</div>
 
 	<section id="join">
-		<div class="join">
-			<div class="join-ip">
-				<span class="label">ที่อยู่เซิร์ฟเวอร์</span>
-				<!-- MONITOR:ip:start -->
-				<span class="address">ngsgame.thddns.net:5550</span>
-				<!-- MONITOR:ip:end -->
-			</div>
-			<div class="join-meta">
+		<div class="join-meta">
 			<div>เวอร์ชัน <strong>26.3</strong></div>
 			<div>ไคลเอนต์ <strong>ไม่ต้องลงม็อด</strong></div>
 			<div>สถานะ <strong>ตรวจอัตโนมัติ</strong></div>
-			</div>
 		</div>
 
 		<!-- MONITOR:panel:start -->
@@ -127,15 +125,15 @@
 		<p class="status-head">
 		<span class="dot" aria-hidden="true"></span>
 		<strong>ออนไลน์</strong>
-		<span class="status-note">— เช็คล่าสุด 2026-12-17 13:32:01 UTC</span>
+		<span class="status-note">— เช็คล่าสุด 2026-12-17 13:41:09 UTC</span>
 		</p>
-		<dl class="status-grid"><dt>ผู้เล่น</dt><dd>0/10</dd><dt>ping</dt><dd>20 ms</dd><dt>เวอร์ชัน</dt><dd>26.3</dd></dl>
+		<p class="status-players">ยังไม่มีคนเล่น · 0/10</p>
 		</div>
 		<!-- MONITOR:panel:end -->
 
 		<div class="notice">
 			<p>
-				<strong>ที่อยู่ข้างบนเป็นที่อยู่จริงที่ยิงเช็คได้.</strong>
+				<strong>ที่อยู่บนหัวเว็บคือที่อยู่จริงที่เช็คได้.</strong>
 				ถ้าสถานะขึ้นออฟไลน์ แปลว่าเซิร์ฟเวอร์ไม่ตอบในรอบล่าสุด ไม่ใช่ที่อยู่ผิด — ลองใหม่อีกครั้งภายหลัง
 			</p>
 		</div>
@@ -165,16 +163,20 @@
 	<section>
 		<h2>สถานะเซิร์ฟเวอร์</h2>
 		<p class="lede">
-			ตัวเลขในกล่องด้านบนมาจากการยิงเช็คจริงทุกไม่กี่นาที ไม่ใช่การนับจากผู้เล่นในเว็บ — ไม่มีสคริปต์ในหน้านี้เลย
+			กล่องด้านบนถูกเขียนค่าลง HTML ตรง ๆ ทุกไม่กี่นาที — ไม่มีสคริปต์ในหน้านี้เลย จึงยังอ่านได้แม้ปิด JavaScript
 		</p>
 
 		<table>
 			<tr><th>ค่า</th><th>ความหมาย</th></tr>
 			<tr><td>ออนไลน์ / ออฟไลน์</td><td>เซิร์ฟเวอร์ตอบ handshake หรือไม่ — ไม่ตอบคือออฟไลน์จริง</td></tr>
-			<tr><td>ผู้เล่น</td><td>จำนวนที่เซิร์ฟเวอร์รายงาน ณ เวลาที่เช็ค</td></tr>
-			<tr><td>ping</td><td>เวลาไปกลับของแพ็กเก็ตวัดจากเครื่องที่ยิงเช็ค ไม่ใช่ ping ของคุณ</td></tr>
+			<tr><td>ผู้เล่น</td><td>จำนวนที่เซิร์ฟเวอร์รายงาน ณ เวลาที่เช็ค เช่น <code>3/10</code></td></tr>
+			<tr><td>ชื่อผู้เล่น</td><td>รายชื่อที่เซิร์ฟเวอร์ส่งมา บางครั้งเซิร์ฟเวอร์ส่งมาแค่นับ ไม่ส่งชื่อ</td></tr>
 			<tr><td>เวลาเช็ค</td><td>ค่าอาจเก่าได้ถึงหนึ่งรอบ (ปกติ 2 นาที)</td></tr>
 		</table>
+
+		<p class="prose">
+			เว็บนี้ไม่แสดง ping เพราะค่า ping วัดจากเครื่องที่รันสคริปต์ ไม่ใช่จากเครื่องที่คุณใช้ดูเว็บ ตัวเลขนั้นจึงไม่เกี่ยวกับคุณเลย อยากรู้ ping จริงให้ดูที่หน้า Multiplayer ในเกม
+		</p>
 	</section>
 
 	<section>
