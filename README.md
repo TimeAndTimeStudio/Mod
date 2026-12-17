@@ -62,6 +62,17 @@ python3 tools/build.py --check  # ตรวจอย่างเดียว ไ
 - `lede` ถูกใช้เป็น `<meta name="description">` และ OG description
 - รองรับ `prose`, `heading`, `list`, `code`, `quote`, `table`
 
+## ลบบทความ
+
+ลบออกจาก `blog.json` แล้วรัน `python3 tools/build.py`
+
+```bash
+python3 tools/build.py
+```
+
+`build.py` จะลบ `blog/<slug>/` ที่ไม่ได้อยู่ใน config แล้วเอง
+พร้อมเอาออกจาก `sitemap.xml` — ไม่ต้องลบโฟลเดอร์เอง และห้ามลบเองเพราะจะกลับมาใหม่รอบหน้าที่ build
+
 ## บล็อกที่ใช้ในหน้า (`site.json` → `pages[].blocks`)
 
 | type | ใช้ทำอะไร |

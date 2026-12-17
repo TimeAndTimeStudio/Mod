@@ -942,6 +942,20 @@ def main() -> int:
     write(ROOT / "robots.txt", build_robots(cfg))
     write(ROOT / "sitemap.xml", build_sitemap(cfg, pages, lastmod))
     write(ROOT / "manifest.webmanifest", build_manifest(cfg))
+
+    # ---------- ลบ output เก่า ----------
+    # ทุก index.html ใน repo มาจาก build.py — ตัวไหนไม่อยู่ในรอบนี้คือถูกเอาออกจาก config แล้ว
+    # ไม่มีขั้นตอนนี้ การลบบทความจาก blog.json จะทิ้งโฟลเดอร์เก่าไว้ให้คนเข้าได้อยู่
+    stale = [
+        p for p in sorted(ROOT.rglob("index.html"))
+        if ".git" not in p.parts and p not in rendered
+    ]
+    for p in stale:
+        p.unlink()
+        parent = p.parent
+        if parent != ROOT and not any(parent.iterdir()):
+            parent.rmdir()
+        print(f"ลบไฟล์เก่า: {p.relative_to(ROOT)}")
     write(ROOT / "404.html", apply_base(build_404(cfg), cfg))
 
     for path in sorted(rendered):
