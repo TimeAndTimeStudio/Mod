@@ -1,0 +1,5 @@
+# Time SMP Open World
+User-agent: *
+Allow: /
+
+Sitemap: https://timeandtimestudio.github.io/TimeSMP-OpenWorld/sitemap.xml

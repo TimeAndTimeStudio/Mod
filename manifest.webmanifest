@@ -1,0 +1,17 @@
+{
+  "name": "Time SMP Open World",
+  "short_name": "Time SMP",
+  "description": "เซิร์ฟเวอร์ Minecraft Java 26.3 สไตล์ open world โลกเดียว ไม่มีที่ดิน ไม่มีโซนปลอดภัย",
+  "lang": "th",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f4f0",
+  "theme_color": "#d2601a",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "favicon-32.png", "sizes": "32x32", "type": "image/png" }
+  ]
+}
