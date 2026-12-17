@@ -145,10 +145,10 @@ def status_panel(status: dict) -> str:
 
 
 def block_join(b: dict, slug: str, cfg: dict) -> str:
-    """กล่องที่อยู่ + ข้อมูลเซิร์ฟเวอร์ + กล่องสถานะผู้เล่น
+    """กล่องข้อมูลเซิร์ฟเวอร์ + กล่องสถานะผู้เล่น
 
-    ที่อยู่ต้องมาจาก monitor.json ผ่าน marker เท่านั้น — ห้ามพิมพ์ใน site.json
-    เพราะรอบเช็คถัดไปจะเขียนทับ
+    ที่อยู่โชว์เฉพาะหน้าที่ตั้ง `"address": true` — ต้องการให้เห็นแค่หน้าเข้าเกม
+    ที่อยู่ต้องมาจาก monitor.json ผ่าน marker เท่านั้น ห้ามพิมพ์ใน site.json
     """
     status = load_status()
     meta = "\n".join(
@@ -164,15 +164,20 @@ def block_join(b: dict, slug: str, cfg: dict) -> str:
         )
         links = f'\n\t\t<p class="more-links">\n{items}\n\t\t</p>'
 
-    return f'''	<section id="join">
-		<div class="join">
-			<div class="join-ip">
-				<span class="label">{inline(b["address_label"])}</span>
+    address = ""
+    if b.get("address"):
+        label = b.get("address_label") or "ที่อยู่เซิร์ฟเวอร์"
+        address = f'''			<div class="join-ip">
+				<span class="label">{inline(label)}</span>
 				<!-- MONITOR:ip:start -->
 				<span class="address">{inline(monitor_ip(status))}</span>
 				<!-- MONITOR:ip:end -->
 			</div>
-			<div class="join-meta">
+'''
+
+    return f'''	<section id="join">
+		<div class="join">
+{address}			<div class="join-meta">
 {meta}
 			</div>
 		</div>
@@ -890,10 +895,24 @@ def main() -> int:
                 problems.append(f"slug ซ้ำ: {p['slug']}")
             dup.add(p["slug"])
 
-        home = rendered[ROOT / "index.html"]
-        for marker in ("MONITOR:panel:start", "MONITOR:panel:end", "MONITOR:ip:start", "MONITOR:ip:end"):
-            if marker not in home:
-                problems.append(f"หน้าแรกไม่มี marker {marker}")
+        # กล่องสถานะต้องมีทั้งหน้าแรกและหน้าเข้าเกม
+        # ที่อยู่มีแค่หน้าเข้าเกม — ไม่ต้องมีที่หน้าแรก
+        requirements = {
+            ROOT / "index.html": ("MONITOR:panel:start", "MONITOR:panel:end"),
+            ROOT / "join" / "index.html": (
+                "MONITOR:panel:start",
+                "MONITOR:panel:end",
+                "MONITOR:ip:start",
+                "MONITOR:ip:end",
+            ),
+        }
+        for path, markers in requirements.items():
+            if path not in rendered:
+                problems.append(f"ไม่มีหน้าที่ต้องสร้าง: {path.relative_to(ROOT)}")
+                continue
+            for marker in markers:
+                if marker not in rendered[path]:
+                    problems.append(f"{path.relative_to(ROOT)} ไม่มี marker {marker}")
 
         for path, text in rendered.items():
             if "<script>" in text.replace('<script type="application/ld+json">', ""):
