@@ -107,18 +107,36 @@ def monitor_ip(status: dict) -> str:
 
 
 def status_panel(status: dict) -> str:
-    """กล่องสถานะเริ่มต้น — tools/ping.py จะเขียนทับด้วยค่าจริงทุกรอบ"""
+    """กล่องสถานะเริ่มต้น — tools/ping.py จะเขียนทับด้วยค่าจริงทุกรอบ
+
+    ใช้ "เช็คล่าสุดเมื่อไหร่" แบบเวลาสัมบูรณ์ ไม่ใช่ "กี่นาทีที่แล้ว"
+    เพราะถ้าใช้เวลาสัมพัทธ์ การ build ซ้ำจะได้ผลไม่เหมือนเดิมทุกวินาที
+    ทำให้ diff รกและตรวจสอบย้อนหลังไม่ได้
+    """
     import time
 
     sys.path.insert(0, str(ROOT / "tools"))
     import ping  # ตัวสร้างกล่องตัวเดียวกับตอนยิงเช็ค
 
-    body = ping.render_panel(status, int(time.time()))
-    # render_panel คืน HTML ที่ขึ้นต้นด้วย \t\t อยู่แล้ว — ย่อหน้าทั้งบล็อกให้ตรงระดับ
-    if not status.get("checked_at"):
+    checked_at = status.get("checked_at")
+    now = checked_at or int(time.time())
+    body = ping.render_panel(status, now)
+
+    if not checked_at:
         body = body.replace(
             "<strong>ออฟไลน์</strong>", "<strong>ยังไม่มีข้อมูล</strong>"
         )
+        body = body.replace(
+            f"— {ping.relative_time(now, now)}",
+            "— ยังไม่เคยเช็ค",
+        )
+    elif status.get("checked_at_iso"):
+        stamp = status["checked_at_iso"].replace("T", " ").replace("Z", " UTC")
+        body = body.replace(
+            f"เช็คล่าสุด {ping.relative_time(checked_at, now)}",
+            f"เช็คล่าสุด {stamp}",
+        )
+
     lines = [line.lstrip("\t") for line in body.splitlines()]
     return "\n".join("\t\t" + line if line else line for line in lines)
 
