@@ -5,6 +5,8 @@
 #   ./set-url.sh https://smp.example.com/
 #
 # ต้องมี / ปิดท้าย ไม่งั้น sitemap กับ og:image จะประกอบ URL ผิด
+# URL ปัจจุบันอ่านจาก <link rel="canonical"> เสมอ — ไม่มีการฝังค่าตายตัว
+# จึงเรียกซ้ำได้ไม่จำกัดจำนวนครั้ง
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
@@ -19,13 +21,28 @@ case "$NEW" in
 esac
 
 cd "$(dirname "$0")"
-OLD='https://timeandtimestudio.github.io/TimeSMP-OpenWorld/'
 
-files=$(grep -rl -- "$OLD" index.html robots.txt sitemap.xml 2>/dev/null || true)
+# ฐานปัจจุบัน = ค่าของ canonical ใน index.html
+OLD=$(sed -n 's|.*<link rel="canonical" href="\([^"]*\)">.*|\1|p' index.html | head -1)
+
+if [ -z "$OLD" ]; then
+	echo "error: อ่าน canonical จาก index.html ไม่ได้" >&2
+	exit 1
+fi
+
+if [ "$OLD" = "$NEW" ]; then
+	echo "URL นี้เป็นค่าเดิมอยู่แล้ว: $OLD"
+	exit 0
+fi
+
+case "$NEW" in
+	"$OLD"*) ;;
+	*) echo "note: URL ใหม่ไม่ได้ขึ้นต้นด้วยของเดิม — จะเขียนทับทั้งค่า" ;;
+esac
+
+files=$(grep -rl -- "$OLD" *.html robots.txt sitemap.xml manifest.webmanifest 2>/dev/null || true)
 if [ -z "$files" ]; then
-	# เรียกซ้ำหลังเปลี่ยนไปแล้ว: ค้นหา URL ฐานปัจจุบันจาก canonical แทน
-	OLD=$(grep -o 'https://[^"]*TimeSMP[^"]*/\|href="https://[^"]*/"' index.html | head -1 | sed 's/^href="//; s/"$//')
-	echo "ไม่พบ URL เดิมที่รู้จัก (ฐานปัจจุบัน: ${OLD:-ไม่ทราบ})" >&2
+	echo "error: ไม่พบ '$OLD' ในไฟล์ใดเลย" >&2
 	exit 1
 fi
 

@@ -1,0 +1,38 @@
+name: monitor
+
+# ยิงเช็คเซิร์ฟเวอร์ทุก 10 นาที แล้ว commit ค่าที่ได้กลับเข้า branch
+# GitHub จำกัด cron ของ Actions ไว้ที่ทุก 5 นาทีเป็นอย่างต่ำ และอาจช้ากว่านั้น
+# ได้ถ้าคิวงานแน่น — หน้าเว็บจึงแสดง "เช็คล่าสุด ..." ไว้ให้เห็นความจริง
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monitor
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ping เซิร์ฟเวอร์
+        run: python3 tools/ping.py
+
+      - name: commit ถ้ามีการเปลี่ยนแปลง
+        run: |
+          if git diff --quiet -- index.html status.json; then
+            echo "ไม่มีอะไรเปลี่ยน"
+            exit 0
+          fi
+          git config user.name  "monitor-bot"
+          git config user.email "monitor-bot@users.noreply.github.com"
+          git add index.html status.json
+          git commit -m "monitor: refresh server status $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push

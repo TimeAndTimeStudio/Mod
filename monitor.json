@@ -1,0 +1,8 @@
+{
+  "address": "ngsgame.thddns.net",
+  "port": 5550,
+  "protocol": 777,
+  "timeout": 8,
+  "interval_seconds": 120,
+  "comment": "777 = Minecraft 26.3 (ค่าที่เซิร์ฟเวอร์ตอบจริง) · 767=1.21 · 769=26.2 ถ้าเซิร์ฟอัปเดตแล้ว ping ไม่ผ่าน ให้แก้ค่านี้"
+}

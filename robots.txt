@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://timeandtimestudio.github.io/TimeSMP-OpenWorld/sitemap.xml
+Sitemap: https://timeandtimestudio.github.io/Mod/sitemap.xml
