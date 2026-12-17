@@ -125,7 +125,7 @@ a:focus-visible {
 
 .intro h1 {
 	max-width: 64ch;
-	margin: 0 auto 10px;
+	margin: 0 0 10px;
 	font-size: 34px;
 	line-height: 1.25;
 	letter-spacing: -0.02em;
@@ -133,7 +133,7 @@ a:focus-visible {
 }
 
 .intro p {
-	margin: 0 auto;
+	margin: 0;
 	max-width: 60ch;
 	font-size: 17px;
 	color: var(--ink-soft);
@@ -245,7 +245,7 @@ h2 .count {
 }
 
 .lede {
-	margin: 0 auto 16px;
+	margin: 0 0 16px;
 	max-width: 60ch;
 	color: var(--ink-soft);
 	font-size: 15px;
@@ -469,7 +469,7 @@ ul.rules li strong {
 
 p.prose {
 	max-width: 62ch;
-	margin: 0 auto 12px;
+	margin: 0 0 12px;
 	color: var(--ink-soft);
 	font-size: 15.5px;
 }
@@ -484,7 +484,7 @@ p.prose + p.prose {
 
 p.credit {
 	max-width: 62ch;
-	margin: 20px auto 0;
+	margin: 20px 0 0;
 	color: var(--muted);
 	font-size: 14px;
 }
@@ -502,8 +502,6 @@ p.credit {
 
 .error-page p {
 	max-width: 55ch;
-	margin-left: auto;
-	margin-right: auto;
 	color: var(--ink-soft);
 }
 

@@ -168,15 +168,16 @@ def write_atomically(path: Path, data: dict) -> None:
 # ------------------------------------------------------------ html render
 
 
-def relative_time(then: int, now: int) -> str:
-    delta = max(0, now - then)
-    if delta < 60:
-        return f"{delta} วินาทีที่แล้ว"
-    if delta < 3600:
-        return f"{delta // 60} นาทีที่แล้ว"
-    if delta < 86400:
-        return f"{delta // 3600} ชั่วโมงที่แล้ว"
-    return f"{delta // 86400} วันที่แล้ว"
+def checked_label(record: dict) -> str | None:
+    """เวลาที่เช็ค แบบเวลาสัมบูรณ์ ไม่ใช่ "กี่นาทีที่แล้ว"
+
+    เวลาสัมพัทธ์ทำให้ HTML เปลี่ยนทุกวินาทีที่รัน ทั้งที่ข้อมูลเท่าเดิม
+    diff จึงรกและตรวจย้อนหลังไม่ได้ ใช้เวลาจริงจะนิ่งกว่า
+    """
+    iso = record.get("checked_at_iso")
+    if not iso:
+        return None
+    return iso.replace("T", " ").replace("Z", " UTC")
 
 
 def esc(text: str) -> str:
@@ -221,18 +222,17 @@ def render_panel(record: dict, now: int) -> str:
     """
     online = bool(record.get("online"))
     state = "online" if online else "offline"
-    checked_at = record.get("checked_at")
-    when = relative_time(checked_at, now) if checked_at else "ยังไม่เคยเช็ค"
+    when = checked_label(record)
 
     if online:
         title = "ออนไลน์"
         body = f'<p class="status-players">{player_line(record)}</p>'
-        note = f"เช็คล่าสุด {when}"
+        note = f"เช็คล่าสุด {when}" if when else "ยังไม่เคยเช็ค"
     else:
         title = "ออฟไลน์"
         reason = record.get("error") or "เซิร์ฟเวอร์ไม่ตอบ"
         body = f'<p class="status-why">ไม่ตอบสนอง: {esc(str(reason))}</p>'
-        note = f"ลองล่าสุด {when}"
+        note = f"ลองล่าสุด {when}" if when else "ยังไม่เคยเช็ค"
 
     return (
         f'<div class="status-panel {state}">\n'
@@ -249,8 +249,8 @@ def render_panel(record: dict, now: int) -> str:
 def render_page(record: dict, now: int) -> bool:
     """แทนที่ระหว่าง marker ในทุกหน้าที่มี marker คืน True ถ้ามีการแก้ไฟล์
 
-    หน้าหลักกับหน้า /join/ ต่างก็มีที่อยู่และกล่องสถานะ ถ้าเขียนแค่หน้าแรก
-    หน้า /join/ จะค้างค่าที่ build ไว้ตลอดไป
+    ทุกไฟล์ที่มี marker ต้องถูกเขียน ไม่ใช่แค่หน้าแรก ถ้าเขียนแค่หน้าแรก
+    ไฟล์อื่นจะค้างค่าที่ build ไว้ตลอดไป
     """
     address = f'{esc(record["address"])}:{record["port"]}'
     changed = False

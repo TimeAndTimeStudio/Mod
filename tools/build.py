@@ -126,16 +126,6 @@ def status_panel(status: dict) -> str:
         body = body.replace(
             "<strong>ออฟไลน์</strong>", "<strong>ยังไม่มีข้อมูล</strong>"
         )
-        body = body.replace(
-            f"— {monitor.relative_time(now, now)}",
-            "— ยังไม่เคยเช็ค",
-        )
-    elif status.get("checked_at_iso"):
-        stamp = status["checked_at_iso"].replace("T", " ").replace("Z", " UTC")
-        body = body.replace(
-            f"เช็คล่าสุด {monitor.relative_time(checked_at, now)}",
-            f"เช็คล่าสุด {stamp}",
-        )
 
     lines = [line.lstrip("\t") for line in body.splitlines()]
     return "\n".join("\t\t" + line if line else line for line in lines)
@@ -833,7 +823,7 @@ def build_404(cfg: dict) -> str:
 		</p>
 		<p class="more-links">
 			<a href="/">หน้าแรก</a>
-			<a href="/join/">เข้าเกม</a>
+			<a href="/">เข้าเกม</a>
 			<a href="/blog/">บทความ</a>
 		</p>
 	</div>
@@ -895,11 +885,9 @@ def main() -> int:
                 problems.append(f"slug ซ้ำ: {p['slug']}")
             dup.add(p["slug"])
 
-        # กล่องสถานะต้องมีทั้งหน้าแรกและหน้าเข้าเกม
-        # ที่อยู่มีแค่หน้าเข้าเกม — ไม่ต้องมีที่หน้าแรก
+        # หน้าแรกคือหน้าเข้าเกม จึงต้องมีทั้งที่อยู่และกล่องสถานะ
         requirements = {
-            ROOT / "index.html": ("MONITOR:panel:start", "MONITOR:panel:end"),
-            ROOT / "join" / "index.html": (
+            ROOT / "index.html": (
                 "MONITOR:panel:start",
                 "MONITOR:panel:end",
                 "MONITOR:ip:start",
