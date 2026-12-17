@@ -26,6 +26,15 @@
 	box-sizing: border-box;
 }
 
+/* ซ่อน scrollbar ทุกจุด — ยังเลื่อนได้ตามเดิม */
+* {
+	scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+	display: none;
+}
+
 html {
 	-webkit-text-size-adjust: 100%;
 }

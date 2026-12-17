@@ -125,6 +125,59 @@ def pending_panel() -> str:
     )
 
 
+# script เช็คสถานะ — ฝังเฉพาะหน้าที่มีกล่องสถานะ (data-address)
+# หน้าบทความจึงไม่มี script นอกบล็อก JSON-LD อ่านจาก blog.json ล้วน
+STATUS_SCRIPT = r"""
+(function(){
+  var panels=document.querySelectorAll('.status-panel[data-address]');
+  if(!panels.length)return;
+  var api='https://api.mcsrvstat.us/3/';
+  panels.forEach(function(p){
+    var host=p.getAttribute('data-address');
+    var port=p.getAttribute('data-port');
+    if(!host)return;
+    fetch(api+host+':'+port)
+      .then(function(r){return r.json()})
+      .then(function(d){
+        var online=!!d.online;
+        var cls=online?'online':'offline';
+        var title=online?'ออนไลน์':'ออฟไลน์';
+        var players=d.players||{};
+        var po=players.online,pm=players.max;
+        var sample=(players.list||[]).map(function(e){return e.name}).filter(Boolean);
+        var total=po!=null?(pm!=null?po+'/'+pm:String(po)):null;
+        var body;
+        if(online){
+          if(!po)body='ยังไม่มีคนเล่น'+(total?' · '+total:'');
+          else if(sample.length)body=(total||'')+' · '+sample.join(', ');
+          else body='มีผู้เล่น '+(total||'');
+        }else{
+          body='ไม่ตอบสนอง';
+        }
+        var now=new Date();
+        var ts=now.toISOString().replace('T',' ').replace(/\.\d+Z$/,' UTC');
+        var note=online?'เช็คล่าสุด '+ts:'ลองล่าสุด '+ts;
+        p.className='status-panel '+cls;
+        p.innerHTML=
+          '<p class="status-head"><span class="dot" aria-hidden="true"></span>'+
+          '<strong>'+title+'</strong>'+
+          '<span class="status-note">— '+note+'</span></p>'+
+          '<p class="status-players">'+body+'</p>';
+      })
+      .catch(function(){
+        p.className='status-panel offline';
+        p.innerHTML=
+          '<p class="status-head"><span class="dot" aria-hidden="true"></span>'+
+          '<strong>ออฟไลน์</strong>'+
+          '<span class="status-note">— ต่อ API ไม่ได้</span></p>'+
+          '<p class="status-why">ไม่สามารถเช็คสถานะได้ในตอนนี้</p>';
+      });
+  });
+})();
+
+"""
+
+
 # ---------------------------------------------------------------- blocks
 
 
@@ -289,7 +342,6 @@ def block_posts(b: dict, slug: str = "/", cfg: dict | None = None) -> str:
 		<ul class="page-links">
 {items}
 		</ul>
-		<p class="more-links"><a href="/blog/">บทความทั้งหมด</a></p>
 	</section>'''
 
 
@@ -568,6 +620,11 @@ def render(cfg: dict, page: dict) -> str:
         "BLOCKS": body,
         "FOOTER_LINE1": inline(footer["line1"]),
         "FOOTER_META": footer_meta(cfg, page),
+        "STATUS_SCRIPT": (
+            "\n<script>\n" + STATUS_SCRIPT + "\n</script>"
+            if "data-address" in body
+            else ""
+        ),
         "BODY_CLASS": "post" if page.get("kind") == "post" else "page",
         "ARTICLE_CLASS": "post" if page.get("kind") == "post" else "page",
     }

@@ -9,7 +9,8 @@
 ```
 
 - `build.py` สร้างกล่องสถานะเป็น HTML นิ่งพร้อม `data-address` และ `data-port`
-- script เล็ก ๆ ใน `template/page.html` ยิง `https://api.mcsrvstat.us/3/{host}:{port}` ตอนเปิดหน้า
+- `build.py` ฝัง script ยิง `https://api.mcsrvstat.us/3/{host}:{port}` ตอนเปิดหน้า
+  เฉพาะหน้าที่มีกล่องสถานะ (หน้าแรก) — หน้าอื่นไม่มี script นี้เลย
 - ผลถูกเขียนลงกล่องสถานะโดยตรง ไม่มีขั้นตอนกลาง
 
 ## ไฟล์ที่เกี่ยวข้อง
@@ -17,8 +18,13 @@
 | ไฟล์ | หน้าที่ |
 |---|---|
 | `monitor.json` | ที่อยู่ + พอร์ตเซิร์ฟเวอร์ (build.py อ่านตอนสร้าง HTML) |
-| `tools/build.py` | สร้างกล่องสถานะ HTML นิ่งจาก monitor.json |
-| `template/page.html` | มี script ที่ยิง API ตอนเปิดหน้า |
+| `tools/build.py` | สร้างกล่องสถานะ HTML นิ่ง + ฝัง script เช็คสถานะเฉพาะหน้าแรก |
+| `template/page.html` | มี `{{STATUS_SCRIPT}}` ที่ build.py เติม script ตอนสร้าง |
+
+## หน้าบทความไม่พึ่งอะไรเลย
+
+ทุกหน้าใน `/blog/` สร้างจาก `blog.json` ล้วน ไม่มี script ที่เรียก API ภายนอก
+มีแค่ JSON-LD กับลิงก์คงที่เท่านั้น
 
 ## สิ่งที่แสดง
 
