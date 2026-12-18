@@ -37,8 +37,10 @@
 		return BASE + String(path).replace(/^\/+/, '');
 	}
 
+	/* ไฟล์ config ถูกแคชด้วย ETag/Last-Modified ของ Pages — เปิดซ้ำจึงได้ 304 และวาดหน้าไว
+	   ถ้าต้องการดึงใหม่จริง ๆ ให้เปลี่ยนเลข ?v= ที่ <script src="app.js?v=..."> */
 	function loadJSON(path) {
-		return fetch(withBase(path), { cache: 'no-cache' }).then(function (res) {
+		return fetch(withBase(path), { cache: 'default' }).then(function (res) {
 			if (!res.ok) throw new Error(path + ' → HTTP ' + res.status);
 			return res.json();
 		});
@@ -1024,22 +1026,42 @@
 
 		var page = null;
 
-		loadJSON('site.json')
-			.then(function (cfg) {
+		var monitorPromise = needsMonitor()
+			? loadJSON('monitor.json').catch(function () {
+					return {};
+			  })
+			: Promise.resolve({});
+
+		/* site.json กับ blog.json ไม่ได้ขึ้นต่อกัน — ยิงพร้อมกันเลย
+		   กล่องโหลดจึงอยู่แค่รอบ network จริง ไม่ใช่ผลบวกของสองรอบ */
+		var sitePromise = loadJSON('site.json');
+		var isBlog = isBlogPage();
+		var blogPromise = isBlog
+			? loadJSON('blog.json').catch(function () {
+					return { posts: [] };
+			  })
+			: null;
+
+		Promise.all([
+			sitePromise,
+			monitorPromise,
+			blogPromise || Promise.resolve(null)
+		])
+			.then(function (first) {
+				var cfg = first[0];
 				page = findPage(cfg);
-				return Promise.all([
-					Promise.resolve(cfg),
-					needsMonitor(page)
-						? loadJSON('monitor.json').catch(function () {
-								return {};
-						  })
-						: Promise.resolve({}),
-					needsBlog(page)
-						? loadJSON('blog.json').catch(function () {
-								return { posts: [] };
-						  })
-						: Promise.resolve({ posts: [] })
-				]);
+
+				// หน้าที่ไม่ใช่ blog และไม่ได้ฝัง block posts ก็ไม่ต้องรอ blog.json
+				if (blogPromise) return first;
+				if (!needsBlog(page)) return [cfg, first[1], { posts: [] }];
+
+				return loadJSON('blog.json')
+					.catch(function () {
+						return { posts: [] };
+					})
+					.then(function (posts) {
+						return [cfg, first[1], posts];
+					});
 			})
 			.then(function (result) {
 				var cfg = result[0];
@@ -1050,7 +1072,7 @@
 				renderFooter(cfg);
 
 				ctxMonitor = monitor;
-				if (isBlogPage()) {
+				if (isBlog) {
 					renderBlog(cfg, blog);
 				} else if (page) {
 					renderPage(cfg, page, {
