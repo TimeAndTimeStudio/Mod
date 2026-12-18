@@ -12,7 +12,7 @@
 (function () {
 	'use strict';
 
-	var BLOG_PATH = '/blog/';
+	var BLOG_PATH = '/';
 
 	var body = document.body;
 	var PAGE = body.getAttribute('data-page') || '/';
@@ -198,8 +198,8 @@
 		} else if (kind === 'blog-index') {
 			graph.push({
 				'@type': 'Blog',
-				'@id': base + 'blog/#blog',
-				url: base + 'blog/',
+				'@id': base + '#blog',
+				url: page.url,
 				name: page.title,
 				description: page.description,
 				inLanguage: site.lang + '-TH',
@@ -395,8 +395,8 @@
 		var title = b.title || blogCfg.list_heading || 'บทความล่าสุด';
 		var html = '<section><h2>' + inline(title) + '</h2><ul class="page-links">';
 		for (var i = 0; i < posts.length; i++) {
-			html += '<li><a href="' + attr(withBase(BLOG_PATH + '?p=' + posts[i].slug)) +
-				'">' + inline(posts[i].title) + '</a><span>' + inline(posts[i].date) +
+			html += '<li><a href="?p=' + attr(posts[i].slug) + '">' +
+				inline(posts[i].title) + '</a><span>' + inline(posts[i].date) +
 				' · ' + inline(posts[i].tag || '') + '</span></li>';
 		}
 		return html + '</ul></section>';
@@ -599,14 +599,14 @@
 
 	function renderBlogPost(cfg, post) {
 		var site = cfg.site;
-		var url = String(site.url).replace(/\/$/, '') + BLOG_PATH + '?p=' + post.slug;
+		var url = pageUrl(site, '/') + '?p=' + post.slug;
 		var description = plain(post.lede || post.title);
 		var blocks = post.blocks && post.blocks.length
 			? post.blocks
 			: [{ type: 'prose', text: post.lede || '' }];
 
 		var page = {
-			slug: BLOG_PATH + post.slug + '/',
+			slug: '/',
 			title: post.title + ' — ' + site.name,
 			description: description,
 			og_description: description,
@@ -682,7 +682,7 @@
 			inline(cfg.footer.source_label) + '</a> (' + attr(cfg.org.license) + ')'
 		];
 		if (cfg.footer.blog && cfg.blog) {
-			parts.push('<a href="' + attr(withBase(BLOG_PATH)) + '">' +
+			parts.push('<a href="' + attr(withBase('/')) + '">' +
 				inline(cfg.footer.blog) + '</a>');
 		}
 		parts.push(inline(cfg.footer.disclaimer));
@@ -929,8 +929,7 @@
 				panel.className = 'status-panel offline';
 				panel.innerHTML =
 					'<p class="status-head"><span class="dot" aria-hidden="true"></span>' +
-					'<strong>' + title + '</strong>' +
-					'<span class="status-note">— ' + note + '</span></p>' +
+					'<strong>' + title + '</strong></p>' +
 					(why ? '<p class="status-why">' + why + '</p>' : '');
 			}
 
@@ -960,16 +959,10 @@
 						message = 'ไม่ตอบสนอง';
 					}
 
-					var stamp = new Date().toISOString()
-						.replace('T', ' ')
-						.replace(/\.\d+Z$/, ' UTC');
-					var note = online ? 'เช็คล่าสุด ' + stamp : 'ลองล่าสุด ' + stamp;
-
 					panel.className = 'status-panel ' + (online ? 'online' : 'offline');
 					panel.innerHTML =
 						'<p class="status-head"><span class="dot" aria-hidden="true"></span>' +
-						'<strong>' + (online ? 'ออนไลน์' : 'ออฟไลน์') + '</strong>' +
-						'<span class="status-note">— ' + note + '</span></p>' +
+						'<strong>' + (online ? 'ออนไลน์' : 'ออฟไลน์') + '</strong></p>' +
 						'<p class="status-players">' + message + '</p>';
 				})
 				.catch(function () {
@@ -1006,8 +999,12 @@
 		return true;
 	}
 
+	function isBlogPage() {
+		return PAGE === '/' || PAGE === BLOG_PATH;
+	}
+
 	function needsBlog(page) {
-		if (PAGE === BLOG_PATH) return true;
+		if (isBlogPage()) return true;
 		if (!page || !page.blocks) return false;
 		for (var i = 0; i < page.blocks.length; i++) {
 			if (page.blocks[i] && page.blocks[i].type === 'posts') return true;
@@ -1055,7 +1052,7 @@
 				renderFooter(cfg);
 
 				ctxMonitor = monitor;
-				if (PAGE === BLOG_PATH) {
+				if (isBlogPage()) {
 					renderBlog(cfg, blog);
 				} else if (page) {
 					renderPage(cfg, page, {

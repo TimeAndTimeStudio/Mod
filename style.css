@@ -610,6 +610,56 @@ button.address:focus-visible {
 	margin: 0;
 }
 
+/* ---------- loading ---------- */
+
+/* กล่องโหลด: อยู่ใน HTML ตั้งแต่แรก (ไม่ต้องรอ JS) แล้วถูกแทนที่เมื่อข้อมูลมาถึง
+   ขนาด/พื้นเท่ากล่องเนื้อหาอื่น จึงไม่มีอะไรกระโดดตอนเนื้อหาจริงขึ้น */
+.loading-box {
+	margin: 0 0 14px;
+	padding: 20px 22px 22px;
+	background: var(--panel);
+}
+
+.loading-bar {
+	display: block;
+	height: 10px;
+	margin: 0 0 12px;
+	background: var(--panel-alt);
+	animation: loading-pulse 1.2s ease-in-out infinite;
+}
+
+.loading-bar::after {
+	content: "";
+	display: block;
+	height: 10px;
+	width: 42%;
+	background: var(--line);
+	animation: loading-slide 1.2s ease-in-out infinite;
+}
+
+.loading-text {
+	margin: 0;
+	color: var(--muted);
+	font-size: 14px;
+}
+
+@keyframes loading-pulse {
+	0%, 100% { opacity: 0.65; }
+	50% { opacity: 1; }
+}
+
+@keyframes loading-slide {
+	0% { transform: translateX(-30%); }
+	100% { transform: translateX(240%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.loading-bar,
+	.loading-bar::after {
+		animation: none;
+	}
+}
+
 /* ---------- sections ---------- */
 
 /* ทุกส่วนเป็นกล่องทึบแบบ 2b2t: พื้นเทาทึบ ไม่มีขอบ ไม่มีเส้นคั่น */
