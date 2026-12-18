@@ -552,7 +552,7 @@
 		}
 
 		paint(html, false);
-		renderAside(cfg, page, { monitor: {} });
+		renderAside(cfg, page, { monitor: ctxMonitor });
 		applyMeta(cfg, page);
 		writeJsonLd(cfg, page);
 	}
@@ -585,10 +585,13 @@
 		}
 
 		paint(html, true);
-		renderAside(cfg, page, { monitor: {} });
+		renderAside(cfg, page, { monitor: ctxMonitor });
 		applyMeta(cfg, page);
 		writeJsonLd(cfg, page);
 	}
+
+	/** ที่อยู่เซิร์ฟเวอร์สำหรับแถบข้างในหน้าบทความ (โหลดจาก boot) */
+	var ctxMonitor = {};
 
 	function renderBlog(cfg, blog) {
 		var posts = sortedPosts(blog);
@@ -1012,6 +1015,7 @@
 				renderNav(cfg);
 				renderFooter(cfg);
 
+				ctxMonitor = monitor;
 				if (PAGE === BLOG_PATH) {
 					renderBlog(cfg, blog);
 				} else if (page) {
