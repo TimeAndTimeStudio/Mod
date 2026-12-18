@@ -276,9 +276,14 @@
 		if (b.address) {
 			var label = b.address_label || 'ที่อยู่เซิร์ฟเวอร์';
 			var address = host ? host + ':' + port : 'ยังไม่ประกาศ';
-			html +=
-				'<div class="join-ip"><span class="label">' + inline(label) +
-				'</span><span class="address">' + inline(address) + '</span></div>';
+			/* กดที่ที่อยู่ = คัดลอกลงคลิปบอร์ด (ไม่มี action ที่ทำการได้ = แสดงเป็นข้อความเฉย ๆ) */
+			var tag = host ? 'button' : 'span';
+			html += '<div class="join-ip"><span class="label">' + inline(label) +
+				'</span><' + tag + ' class="address"' +
+				(host ? ' type="button" data-copy="' + attr(address) + '"' +
+					' title="กดเพื่อคัดลอก" aria-label="คัดลอกที่อยู่ ' + attr(address) + '"' : '') +
+				'>' + inline(address) + '</' + tag + '>' +
+				'<span class="copy-hint" aria-hidden="true">กดเพื่อคัดลอก</span></div>';
 		}
 
 		var meta = b.meta || [];
@@ -506,6 +511,7 @@
 		article.className = isPost ? 'post' : 'page';
 		article.innerHTML = html;
 		body.className = isPost ? 'post' : 'page';
+		initCopy();
 	}
 
 	/* -------------------------------------------------------- blog */
@@ -620,8 +626,10 @@
 		var logo = document.querySelector('.logo a');
 		if (logo) {
 			logo.setAttribute('href', withBase('/'));
-			logo.innerHTML = inline(cfg.brand.name) +
-				' <span class="tag">' + inline(cfg.brand.tag) + '</span>';
+			logo.innerHTML =
+				'<span class="logo-mark" aria-hidden="true">T</span>' +
+				'<span class="logo-text">' + inline(cfg.brand.name) +
+				' <span class="tag">' + inline(cfg.brand.tag) + '</span></span>';
 		}
 	}
 
@@ -667,6 +675,58 @@
 
 		window.addEventListener('resize', function () {
 			if (window.innerWidth > 720) setOpen(false);
+		});
+	}
+
+	/** ปุ่มที่อยู่: กดแล้วคัดลอก — ข้อความบนปุ่มเปลี่ยนชั่วครู่เป็น "คัดลอกแล้ว" */
+	function initCopy() {
+		var buttons = document.querySelectorAll('.address[data-copy]');
+		Array.prototype.forEach.call(buttons, function (button) {
+			var text = button.getAttribute('data-copy') || '';
+			var hint = button.parentNode
+				? button.parentNode.querySelector('.copy-hint')
+				: null;
+			var original = hint ? hint.textContent : '';
+
+			function done(okCopy) {
+				if (!hint) return;
+				hint.textContent = okCopy ? 'คัดลอกแล้ว' : 'คัดลอกไม่ได้ — เลือกข้อความแล้วกด Ctrl+C';
+				hint.className = 'copy-hint ' + (okCopy ? 'copied' : 'failed');
+				button.setAttribute('data-copied', okCopy ? 'true' : 'false');
+				setTimeout(function () {
+					hint.textContent = original;
+					hint.className = 'copy-hint';
+					button.removeAttribute('data-copied');
+				}, 2000);
+			}
+
+			function fallback() {
+				var area = document.createElement('textarea');
+				area.value = text;
+				area.setAttribute('readonly', 'readonly');
+				area.style.position = 'fixed';
+				area.style.top = '-1000px';
+				document.body.appendChild(area);
+				var picked = false;
+				try {
+					area.select();
+					picked = document.execCommand('copy');
+				} catch (e) {
+					picked = false;
+				}
+				document.body.removeChild(area);
+				done(!!picked);
+			}
+
+			button.addEventListener('click', function () {
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(text).then(function () {
+						done(true);
+					}, fallback);
+				} else {
+					fallback();
+				}
+			});
 		});
 	}
 
