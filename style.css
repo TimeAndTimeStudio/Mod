@@ -624,6 +624,8 @@ section.flow {
 	padding: 20px 22px 22px;
 }
 
+/* ระยะบน/ล่างของกล่องมาจาก padding อย่างเดียว ลูกตัวแรก/สุดท้ายห้ามเติม margin
+   ไม่งั้นกล่องจะดูไม่สมดุล (บนสูงกว่าล่าง) */
 section.flow > :first-child {
 	margin-top: 0;
 }
@@ -643,9 +645,18 @@ section.flow > .status-line {
 	margin: 0;
 }
 
-section.flow > .donate-box + .credit,
-section.flow > .credit {
+/* ย่อหน้าท้ายของกล่อง: มีตัวอื่นอยู่ก่อนจึงเว้นได้ ถ้าอยู่คนเดียวต้องไม่มีระยะบน
+   (เดิมเว้น 18px ทับ padding ทำให้ขอบบนดูกว้างกว่าขอบล่าง) */
+section.flow > .donate-box + .credit {
 	margin-top: 18px;
+}
+
+/* ในกล่องรวม ย่อหน้าไม่จำกัดความกว้าง (62ch) — เดิมปล่อยให้ชิดซ้าย
+   เหลือที่ว่างด้านขวา ข้อความจึงดูไม่อยู่กลางกล่อง */
+section.flow > .credit,
+section.flow > p.prose,
+section.flow > .status-line {
+	max-width: none;
 }
 
 /* บทความ: ทุกส่วนยังเป็นกล่องทึบเหมือนหน้าอื่น */
