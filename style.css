@@ -20,7 +20,7 @@
 	--accent-dark: #a8470f;
 	--accent-soft: #fdf0e4;
 	--warn-soft: #fff4e8;
-	--radius: 4px;
+	--radius: 0px;
 }
 
 * {
@@ -69,8 +69,9 @@ a:focus-visible {
 
 /* ---------- shell ---------- */
 
+/* ทุกกล่องกว้างเท่ากัน: หัวเว็บ เนื้อหา และ footer ใช้เปลือกเดียวกัน */
 .shell {
-	max-width: 860px;
+	max-width: 1000px;
 	margin: 0 auto;
 	padding: 0 20px;
 }
@@ -270,7 +271,7 @@ main .shell {
 
 .intro {
 	padding: 24px 24px 20px;
-	margin: 18px 0 0;
+	margin: 18px 0 16px;
 	background: var(--panel);
 	border: 1px solid var(--line-strong);
 	border-radius: var(--radius);

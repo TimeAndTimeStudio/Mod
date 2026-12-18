@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Time SMP">
+	<!-- กรอบสี่เหลี่ยมสีส้ม + ตัว T — ไอคอนแบรนด์ ไม่ใช้ฟอนต์ภายนอก -->
+	<rect x="6" y="6" width="88" height="88" fill="none" stroke="#d2601a" stroke-width="12"/>
+	<rect x="28" y="30" width="44" height="12" fill="#d2601a"/>
+	<rect x="44" y="42" width="12" height="30" fill="#d2601a"/>
+</svg>
