@@ -712,16 +712,15 @@
 			toggle.setAttribute('title', open ? 'ปิดเมนู' : 'เปิดเมนู');
 		}
 
-		/* ปุ่มอยู่ในแถบหัวเว็บ ไม่ใช่ลิงก์ — กันเหตุการณ์ล้นไปโดนสิ่งที่อยู่ข้างหลัง
-		   ซึ่งบนหน้าบทความเคยทำให้เบราว์เซอร์เปลี่ยนหน้าแทนที่จะเปิดเมนู */
+		/* คลิกที่ปุ่ม (หรือไอคอน/ข้อความในปุ่ม) ให้สลับเมนู
+		   ใช้ delegation กับ document เพื่อให้ทำงานได้ทุกหน้า รวมหน้าบทความ
+		   โดยไม่ไปกันการคลิกลิงก์อื่น — preventDefault เรียกเฉพาะตอนโดนปุ่มเท่านั้น */
 		document.addEventListener('click', function (event) {
-			if (event && typeof event.preventDefault === 'function') {
-				event.preventDefault();
-			}
-			var target = event && event.target;
-			var hit = target;
+			var hit = event && event.target;
 			while (hit && hit !== document) {
 				if (hit === toggle) {
+					if (typeof event.preventDefault === 'function') event.preventDefault();
+					if (typeof event.stopPropagation === 'function') event.stopPropagation();
 					setOpen(!head.classList.contains('open'));
 					return;
 				}
