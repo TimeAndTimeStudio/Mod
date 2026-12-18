@@ -284,7 +284,7 @@ main .shell {
 	color: var(--ink);
 }
 
-/* ปุ่มปิดเป็นสี่เหลี่ยมทึบ ไม่มีขอบมน ไม่มีวงกลม */
+/* ปุ่มปิดแบบ 2b2t: มีแต่ไอคอน ไม่มีพื้นหลัง ไม่มีขอบ */
 .nav-close {
 	display: flex;
 	align-items: center;
@@ -294,7 +294,7 @@ main .shell {
 	padding: 0;
 	border: 0;
 	border-radius: 0;
-	background: var(--panel);
+	background: none;
 	color: var(--ink-soft);
 	cursor: pointer;
 }
@@ -306,8 +306,7 @@ main .shell {
 }
 
 .nav-close:hover {
-	color: var(--bg);
-	background: var(--accent);
+	color: var(--accent-dark);
 }
 
 .nav-panel-body {
@@ -419,21 +418,48 @@ main .shell {
 		height: 32px;
 	}
 
-	/* ปุ่มเมนูมีแถวของตัวเองใต้โลโก้ ไม่ไปเบียดชื่อเมนู (แบบ 2b2t) */
+	/* แบบ 2b2t: ปุ่มสามขีดชิดซ้าย ปลายอีกด้านเป็นปุ่มหน้าสุดท้าย */
 	.site-head-row {
-		flex-direction: column;
+		flex-direction: row;
 		align-items: stretch;
+		justify-content: space-between;
 		gap: 6px;
 	}
 
 	.nav-toggle {
 		display: inline-flex;
-		width: 100%;
+		flex: 0 0 auto;
 	}
 
-	/* แถบเมนูบนหัวเว็บซ่อนบนจอเล็ก — รายการเมนูย้ายไปอยู่ในลิ้นชัก */
+	/* จอเล็ก: เก็บไว้เฉพาะรายการสุดท้ายในแถบ ที่เหลือย้ายไปลิ้นชัก */
 	.site-nav {
+		flex: 1 1 auto;
+		justify-content: flex-end;
+		padding: 0;
+		background: none;
+	}
+
+	.site-nav a {
 		display: none;
+	}
+
+	.site-nav a,
+	.site-nav a:last-child {
+		border: 1px solid var(--line-strong);
+	}
+
+	.site-nav a:last-child {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: 0 0 auto;
+		min-width: 0;
+		padding: 11px 16px;
+		background: var(--panel-alt);
+	}
+
+	.site-nav a[aria-current="page"]:last-child {
+		border-color: var(--accent);
 	}
 }
 
