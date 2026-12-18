@@ -4,7 +4,7 @@
    อ่าน site.json / blog.json / monitor.json แล้ววาดหน้าในเบราว์เซอร์
    ไม่มีขั้นตอน build: แก้ config แล้วเปิดหน้าใหม่ก็เห็นทันที
 
-   โครงหน้า HTML (index.html, rules/, about/, donate/, blog/, 404.html)
+   โครงหน้า HTML (index.html, about/, donate/, blog/, 404.html)
    มีแค่ <head> สำหรับ SEO + โครง header/main/footer ที่ว่างเปล่า
    ส่วนเนื้อหา เมนู footer และ JSON-LD ทั้งหมดมาจากไฟล์ config
    ============================================================ */
