@@ -693,7 +693,50 @@
 			parts.join(' · ') + '</p>';
 	}
 
-	/* เมนูแสดงตลอดทุกขนาดจอ — ไม่มีปุ่มเปิด/ปิดให้ต้องกดก่อน */
+	/* ------------------------------------------------------ menu */
+
+	/* ปุ่มเมนูต้องทำงานทุกหน้า รวมหน้าบทความ (?p=slug) ซึ่งใช้เชลล์เดียวกัน
+	   จึงผูกเหตุการณ์ที่ document แบบ delegation ไม่ใช่ที่ตัวปุ่มโดยตรง */
+	function initMenu() {
+		var toggle = document.querySelector('.nav-toggle');
+		var head = document.querySelector('.site-head');
+		if (!toggle || !head) return;
+		// boot() อาจถูกเรียกซ้ำ (เช่น มีสคริปต์อื่นสั่ง) — ผูกเหตุการณ์ครั้งเดียวพอ
+		if (toggle.getAttribute('data-menu-ready') === 'true') return;
+		toggle.setAttribute('data-menu-ready', 'true');
+
+		function setOpen(open) {
+			head.classList.toggle('open', open);
+			toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+			toggle.setAttribute('aria-label', open ? 'ปิดเมนู' : 'เปิดเมนู');
+			toggle.setAttribute('title', open ? 'ปิดเมนู' : 'เปิดเมนู');
+		}
+
+		/* ปุ่มอยู่ในแถบหัวเว็บ ไม่ใช่ลิงก์ — กันเหตุการณ์ล้นไปโดนสิ่งที่อยู่ข้างหลัง
+		   ซึ่งบนหน้าบทความเคยทำให้เบราว์เซอร์เปลี่ยนหน้าแทนที่จะเปิดเมนู */
+		document.addEventListener('click', function (event) {
+			if (event && typeof event.preventDefault === 'function') {
+				event.preventDefault();
+			}
+			var target = event && event.target;
+			var hit = target;
+			while (hit && hit !== document) {
+				if (hit === toggle) {
+					setOpen(!head.classList.contains('open'));
+					return;
+				}
+				hit = hit.parentNode;
+			}
+		});
+
+		document.addEventListener('keydown', function (event) {
+			if (event.key === 'Escape') setOpen(false);
+		});
+
+		window.addEventListener('resize', function () {
+			if (window.innerWidth > 720) setOpen(false);
+		});
+	}
 
 	/** ปุ่มที่อยู่: กดแล้วคัดลอก — ข้อความบนปุ่มเปลี่ยนชั่วครู่เป็น "คัดลอกแล้ว" */
 	function initCopy() {
@@ -1023,6 +1066,7 @@
 	}
 
 	function boot() {
+		initMenu();
 
 		var page = null;
 
