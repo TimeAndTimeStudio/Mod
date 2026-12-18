@@ -493,12 +493,39 @@
 		return html;
 	}
 
-	function renderPage(cfg, page, ctx) {
-		var html = renderIntro(page);
-		var blocks = page.blocks || [];
-		for (var i = 0; i < blocks.length; i++) {
-			html += renderBlock(blocks[i], ctx);
+	/** บล็อกที่สร้างกล่อง <section> เองแล้ว — ไม่ต้องห่อซ้ำ */
+	function isBoxed(type) {
+		return type === 'section' || type === 'posts' || type === 'join';
+	}
+
+	/**
+	 * วาดบล็อกทั้งหน้าโดยห่อบล็อกที่ไม่มีกล่องของตัวเอง (prose / ตาราง / credit)
+	 * รวมเป็นกล่องเดียว
+	 *
+	 * ก่อนหน้านี้หน้าอย่าง /about/ และ /donate/ มีแต่ย่อหน้าลอย ๆ บนพื้นเว็บ
+	 * พอพื้นเว็บกับพื้นกล่องสีใกล้กัน หน้าจึงดูเหมือน "กล่องหาย" ทั้งหน้า
+	 */
+	function renderBlocks(blocks, ctx) {
+		var out = '';
+		var loose = '';
+		for (var i = 0; i < (blocks || []).length; i++) {
+			var b = blocks[i];
+			if (b && isBoxed(b.type)) {
+				if (loose) {
+					out += '<section class="flow">' + loose + '</section>';
+					loose = '';
+				}
+				out += renderBlock(b, ctx);
+			} else {
+				loose += renderBlock(b, ctx);
+			}
 		}
+		if (loose) out += '<section class="flow">' + loose + '</section>';
+		return out;
+	}
+
+	function renderPage(cfg, page, ctx) {
+		var html = renderIntro(page) + renderBlocks(page.blocks, ctx);
 		html += renderFaq(cfg, page);
 		paint(html, false);
 		renderAside(cfg, page, ctx);
@@ -579,10 +606,8 @@
 			url: url
 		};
 
-		var html = renderIntro(page);
-		for (var i = 0; i < blocks.length; i++) {
-			html += renderBlock(blocks[i], { cfg: cfg, posts: [], monitor: {} });
-		}
+		var html = renderIntro(page) +
+			renderBlocks(blocks, { cfg: cfg, posts: [], monitor: {} });
 
 		paint(html, true);
 		renderAside(cfg, page, { monitor: ctxMonitor });
@@ -630,7 +655,7 @@
 			nav.innerHTML = html;
 		}
 
-		// โลโก้เป็นภาพ SVG ใน HTML (assets/logo.svg) — ไม่เขียนทับด้วยข้อความ
+		// โลโก้เป็นภาพ PNG ใน HTML (assets/logo-crop.png) — ไม่เขียนทับด้วยข้อความ
 		var logo = document.querySelector('.logo a');
 		if (logo) logo.setAttribute('href', withBase('/'));
 	}

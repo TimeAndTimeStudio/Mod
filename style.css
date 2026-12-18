@@ -16,7 +16,8 @@
 	--bg: #f7f4f0;
 	--panel: #ffffff;
 	--panel-alt: #efe9e2;
-	--page: #ebe5de;
+	/* พื้นหน้าเว็บเข้มกว่ากล่องชัดเจน — ไม่งั้นกล่องขาวบนพื้นขาวจะดูเหมือน "กล่องหาย" */
+	--page: #ddd5cb;
 	--accent: #d2601a;
 	--accent-dark: #a8470f;
 	--accent-soft: #fdf0e4;
@@ -618,6 +619,19 @@ section {
 	background: var(--panel);
 }
 
+/* กล่องที่เกิดจากการรวมบล็อกลอย (ย่อหน้า/ตาราง) — หน้าตาเหมือนกล่องอื่น */
+section.flow {
+	padding: 20px 22px 22px;
+}
+
+section.flow > :first-child {
+	margin-top: 0;
+}
+
+section.flow > :last-child {
+	margin-bottom: 0;
+}
+
 /* บทความ: ทุกส่วนยังเป็นกล่องทึบเหมือนหน้าอื่น */
 article.post section {
 	padding: 20px 22px 22px;
@@ -631,12 +645,14 @@ article.post .intro {
 }
 
 /* กล่องที่อยู่: ข้างในมีกล่องของตัวเองหลายชั้น จึงไม่ต้องมีกรอบซ้ำ */
+/* บล็อกที่อยู่: ห่อด้วยกล่องทึบใบเดียว แล้วข้างในเรียงลงมา (ไม่เว้นช่องไฟ
+   ระหว่างแถบที่อยู่กับแถบเวอร์ชัน ไม่งั้นจะดูเป็นสองกล่องที่ขาดจากกัน) */
 section#join {
 	display: grid;
-	gap: 14px;
+	gap: 0;
 	padding: 0;
-	background: none;
-	border: 0;
+	background: var(--panel);
+	overflow: hidden;
 }
 
 section#join > h2:empty {
@@ -645,6 +661,15 @@ section#join > h2:empty {
 
 section#join .join {
 	margin: 0;
+	background: none;
+	overflow: visible;
+}
+
+/* กล่องสถานะ/คำเตือนในบล็อกที่อยู่ เว้นระยะจากแถบข้อมูล */
+section#join > .status-panel,
+section#join > .notice,
+section#join > .more-links {
+	margin: 14px 20px;
 }
 
 h2 {
