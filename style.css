@@ -98,7 +98,7 @@ main .shell {
 /* ไม่มีรูปพื้นหลังด้านบนแล้ว — เว้นช่องว่างแทน */
 /* ---------- header ---------- */
 
-/* โลโก้กลางจอ แล้วเมนูเป็นแถบเดียว — ระยะห่างเท่ากันตลอด ไม่มี margin เฉพาะช่อง */
+/* ไม่มีรูปโลโก้กลางหัวเว็บแล้ว — เหลือช่องว่างแล้วตามด้วยแถบเมนู */
 .site-head {
 	padding: 24px 0 14px;
 	background: none;
@@ -111,28 +111,31 @@ main .shell {
 	gap: 16px;
 }
 
-.logo {
-	display: flex;
-	justify-content: center;
+/* ช่องว่างเหนือเมนู (แทนที่รูปโลโก้เดิม) */
+.site-head .logo {
+	display: block;
 	width: 100%;
+	height: 48px;
 	margin: 0;
-	/* ระยะจากหัวเว็บถึงโลโก้ */
-	padding: 8px 0 0;
 }
 
+/* ลิงก์กลับหน้าหลักยังอยู่ แต่ไม่มีรูปให้เห็น */
 .logo a {
-	display: block;
-	width: 240px;
-	max-width: 70vw;
 	color: var(--ink);
 	text-decoration: none;
 }
 
-/* โลโก้เป็นภาพ SVG ที่วาดขึ้นเอง — ไม่โหลดฟอนต์จากเน็ต */
-.logo img {
-	display: block;
-	width: 100%;
-	height: auto;
+/* ซ่อนข้อความไว้ให้โปรแกรมอ่านหน้าจอเท่านั้น */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 .site-head-row {
@@ -412,8 +415,8 @@ main .shell {
 		gap: 12px;
 	}
 
-	.logo a {
-		width: 190px;
+	.site-head .logo {
+		height: 32px;
 	}
 
 	/* ปุ่มเมนูมีแถวของตัวเองใต้โลโก้ ไม่ไปเบียดชื่อเมนู (แบบ 2b2t) */
