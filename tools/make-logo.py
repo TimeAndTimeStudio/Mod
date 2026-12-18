@@ -65,12 +65,14 @@ def main():
     block_h = 7 * CELL
 
     text_x = FRAME + GAP
-    width = text_x + block_w
-    height = block_h * 2 + LEAD + CELL  # สองคำ + แถบคั่น + ช่องไฟ
 
-    top_y = CELL // 2
-    bar_y = top_y + block_h + CELL // 2
-    lower_y = bar_y + LEAD + CELL // 2
+    # ระยะขอบของบล็อกข้อความ = ครึ่งพิกเซลรอบด้าน
+    m = CELL // 2
+    width = text_x + block_w + m
+    top_y = m
+    bar_y = top_y + block_h + m
+    lower_y = bar_y + LEAD + m
+    height = lower_y + block_h + m  # ต้องพอดี ไม่ให้คำล่างล้นออกนอก viewBox
 
     # จัดสองคำให้อยู่กลางบล็อกเดียวกัน และกรอบอยู่กลางความสูง
     open_x = text_x + (block_w - open_w) // 2
