@@ -105,9 +105,11 @@ public final class WorldSpawnProtection {
 						if (wm != null && wm.hasMainWorldPosition(player.getUUID()) && player.level() == server.overworld()) {
 							wm.recordMainWorldPosition(player);
 						}
-						// Make vanilla respawn into the lobby from now on, so a death
-						// does not have to load the main world and then change level.
-						setLobbyRespawn(player, lobby);
+						// The lobby is the login world, not the respawn point: a
+						// bed or /spawnpoint set by the player must survive a
+						// relog. Only a player with no respawn point of their own
+						// gets the lobby as the fallback.
+						if (player.getRespawnConfig() == null) setLobbyRespawn(player, lobby);
 						// The login mixin already places the player in the lobby,
 						// so no level-change event fires for this join. Apply the
 						// lobby rules here instead.
@@ -153,65 +155,74 @@ public final class WorldSpawnProtection {
 
 		// 2. On Player Death: Clear the saved world position. No death-location
 		// message is sent on this brand, and no coordinates are stored.
+		//
+		// The bed is deliberately left alone. It used to be overwritten with the
+		// lobby spawn here, which made every bed and every /spawnpoint useless:
+		// respawning went to the lobby no matter what the player had set. The
+		// choice is now made in AFTER_RESPAWN (below), once vanilla has already
+		// resolved the bed.
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
 			if (entity instanceof ServerPlayer player) {
 				var wm = ClaimMap.instance() != null ? ClaimMap.instance().worldManager() : null;
-				if (wm != null) {
-					wm.clearPlayerWorldPositionOnDeath(player);
-					// Force the next respawn to be the lobby spawn. Vanilla applies
-					// this respawn config when the client asks to respawn, so the
-					// player loads the lobby directly and arrives instantly.
-					if (wm.hasLobbyWorld()) {
-						ServerLevel lobby = wm.getLobbyLevel();
-						if (lobby != null) setLobbyRespawn(player, lobby);
-					}
-				}
+				if (wm != null) wm.clearPlayerWorldPositionOnDeath(player);
 			}
 		});
 
-		// 3. On Player Respawn: Always respawn in lobby if lobby exists!
+		// 3. On Player Respawn: bed first, then a random spot in the main world,
+		// and the lobby only when the brand has no main world.
+		//
+		// Vanilla has already resolved the bed by this point: when it is missing
+		// the newly spawned player carries a respawn config flagged
+		// {@code missingRespawnBlock} (or none at all), which is exactly the
+		// "no bed" case RespawnChoice needs.
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
 			var wm = ClaimMap.instance() != null ? ClaimMap.instance().worldManager() : null;
 			boolean hasLobby = wm != null && wm.hasLobbyWorld();
-			if (hasLobby) {
-				ServerLevel lobby = wm.getLobbyLevel();
-				if (lobby != null) {
-					// The death handler already pointed the respawn config at the
-					// lobby, so vanilla normally lands the player here directly.
-					if (newPlayer.level() == lobby) {
-						BlockPos safe = lobbySpawnPos(lobby);
-						double dx = newPlayer.getX() - (safe.getX() + 0.5);
-						double dz = newPlayer.getZ() - (safe.getZ() + 0.5);
-						double dy = newPlayer.getY() - safe.getY();
-						if (dx * dx + dz * dz < 0.01 && Math.abs(dy) < 0.01) {
-							// Vanilla respawned directly into the lobby via the respawn
-							// config set at death; no level change event fires here.
-							if (!newPlayer.permissions().hasPermission(
-									net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN)) {
-								newPlayer.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
-							}
-							clearProtection(newPlayer);
-							newPlayer.setYRot(lobbyYaw());
-							newPlayer.setXRot(lobbyPitch());
-							newPlayer.sendSystemMessage(Component.literal(
-									"§a[Lobby] คุณเกิดใหม่ที่ Lobby (พิมพ์ §f/main §aเพื่อไปโลกหลัก)"));
-							return;
-						}
+			ServerLevel lobby = hasLobby ? wm.getLobbyLevel() : null;
+			BlockPos safe = lobby != null ? lobbySpawnPos(lobby) : null;
+			boolean alreadyAtLobbySpawn = newPlayer.level() == lobby && safe != null
+					&& nearLobbySpawn(newPlayer, safe);
+
+			RespawnChoice.Kind kind = RespawnChoice.decide(
+					newPlayer.getRespawnConfig() != null,
+					newPlayer.level() == lobby && !alreadyAtLobbySpawn && hasLobby,
+					newPlayer.level().getServer().overworld() != null);
+
+			if (kind == RespawnChoice.Kind.BED) {
+				// Vanilla placed the player at their bed; nothing to move.
+				grantProtection(newPlayer);
+				return;
+			}
+
+			if (kind == RespawnChoice.Kind.RANDOM_MAIN_WORLD) {
+				ServerLevel overworld = newPlayer.level().getServer().overworld();
+				newPlayer.level().getServer().execute(() -> randomSpawnPlayer(newPlayer, overworld, false));
+				return;
+			}
+
+			// Lobby-only setup: keep the existing flow untouched.
+			if (hasLobby && lobby != null) {
+				if (alreadyAtLobbySpawn) {
+					// Vanilla respawned directly into the lobby; no level-change
+					// event fires here, so apply the lobby rules now.
+					if (!newPlayer.permissions().hasPermission(
+							net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN)) {
+						newPlayer.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
 					}
-					var server = newPlayer.level().getServer();
-					scheduleLobbyTeleport(server, newPlayer.getUUID(), false, LOBBY_TELEPORT_DELAY_TICKS);
+					clearProtection(newPlayer);
+					newPlayer.setYRot(lobbyYaw());
+					newPlayer.setXRot(lobbyPitch());
+					newPlayer.sendSystemMessage(Component.literal(
+							"§a[Lobby] คุณเกิดใหม่ที่ Lobby (พิมพ์ §f/main §aเพื่อไปโลกหลัก)"));
 					return;
 				}
+				scheduleLobbyTeleport(newPlayer.level().getServer(), newPlayer.getUUID(), false,
+						LOBBY_TELEPORT_DELAY_TICKS);
+				return;
 			}
-			if (newPlayer.getRespawnConfig() == null) {
-				ServerLevel overworld = newPlayer.level().getServer().overworld();
-				newPlayer.level().getServer().execute(() -> {
-					randomSpawnPlayer(newPlayer, overworld, false);
-				});
-			} else {
-				if (!studio.timeandtime.claimmap.world.WorldManager.isLobby(newPlayer.level())) {
-					grantProtection(newPlayer);
-				}
+
+			if (!studio.timeandtime.claimmap.world.WorldManager.isLobby(newPlayer.level())) {
+				grantProtection(newPlayer);
 			}
 		});
 
@@ -431,8 +442,17 @@ public final class WorldSpawnProtection {
 	}
 
 	/** The lobby's configured spawn point, without scanning chunks or adding tickets. */
-	private static BlockPos lobbySpawnPos(ServerLevel lobby) {	if (lobby == null) return BlockPos.ZERO;
+	private static BlockPos lobbySpawnPos(ServerLevel lobby) {
+		if (lobby == null) return BlockPos.ZERO;
 		return studio.timeandtime.claimmap.world.WorldManager.LOBBY_SPAWN;
+	}
+
+	/** True when the player stands on the lobby spawn block (a direct lobby respawn). */
+	private static boolean nearLobbySpawn(ServerPlayer player, BlockPos spawn) {
+		double dx = player.getX() - (spawn.getX() + 0.5);
+		double dz = player.getZ() - (spawn.getZ() + 0.5);
+		double dy = player.getY() - spawn.getY();
+		return dx * dx + dz * dz < 0.01 && Math.abs(dy) < 0.01;
 	}
 
 	/** Yaw to face when placing a player at the lobby spawn. */

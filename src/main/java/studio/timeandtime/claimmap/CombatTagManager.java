@@ -28,6 +28,14 @@ public final class CombatTagManager {
 	private final Map<UUID, Long> combatUntil = new ConcurrentHashMap<>();
 	/** Player -> the last whole-second value shown, so the bar changes once a second. */
 	private final Map<UUID, Long> lastShown = new ConcurrentHashMap<>();
+	/**
+	 * Player -> epoch ms a portal-exempt level change is still valid for. Set by
+	 * {@code CombatPortalEscapeMixin} just before vanilla moves a player through
+	 * a Nether/End portal, consumed by the next escape check.
+	 */
+	private final Map<UUID, Long> levelChangeExemptUntil = new ConcurrentHashMap<>();
+	/** How long a portal exemption stays valid after the portal trip starts. */
+	private static final long EXEMPTION_WINDOW_MS = 5000L;
 
 	public CombatTagManager(ClaimMapConfig config) {
 		this.config = config;
@@ -148,7 +156,33 @@ public final class CombatTagManager {
 	 */
 	public void killIfTaggedEscape(ServerPlayer player, String reason) {
 		if (player == null || !inCombat(player.getUUID())) return;
+		// A plain portal walk is exempt (see exemptNextLevelChange): the tag
+		// keeps counting down, but the level change itself is not punished.
+		if (consumeLevelChangeExemption(player.getUUID())) {
+			ClaimMap.LOGGER.info("[Combat] {} ผ่านประตูระหว่างต่อสู้ — ไม่ลงโทษ (แท็กยังนับต่อ)",
+					player.getScoreboardName());
+			return;
+		}
 		doKill(player, reason, false);
+	}
+
+	/**
+	 * Marks the player's next level change as portal travel, not an escape.
+	 *
+	 * <p>Set by {@code CombatPortalEscapeMixin} right before vanillla moves a
+	 * player through a Nether/End portal. One flag is one teleport: it is
+	 * consumed by the next {@link #killIfTaggedEscape(ServerPlayer, String)}, so
+	 * a command teleport later in the same fight is still punished.
+	 */
+	public void exemptNextLevelChange(UUID player) {
+		if (player == null) return;
+		levelChangeExemptUntil.put(player, System.currentTimeMillis() + EXEMPTION_WINDOW_MS);
+	}
+
+	private boolean consumeLevelChangeExemption(UUID player) {
+		if (player == null) return false;
+		Long until = levelChangeExemptUntil.remove(player);
+		return until != null && until > System.currentTimeMillis();
 	}
 
 	/**

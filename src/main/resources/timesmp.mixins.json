@@ -29,6 +29,7 @@
 		"BlockPlaceCountMixin",
 		"PlayerListFullRelayMixin",
 		"SleepNoSkipMixin",
+		"CombatPortalEscapeMixin",
 		"InfestedSpawnCapMixin"
 	],
 	"injectors": {
