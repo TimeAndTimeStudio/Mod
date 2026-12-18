@@ -983,46 +983,6 @@
 		syncDrawerStatus();
 	}
 
-	/* ------------------------------------------------------ hero */
-
-	function pickImage(images, index, done) {
-		if (index >= images.length) {
-			done(null);
-			return;
-		}
-		var probe = new Image();
-		probe.onload = function () {
-			done(images[index]);
-		};
-		probe.onerror = function () {
-			pickImage(images, index + 1, done);
-		};
-		probe.src = withBase(images[index]);
-	}
-
-	/** ภาพเซิร์ฟเวอร์เป็นพื้นหลังหน้า — ใส่ไฟล์ใน assets/shots/ แล้วระบุใน site.json */
-	function applyHero(cfg) {
-		var hero = cfg.hero;
-		if (!hero || !hero.images || !hero.images.length) return;
-		var pages = hero.pages || ['/'];
-		if (pages.indexOf(PAGE) < 0) return;
-
-		pickImage(hero.images, 0, function (src) {
-			if (!src) return;
-			var main = document.getElementById('top');
-			if (!main) return;
-			var layer = document.createElement('div');
-			layer.className = 'hero';
-			layer.setAttribute('aria-hidden', 'true');
-			layer.style.backgroundImage = 'url("' + src + '")';
-			if (hero.position) layer.style.backgroundPosition = hero.position;
-			if (hero.opacity !== undefined && hero.opacity !== null) {
-				layer.style.setProperty('--hero-opacity', String(hero.opacity));
-			}
-			main.insertBefore(layer, main.firstChild);
-		});
-	}
-
 	/* ---------------------------------------------------- status */
 
 	function initStatus() {
@@ -1224,7 +1184,6 @@
 					});
 				}
 
-				applyHero(cfg);
 				initStatus();
 				syncDrawerStatus();
 			})

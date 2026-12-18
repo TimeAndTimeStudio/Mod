@@ -95,39 +95,7 @@ main .shell {
 	z-index: 1;
 }
 
-.hero {
-	position: absolute;
-	z-index: 0;
-	top: 0;
-	left: 0;
-	right: 0;
-	height: 460px;
-	background-repeat: no-repeat;
-	background-size: cover;
-	background-position: center 40%;
-	opacity: var(--hero-opacity, 0.6);
-	filter: saturate(0.9);
-	-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
-	mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
-	pointer-events: none;
-}
-
-/* ผ้าคลุมสีพื้นเว็บ — ให้ตัวหนังสืออ่านออกทั้งบนรูปสว่างและรูปมืด */
-.hero::after {
-	content: "";
-	position: absolute;
-	top: 0;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	background: linear-gradient(
-		to bottom,
-		rgba(247, 244, 240, 0.74),
-		rgba(247, 244, 240, 0.9) 65%,
-		rgba(247, 244, 240, 0.98)
-	);
-}
-
+/* รูปพื้นหลังตรงกลางด้านบนถูกเอาออกแล้ว — เว้นระยะบนแทน */
 /* ---------- header ---------- */
 
 /* โลโก้กลางจอ แล้วเมนูเป็นแถบเดียว — ระยะห่างเท่ากันตลอด ไม่มี margin เฉพาะช่อง */
@@ -510,6 +478,8 @@ main .shell {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 300px;
 	gap: 14px;
+	/* ระยะจากหัวเว็บ และกันไม่ให้ลิ้นชัก/"IP" ท้ายแถบข้างไปติด footer */
+	margin: 14px 0 0;
 	align-items: start;
 }
 
@@ -1116,7 +1086,8 @@ ul.rules li strong {
 /* ---------- footer ---------- */
 
 .site-foot {
-	padding: 0 0 34px;
+	/* เว้นจากกล่องเนื้อหาก่อนถึง footer */
+	padding: 14px 0 34px;
 	font-size: 13px;
 	color: var(--muted);
 }
