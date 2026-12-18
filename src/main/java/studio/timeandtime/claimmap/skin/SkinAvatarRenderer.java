@@ -9,7 +9,8 @@ import java.util.Base64;
 
 /**
  * Turns a Minecraft skin PNG into a small square "face" image encoded as a
- * {@code data:image/png;base64,...} URI, suitable for a Discord webhook avatar.
+ * {@code data:image/png;base64,...} URI, suitable for an avatar shown on a
+ * dashboard card.
  *
  * <p>Only the local skins under {@code config/timesmp/skins/} are used, so the
  * avatar always matches the skin the server actually shows in game.

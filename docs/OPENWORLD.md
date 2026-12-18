@@ -116,7 +116,7 @@ autoRestartWarnSeconds=60
 
 ### หน้าสถานะ
 
-- `http://<ip>:8010/` — ภาพรวม, เศรษฐกิจ, ค่าธรรมเนียม, คลัง, Discord & ม็อด
+- `http://<ip>:8010/` — ภาพรวม, เศรษฐกิจ, ค่าธรรมเนียม, คลัง, ม็อด & อัปเดต
 - `http://<ip>:8010/healthz` — health check
 - `GET /api/status` — JSON (มีฟิลด์ `queue` = `{enabled, waiting, cap}`)
 - `GET /api/prices.json` — ราคาปัจจุบัน

@@ -47,7 +47,7 @@ import java.util.UUID;
  * 0–3 and 5–8, flanking the header at slot 4) and the bottom row (slots 45–49).
  */
 public final class ScoreboardGui {
-	// ---- pages (the int values are the public API used by commands/Discord) --
+	// ---- pages (the int values are the public API used by commands) ---------
 	public static final int PAGE_DEATHS = 0;
 	public static final int PAGE_MONEY = 1;
 	public static final int PAGE_SALES = 2;
@@ -240,8 +240,8 @@ public final class ScoreboardGui {
 	}
 
 	/**
-	 * Shared ranking used by the in-game pages and the Discord {@code /sb}
-	 * command. {@code limit <= 0} returns every player.
+	 * Shared ranking used by the in-game pages and the {@code /sb} command.
+	 * {@code limit <= 0} returns every player.
 	 */
 	public static List<Entry> ranking(AccountManager accounts, EconomyManager economy,
 			ClaimMapConfig config, SalesTracker sales, int page, int limit) {

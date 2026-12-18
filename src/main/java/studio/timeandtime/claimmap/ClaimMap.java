@@ -67,10 +67,6 @@ public class ClaimMap implements ModInitializer {
 		return audit;
 	}
 
-	public DiscordBridge discordBridge() {
-		return discordBridge;
-	}
-
 	public AuctionManager auctions() {
 		return auctions;
 	}
@@ -207,7 +203,6 @@ public class ClaimMap implements ModInitializer {
 	private AuditLog audit;
 	private AdminService admin;
 	private SalesTracker salesTracker;
-	private DiscordBridge discordBridge;
 	private PurchaseTracker purchasesTracker;
 	private PriceHistoryStore priceHistory;
 	private ServerWarehouse warehouse;
@@ -269,9 +264,7 @@ public class ClaimMap implements ModInitializer {
 		playerMarket.load();
 		salesTracker = new SalesTracker(config.dataDir(), System::currentTimeMillis, config.statusSalesMaxScan);
 		staticFeed = new studio.timeandtime.claimmap.status.BoardFeed(config.dataDir().resolve("feed.jsonl"));
-		discordBridge = new DiscordBridge(config, accounts, economy, salesTracker);
-		discordBridge.register();
-		orders.attachBoard(new OrderBoardDiscord(config, orders, staticFeed));
+		orders.attachBoard(new OrderBoardFeed(staticFeed));
 		purchasesTracker = new PurchaseTracker(config.dataDir(), System::currentTimeMillis);
 		shop = new ShopManager(config, economy, mailbox, prices, System::currentTimeMillis);
 		shop.attachAuctions(auctions);
@@ -289,7 +282,7 @@ public class ClaimMap implements ModInitializer {
 		marketNotifier = new MarketNotifier(noticeStore, config, System::currentTimeMillis);
 		noticeDelivery = new MarketNoticeDelivery(noticeStore, config);
 		auctions.attachNotifier(marketNotifier);
-		auctions.attachBoard(new AuctionBoardDiscord(config, auctions, staticFeed));
+		auctions.attachBoard(new AuctionBoardFeed(staticFeed));
 		playerMarket.attachNotifier(marketNotifier);
 		orders.attachNotifier(marketNotifier);
 		auctions.attachPurchases(purchasesTracker);
@@ -510,7 +503,6 @@ public class ClaimMap implements ModInitializer {
 			if (statusCollector != null) statusCollector.attach(server);
 			if (statusHttpServer != null) statusHttpServer.start();
 			if (autoRestart != null) autoRestart.start();
-			if (discordBridge != null) discordBridge.start();
 			LOGGER.info("[timesmp] Started (in-game GUI only; see config/timesmp/timesmp.properties)");
 		});
 
@@ -521,7 +513,6 @@ public class ClaimMap implements ModInitializer {
 			}
 			if (staticPlaytime != null) staticPlaytime.save();
 			if (autoRestart != null) autoRestart.shutdown();
-			if (discordBridge != null) discordBridge.stop();
 			if (statusHttpServer != null) statusHttpServer.stop();
 			if (modrinthUpdater != null) modrinthUpdater.shutdown();
 			if (statusCollector != null) statusCollector.shutdown();

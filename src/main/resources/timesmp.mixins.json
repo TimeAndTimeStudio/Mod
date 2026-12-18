@@ -25,7 +25,6 @@
 		"ServerLoginPacketListenerImplMixin",
 		"PlayerListLobbyMixin",
 		"PlayerListVehicleMixin",
-		"FlyingKickNoticeMixin",
 		"JoinLeaveColorMixin",
 		"BlockPlaceCountMixin",
 		"PlayerListFullRelayMixin",

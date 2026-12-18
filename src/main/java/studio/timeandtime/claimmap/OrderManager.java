@@ -74,8 +74,6 @@ public final class OrderManager {
 		public String fillerName;
 		public Long filledAt;
 		public Long closedAt;
-		/** Id of the Discord order-board message, so later changes edit the same card. */
-		public String discordMessageId;
 
 		public boolean isOpen() {
 			return OPEN.equals(status);
@@ -149,9 +147,9 @@ public final class OrderManager {
 	}
 
 	/**
-	 * Receives order lifecycle events so an external renderer (the Discord
-	 * order board) can post a new card or edit the existing one. Kept free of
-	 * any Minecraft type so the manager stays unit-testable off the server.
+	 * Receives order lifecycle events so the dashboard feed renderer can record
+	 * a new card or update the existing one. Kept free of any Minecraft type so
+	 * the manager stays unit-testable off the server.
 	 */
 	public interface Board {
 		void onPosted(Order o);
@@ -159,7 +157,7 @@ public final class OrderManager {
 		void onUpdated(Order o);
 	}
 
-	/** Wires the Discord order board; {@code null} disables board notifications. */
+	/** Wires the dashboard feed renderer; {@code null} disables board records. */
 	public void attachBoard(Board board) {
 		this.board = board;
 	}
@@ -186,20 +184,6 @@ public final class OrderManager {
 			b.onUpdated(o);
 		} catch (RuntimeException e) {
 			ClaimMap.LOGGER.warn("[timesmp] Order board update failed for {}: {}", o.id, e.getMessage());
-		}
-	}
-
-	/**
-	 * Stores the Discord message id backing an order card and persists it, so
-	 * later status changes edit the same message even after a restart.
-	 */
-	public void setDiscordMessageId(String orderId, String messageId) {
-		if (messageId == null || messageId.isBlank()) return;
-		synchronized (Market.LOCK) {
-			Order o = byId(orderId);
-			if (o == null) return;
-			o.discordMessageId = messageId;
-			save();
 		}
 	}
 

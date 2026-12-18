@@ -226,45 +226,6 @@
     setHTML("processes", procs || '<div class="empty">Process list disabled or unavailable.</div>');
   }
 
-  function fetchDiscord() {
-    fetch(withToken("/api/discord"), { cache: "no-store" })
-      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-      .then(renderDiscord)
-      .catch(function () {
-        setText("discord-state", "อ่านสถานะไม่ได้");
-        setText("discord-conn", "-");
-      });
-  }
-
-  function renderDiscord(d) {
-    d = d || {};
-    var connected = !!d.connected;
-    var enabled = !!d.enabled;
-    setText("discord-bot", d.botName || "—");
-    setText("discord-conn", connected ? "ออนไลน์" : (enabled ? "ออฟไลน์" : "ปิดอยู่"));
-    setText("discord-linked", d.linkedPlayers || 0);
-    var dirs = [];
-    if (d.gameToDiscord) dirs.push("เกม→Discord");
-    if (d.discordToGame) dirs.push("Discord→เกม");
-    setText("discord-directions", dirs.length ? dirs.join(" / ") : "ปิด");
-    setText("discord-state", d.state || (enabled ? "unknown" : "disabled"));
-    var pill = $("discord-pill");
-    if (pill) pill.className = "live-pill" + (connected ? " on" : "");
-    var meta = d.guildId ? "Guild " + d.guildId : "ยังไม่ได้ตั้ง discordGuildId";
-    if (!d.configured) meta += " • ยังไม่ได้ตั้ง token";
-    setText("discord-meta", meta);
-    var note = $("discord-note");
-    if (note) {
-      if (!enabled) {
-        note.innerHTML = "บอทปิดอยู่ — เปิดด้วย <code>discordEnabled=true</code> พร้อม token, guild และ channel ใน config";
-      } else if (d.lastError) {
-        note.innerHTML = "สถานะล่าสุด: <b>" + esc(d.state || "-") + "</b> — " + esc(d.lastError);
-      } else {
-        note.innerHTML = "บอทเชื่อมต่อปกติ คำสั่งที่ใช้ได้: <code>/sb</code> <code>/time</code> <code>/m</code> <code>/skin</code> <code>/help</code> — ข้อความในเกมและ Discord ส่งถึงกันตามช่องที่ตั้งไว้";
-      }
-    }
-  }
-
   function fetchStatus() {
     fetch(withToken("/api/status"), { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
@@ -1762,7 +1723,7 @@
     });
   }
 
-  /* ---------------- admin: whitelist + discord links (web-only) ---------------- */
+  /* ---------------- admin: whitelist (web-only) ---------------- */
 
   function fetchAdminWhitelist() {
     fetch(withToken("/api/admin/whitelist"), { cache: "no-store" })
@@ -1814,16 +1775,7 @@
     }).catch(function () { setMsg("admin-wl-msg", "เชื่อมต่อไม่สําเร็จ", "err"); });
   }
 
-  /* ---------------- admin: discord links ---------------- */
-
-  function fetchAdminDiscordLinks() {
-    fetch(withToken("/api/admin/discord/links"), { cache: "no-store" })
-      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-      .then(renderAdminDiscordLinks)
-      .catch(function () {
-        setHTML("admin-dc-body", '<tr><td colspan="3" class="muted-cell">โหลดรายการไม่ได้</td></tr>');
-      });
-  }
+  /* ---------------- admin: prices ---------------- */
 
   function fetchAdminPrices() {
     fetch(withToken("/api/admin/prices"), { cache: "no-store" })
@@ -1840,50 +1792,6 @@
           : "", d.stale ? "err" : "");
       })
       .catch(function () { setText("admin-pr-meta", "โหลดสถานะราคาไม่ได้"); });
-  }
-
-  function renderAdminDiscordLinks(d) {
-    var links = (d && d.links) || [];
-    setText("admin-dc-meta", links.length + " การเชื่อม");
-    if (!links.length) {
-      setHTML("admin-dc-body", '<tr><td colspan="3" class="muted-cell">(ว่าง)</td></tr>');
-      return;
-    }
-    var rows = links.map(function (l) {
-      return '<tr><td>' + esc(l.discordId) + '</td><td>' + esc(l.playerName) + '</td>'
-        + '<td><button type="button" class="btn danger" data-dc-unlink="' + esc(l.discordId) + '">ยกเลิก</button></td></tr>';
-    }).join("");
-    setHTML("admin-dc-body", rows);
-  }
-
-  function adminDiscordLink() {
-    var idEl = $("admin-dc-id"), nameEl = $("admin-dc-name");
-    var id = idEl ? idEl.value.trim() : "";
-    var name = nameEl ? nameEl.value.trim() : "";
-    if (!/^\d{5,25}$/.test(id)) { setMsg("admin-dc-msg", "Discord ID ต้องเป็นตัวเลข", "err"); return; }
-    if (!/^[A-Za-z0-9_]{2,16}$/.test(name)) { setMsg("admin-dc-msg", "ชื่อในเกมไม่ถูกต้อง", "err"); return; }
-    adminPost("/api/admin/discord/link", { discordId: id, playerName: name }).then(function (d) {
-      if (d.status === 200 && d.body && d.body.ok) {
-        setMsg("admin-dc-msg", (d.body.message || "เชื่อมแล้ว"), "ok");
-        if (idEl) idEl.value = "";
-        if (nameEl) nameEl.value = "";
-        fetchAdminDiscordLinks();
-      } else {
-        setMsg("admin-dc-msg", adminError(d) + (d.body && d.body.message ? " — " + d.body.message : ""), "err");
-      }
-    }).catch(function () { setMsg("admin-dc-msg", "เชื่อมต่อไม่สําเร็จ", "err"); });
-  }
-
-  function adminDiscordUnlink(id) {
-    if (!window.confirm("ยกเลิกการเชื่อม Discord " + id + "?")) return;
-    adminPost("/api/admin/discord/unlink", { discordId: id }).then(function (d) {
-      if (d.status === 200 && d.body && d.body.ok) {
-        setMsg("admin-dc-msg", (d.body.message || "ยกเลิกแล้ว"), "ok");
-        fetchAdminDiscordLinks();
-      } else {
-        setMsg("admin-dc-msg", adminError(d) + (d.body && d.body.message ? " — " + d.body.message : ""), "err");
-      }
-    }).catch(function () { setMsg("admin-dc-msg", "เชื่อมต่อไม่สําเร็จ", "err"); });
   }
 
   function adminAnnounce() {
@@ -1927,15 +1835,6 @@
       var t = e.target && e.target.closest ? e.target.closest("[data-wl-remove]") : null;
       if (t) adminWhitelistRemove(t.getAttribute("data-wl-remove"));
     });
-    var link = $("admin-dc-link");
-    if (link) link.addEventListener("click", adminDiscordLink);
-    var dcReload = $("admin-dc-reload");
-    if (dcReload) dcReload.addEventListener("click", fetchAdminDiscordLinks);
-    var dcBody = $("admin-dc-body");
-    if (dcBody) dcBody.addEventListener("click", function (e) {
-      var t = e.target && e.target.closest ? e.target.closest("[data-dc-unlink]") : null;
-      if (t) adminDiscordUnlink(t.getAttribute("data-dc-unlink"));
-    });
     var anSend = $("admin-an-send");
     if (anSend) anSend.addEventListener("click", adminAnnounce);
     var anMsg = $("admin-an-message");
@@ -1977,7 +1876,7 @@
     return s ? s.charAt(0).toUpperCase() : "?";
   }
 
-  // Discord embeds carry light markdown (**bold**, __underline__, `code`);
+  // Board cards used to carry light markdown (**bold**, __underline__, `code`);
   // strip it and collapse whitespace so cards read cleanly on the web.
   function dcText(s) {
     return String(s == null ? "" : s)
@@ -2089,7 +1988,7 @@
     { id: "market", href: "market.html", label: "ร้านค้าเซิร์ฟเวอร์" },
     { id: "orders", href: "orders.html", label: "กระดานออเดอร์" },
     { id: "feed", href: "feed.html", label: "แชท & ประกาศ" },
-    { id: "integrations", href: "integrations.html", label: "Discord & ม็อด" },
+    { id: "integrations", href: "integrations.html", label: "ม็อด & อัปเดต" },
     { id: "admin", href: "admin.html", label: "ผู้ดูแล" },
     { id: "about", href: "about.html", label: "เกี่ยวกับ" }
   ];
@@ -2156,15 +2055,12 @@
       setInterval(fetchChat, 15000);
       setInterval(fetchFeed, 15000);
     } else if (PAGE === "integrations") {
-      fetchDiscord();
       fetchMods();
-      setInterval(fetchDiscord, 15000);
       setInterval(function () { fetchMods(false); }, 300000);
     } else if (PAGE === "admin") {
       bindAdminControls();
       fetchAdminPrices();
       fetchAdminWhitelist();
-      fetchAdminDiscordLinks();
     }
   }
 

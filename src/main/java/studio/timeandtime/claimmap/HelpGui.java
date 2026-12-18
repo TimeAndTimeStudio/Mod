@@ -125,8 +125,8 @@ public final class HelpGui {
 					"ฟรี", "ไม่มี", "/sb walked", List.of("pay"));
 			case "skin" -> new CommandInfo("skin", "สังคม & เดินทาง",
 					List.of("/skin url <ลิงก์ PNG> [steve|alex]", "/skin model steve|alex"),
-					"เปลี่ยนสกินจากลิงก์รูป PNG (ใน Discord ใช้ /skin url ได้เช่นกัน)",
-					"ฟรี", "ตามที่แอดมินตั้ง (Discord)", "/skin url https://example.com/skin.png", List.of("help"));
+					"เปลี่ยนสกินจากลิงก์รูป PNG",
+					"ฟรี", "ตามที่แอดมินตั้ง", "/skin url https://example.com/skin.png", List.of("help"));
 			case "queue" -> new CommandInfo("queue", "ระบบเซิร์ฟเวอร์",
 					List.of("/queue"),
 					"ดูสถานะเซิร์ฟเวอร์: คนออนไลน์เต็มหรือยัง และมีใครรอคิวอยู่กี่คน",
@@ -224,7 +224,6 @@ public final class HelpGui {
 		container.setItem(28, zoneButton(GuiButtons.CHAT, "§7§lกระซิบ §f(/msg)",
 				List.of(
 						Component.literal("§e/msg <ชื่อ> <ข้อความ> §7- กระซิบหาเพื่อน"),
-						Component.literal("§7ผู้เล่นที่อยู่ใน Discord จะได้รับข้อความด้วย"),
 						Component.literal("§8[คลิก] ดูรายละเอียด /msg"))));
 
 		container.setItem(30, zoneButton(GuiButtons.WARP, "§6§lบ้าน §f(/home, /sethome)",
@@ -270,7 +269,7 @@ public final class HelpGui {
 				List.of(
 						Component.literal("§e/skin url <ลิงก์ PNG> §7- เปลี่ยนสกิน"),
 						Component.literal("§e/skin model steve|alex §7- เลือกรุ่นแขน"),
-						Component.literal("§7ใน Discord ใช้ §b/skin url §7ได้เช่นกัน"),
+						Component.literal("§7เปลี่ยนสกินจากลิงก์ PNG"),
 						Component.literal("§8[คลิก] ดูรายละเอียด /skin"))));
 
 		// ---- admin row (only for operators) -------------------------------

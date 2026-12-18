@@ -152,7 +152,7 @@ tmux attach -t mcow      # ดูคอนโซล (ออก: Ctrl+B แล้
 
 ม็อดเปิดเว็บ read-only ที่ `0.0.0.0:8010` ด้วย `com.sun.net.httpserver` ในตัว
 
-- `GET /` — ภาพรวม, เศรษฐกิจ, ค่าธรรมเนียม, คลัง, Discord & ม็อด
+- `GET /` — ภาพรวม, เศรษฐกิจ, ค่าธรรมเนียม, คลัง, ม็อด & อัปเดต
 - `GET /healthz` — health check
 - `GET /api/status` — JSON (รวม `queue`)
 - `GET /api/prices.json` — ราคาปัจจุบัน

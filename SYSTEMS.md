@@ -155,9 +155,14 @@ itemVanishOnReturn itemClearOnShutdown
 
 | ระบบ | main | openworld | ที่ใช้ |
 |---|:---:|:---:|---|
-| บอท Discord (คำสั่ง/ประกาศ) | ✓ | ✓ | `DiscordBridge` `DiscordGateway` `DiscordRest` |
-| กระดานประมูล/ออเดอร์ลง Discord | ✓ | ✓ | `AuctionBoardDiscord` `OrderBoardDiscord` |
-| ผูกบัญชีเกมกับ Discord | ✓ | ✓ | `LinkManager` (ผ่าน `AuthGate`) |
+| บอท Discord (คำสั่ง/ประกาศ) | ✓ | — | `DiscordBridge` `DiscordGateway` `DiscordRest` |
+| กระดานประมูล/ออเดอร์ลง Discord | ✓ | — | `AuctionBoardDiscord` `OrderBoardDiscord` |
+| ผูกบัญชีเกมกับ Discord | ✓ | — | main: `discordPlayerLinks` ใน `ClaimMapConfig` |
+| ป้ายแจ้งเตือนตอนถูกเตะ | ✓ | — | `KickNotices` `mixin/FlyingKickNoticeMixin` |
+
+แบรนด์ openworld **ไม่มีระบบ Discord เลย** — การ์ดออเดอร์/ประมูลถูกบันทึกลง dashboard feed อย่างเดียว
+(`OrderBoardFeed` `AuctionBoardFeed` → `status/BoardFeed`) คีย์ `discord*` ทุกตัวถูก retire ออกจาก
+`timesmp.properties` และหน้าเว็บ `/integrations` เหลือแค่ส่วนตรวจ/อัปเดตม็อด
 
 ## หน้าเว็บสถานะ (read-only)
 

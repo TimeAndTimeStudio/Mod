@@ -9,19 +9,15 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Renders the auction board as colored Discord embed cards in a dedicated
- * channel ({@link ClaimMapConfig#discordAuctionChannelId}). A new auction posts
- * a blue "new" card; a new bid, settle, or cancel edits that same message into
- * the matching color so the current high bid updates in real time. In-game
- * notices are still handled by {@link MarketNotifier}; nothing is announced in
- * the main Discord channel.
+ * Records auction lifecycle changes to the dashboard feed
+ * ({@link BoardFeed}) so the web "แชท & ประกาศ" page can show the same
+ * notification card the auction board produces. Nothing leaves the server:
+ * there is no Discord channel and no outbound call.
  *
- * <p>Every Discord call is asynchronous (see {@link DiscordRest}); the message
- * id returned by the first post is persisted on the auction so later edits —
- * and a server restart — keep editing the same card. Mentions are always
- * disabled. Mirrors {@link OrderBoardDiscord}.
+ * <p>Kept free of any Minecraft type so the manager stays unit-testable off
+ * the server. Mirrors {@link OrderBoardFeed}.
  */
-public final class AuctionBoardDiscord implements AuctionManager.Board {
+public final class AuctionBoardFeed implements AuctionManager.Board {
 	private static final int COLOR_NEW = 0x5865F2;
 	private static final int COLOR_SOLD = 0x57F287;
 	private static final int COLOR_CANCELLED = 0xED4245;
@@ -32,82 +28,31 @@ public final class AuctionBoardDiscord implements AuctionManager.Board {
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 			.withZone(ZoneId.of("Asia/Bangkok"));
 
-	private final ClaimMapConfig config;
-	private final AuctionManager auctions;
-	private final DiscordRest rest;
-	/** Optional dashboard feed; the same card is mirrored there for the web UI. */
+	/** Optional dashboard feed; {@code null} records nothing. */
 	private final BoardFeed feed;
 
-	public AuctionBoardDiscord(ClaimMapConfig config, AuctionManager auctions) {
-		this(config, auctions, null);
-	}
-
-	public AuctionBoardDiscord(ClaimMapConfig config, AuctionManager auctions, BoardFeed feed) {
-		this.config = config;
-		this.auctions = auctions;
+	public AuctionBoardFeed(BoardFeed feed) {
 		this.feed = feed;
-		this.rest = new DiscordRest(config.discordBotToken);
 	}
 
 	@Override
 	public void onPosted(AuctionManager.Auction a) {
-		if (feed != null && a != null) feed.record("auction", a.id, embed(a));
-		String channel = channelId();
-		if (channel == null || a == null) return;
-		rest.postMessage(channel, card(a)).thenAccept(response -> {
-			if (response != null && response.has("id")) {
-				auctions.setDiscordMessageId(a.id, response.get("id").getAsString());
-			} else {
-				ClaimMap.LOGGER.warn("[timesmp] Auction board post failed for {}", a.id);
-			}
-		});
+		record(a);
 	}
 
 	@Override
 	public void onUpdated(AuctionManager.Auction a) {
-		if (feed != null && a != null) feed.record("auction", a.id, embed(a));
-		String channel = channelId();
-		if (channel == null || a == null) return;
-		String messageId = a.discordMessageId;
-		if (messageId == null || messageId.isBlank()) {
-			// Nothing posted yet (board wired late, or the first post failed).
-			onPosted(a);
-			return;
-		}
-		rest.editMessage(channel, messageId, card(a)).thenAccept(response -> {
-			if (response == null) {
-				// Message deleted, wrong id or missing permission: post a fresh card.
-				ClaimMap.LOGGER.warn("[timesmp] Auction board edit failed for {}; posting a fresh card", a.id);
-				onPosted(a);
-			}
-		});
+		record(a);
 	}
 
-	/** Channel to post in, or {@code null} when the board is disabled. */
-	private String channelId() {
-		if (!config.discordEnabled || !rest.configured()) return null;
-		String channel = config.discordAuctionChannelId;
-		if (channel == null || channel.isBlank()) return null;
-		return channel;
-	}
-
-	/** Builds the full message payload for one auction card. */
-	private JsonObject card(AuctionManager.Auction a) {
-		JsonObject embed = embed(a);
-
-		JsonArray embeds = new JsonArray();
-		embeds.add(embed);
-		JsonObject payload = new JsonObject();
-		payload.add("embeds", embeds);
-		JsonObject mentions = new JsonObject();
-		mentions.add("parse", new JsonArray());
-		payload.add("allowed_mentions", mentions);
-		return payload;
+	private void record(AuctionManager.Auction a) {
+		if (feed == null || a == null) return;
+		feed.record("auction", a.id, embed(a));
 	}
 
 	/**
 	 * The embed shown on the card. Shared with the dashboard feed so the web
-	 * page and Discord render the same notification.
+	 * page renders the notification.
 	 */
 	public static JsonObject embed(AuctionManager.Auction a) {
 		JsonObject embed = new JsonObject();

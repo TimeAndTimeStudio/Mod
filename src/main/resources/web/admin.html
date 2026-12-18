@@ -45,7 +45,7 @@
   </section>
 
   <section class="block anchor" id="announce">
-    <div class="block-head"><h2>ส่งข้อความเข้าเซิร์ฟเวอร์ &amp; Discord</h2><span class="muted">ข้อความจะขึ้นแชทให้ผู้เล่นออนไลน์เห็น และโพสต์ลงช่อง Discord พร้อมคำนำหน้า</span></div>
+    <div class="block-head"><h2>ส่งข้อความเข้าเซิร์ฟเวอร์</h2><span class="muted">ข้อความจะขึ้นแชทให้ผู้เล่นออนไลน์เห็น พร้อมคำนำหน้า</span></div>
     <div class="panel">
       <div class="admin-form">
         <label class="admin-field">
@@ -72,43 +72,8 @@
       </div>
       <div class="admin-msg" id="admin-an-msg"></div>
       <div class="note">
-        ส่งพร้อมกันสองที่: <strong>ในเกม</strong> (ขึ้นแชทให้ผู้เล่นที่ออนไลน์) และ <strong>Discord</strong> (ช่องแชทหลัก)
-        — คำนำหน้าจะแสดงหน้าเครื่องหมาย <code>[ ]</code> ในเกม และเป็นการ์ดหัวข้อสีใน Discord (ไม่มีไอคอน);
+        ขึ้นแชทให้ผู้เล่นที่ออนไลน์เห็น — คำนำหน้าจะแสดงหน้าเครื่องหมาย <code>[ ]</code> ในเกม;
         ข้อความยังถูกบันทึกไว้ในหน้า “แชท &amp; ประกาศ” ด้วย
-      </div>
-    </div>
-  </section>
-
-  <section class="block anchor" id="discord">
-    <div class="block-head"><h2>เชื่อมชื่อในเกม ↔ Discord</h2><span class="muted">แอดมินเป็นคนลิงก์เอง ฝั่งเว็บเท่านั้น (ไม่มีโค้ด 6 หลัก)</span></div>
-    <div class="panel">
-      <div class="admin-form">
-        <label class="admin-field">
-          <span>Discord ID (ตัวเลข)</span>
-          <input class="inp" id="admin-dc-id" type="text" inputmode="numeric" placeholder="Discord ID" autocomplete="off">
-        </label>
-        <label class="admin-field">
-          <span>ชื่อในเกม</span>
-          <input class="inp" id="admin-dc-name" type="text" placeholder="ชื่อในเกม" autocomplete="off">
-        </label>
-        <div class="admin-actions">
-          <button type="button" class="btn accent" id="admin-dc-link">เชื่อม/ทับ</button>
-          <button type="button" class="btn" id="admin-dc-reload">โหลดใหม่</button>
-        </div>
-      </div>
-      <div class="sales-top">
-        <div class="muted" id="admin-dc-meta">กำลังโหลด...</div>
-      </div>
-      <div class="admin-msg" id="admin-dc-msg"></div>
-      <div class="tbl-wrap" style="max-height:420px">
-        <table class="tbl" id="admin-dc-table">
-          <thead><tr><th>Discord ID</th><th>ชื่อในเกม</th><th></th></tr></thead>
-          <tbody id="admin-dc-body"><tr><td colspan="3" class="muted-cell">กำลังโหลด...</td></tr></tbody>
-        </table>
-      </div>
-      <div class="note">
-        เก็บใน <code>discordPlayerLinks</code> ของ <code>timesmp.properties</code> (รูปแบบ <code>discordId=playerName</code>)
-        — ใช้กับการแจ้งเตือน/แปลงชื่อระหว่างเกมกับ Discord; การเชื่อมซ้ำจะทับค่าเดิม
       </div>
     </div>
   </section>

@@ -292,22 +292,14 @@ public final class CombatTagManager {
 	}
 
 	/**
-	 * Reports a combat-log penalty to the Discord anti-cheat channel only
-	 * ({@code discordAnticheatChannelId}). It is deliberately not broadcast in
-	 * game: ordinary players should not get a chat line every time someone
-	 * disconnects mid-fight; the death itself still produces the normal death
-	 * message.
+	 * Reports a combat-log penalty to the server log only. It is deliberately
+	 * not broadcast in game: ordinary players should not get a chat line every
+	 * time someone disconnects mid-fight; the death itself still produces the
+	 * normal death message.
 	 */
 	private static void notifyCombatLog(String name, String reason) {
-		// Server log only (not in-game chat) so admins can still see it when
-		// Discord is offline.
+		// Server log only (not in-game chat) so admins can still see it.
 		ClaimMap.LOGGER.info("[Combat] {} หนีการต่อสู้ ({}) และถูกสังหาร", name, reason);
-		ClaimMap instance = ClaimMap.instance();
-		DiscordBridge bridge = instance == null ? null : instance.discordBridge();
-		if (bridge != null) {
-			bridge.sendAnticheat("⚔️ **[Combat-Log]** `" + name + "` หนีการต่อสู้ (" + reason
-					+ ") และถูกสังหาร");
-		}
 	}
 
 	/** The green/grey "|||||" bar for {@code seconds}, up to ten cells. */

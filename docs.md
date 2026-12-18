@@ -120,7 +120,7 @@ statusWebPort=8010
 | เศรษฐกิจ (`/economy`) | ยอดเงิน, การซื้อขาย, กราฟราคารับซื้อ/ราคาซื้อ/ราคาร้านคลัง/ตัวคูณ (%) |
 | ค่าธรรมเนียม (`/fees`) | ค่าธรรมเนียมแยกตามแหล่งที่มา |
 | คลังเซิร์ฟเวอร์ (`/market`) | สต็อกของที่ผู้เล่นขายให้เซิร์ฟเวอร์ + ราคาร้าน (อ่านอย่างเดียว) |
-| Discord & ม็อด (`/integrations`) | สถานะ Discord, ตรวจ Modrinth, อัปเดตม็อด |
+| ม็อด &amp; อัปเดต (`/integrations`) | ตรวจ Modrinth, อัปเดตม็อด |
 | เกี่ยวกับ (`/about`) | ข้อมูลเซิร์ฟเวอร์ |
 
 ### ความปลอดภัยของการเขียน
@@ -214,16 +214,12 @@ priceAdjustIntervalMinutes=120
 
 ## 8. Discord
 
-- ปิดเป็นค่าเริ่มต้น ต้องตั้ง `discordEnabled=true` + token + guild + channel
-- ใช้ whitelist เดียวร่วมกับ `/pay` และคําสั่ง `/twhite`
-- คําตอบเป็น **ephemeral** (เห็นเฉพาะผู้สั่ง)
-- รองรับ webhook แยกต่อผู้เล่น (แสดงชื่อ+สกิน)
-```properties
-discordEnabled=false
-discordBotToken=
-discordGuildId=
-discordChatChannelId=
-```
+แบรนด์ openworld **ไม่มีระบบ Discord** — ไม่มีบอท ไม่มีการส่งข้อความออกนอกเซิร์ฟเวอร์ และไม่มีหน้าตั้งค่าใน dashboard
+
+- คีย์ `discord*` ทุกตัวถูก retire: ถ้ามีใน `timesmp.properties` อยู่แล้วจะถูกลบอัตโนมัติตอนโหลด
+- การ์ดออเดอร์/ประมูลถูกบันทึกลง `status/BoardFeed` (หน้า `/feed`) อย่างเดียว
+- `/api/discord`, `/api/admin/discord/link`, `/api/admin/discord/unlink` ถูกลบออกทั้งหมด
+- ปุ่ม "ส่งข้อความ" ของหน้า `/admin` ส่งเข้าแชทในเกมและบันทึกหน้า `/feed` เท่านั้น
 
 ---
 

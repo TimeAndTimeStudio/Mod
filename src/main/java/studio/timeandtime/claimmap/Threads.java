@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <p>Each thread is named {@code <prefix>-<n>}, where {@code n} counts up per
  * factory, so even a pool of several threads stays distinguishable (for example
- * {@code timesmp-discord-1} and {@code timesmp-discord-2}). This replaces the
+ * {@code timesmp-status-1} and {@code timesmp-status-2}). This replaces the
  * generic JDK names ({@code ForkJoinPool.commonPool-worker-1},
  * {@code HttpClient-4-Worker-0}) that give no hint about the owner. All threads
  * are daemons, matching the previous behaviour.

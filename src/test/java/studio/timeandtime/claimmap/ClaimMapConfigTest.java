@@ -147,27 +147,27 @@ class ClaimMapConfigTest {
 	}
 
 	@Test
-	void discordLinksAddReplaceAndRemoveRoundTrip(@TempDir Path tmp) throws Exception {
+	void discordKeysAreRetiredAndDroppedFromTheFile(@TempDir Path tmp) throws Exception {
 		Path file = tmp.resolve("timesmp.properties");
+		Files.writeString(file, """
+				discordEnabled=true
+				discordBotToken=secret-token
+				discordGuildId=111111111111111111
+				discordPlayerLinks=111111111111111111=Alice
+				combatTagSeconds=45
+				""", StandardCharsets.UTF_8);
 		ClaimMapConfig c = new ClaimMapConfig(file);
 		c.load();
 
-		c.addDiscordLink("111111111111111111", "Alice");
-		c.addDiscordLink("222222222222222222", "Bob");
-		assertEquals("Alice", c.discordLinksById().get("111111111111111111"));
-		assertEquals("Bob", c.discordLinksById().get("222222222222222222"));
+		// The keys are gone from memory: no public field reads them any more.
+		assertFalse(java.util.Arrays.stream(c.getClass().getFields())
+				.anyMatch(f -> f.getName().startsWith("discord")));
 
-		// Re-linking the same player under a new id drops the old id (one id per name).
-		c.addDiscordLink("333333333333333333", "Alice");
-		Map<String, String> byId = c.discordLinksById();
-		assertFalse(byId.containsKey("111111111111111111"));
-		assertEquals("Alice", byId.get("333333333333333333"));
-
-		// Links persist to disk and survive a reload.
-		ClaimMapConfig reloaded = new ClaimMapConfig(file);
-		reloaded.load();
-		assertEquals(2, reloaded.discordLinksById().size());
-		assertTrue(reloaded.removeDiscordLink("222222222222222222"));
-		assertFalse(reloaded.removeDiscordLink("999999999999999999"));
+		// ... and from the file on the next save.
+		c.save();
+		String saved = Files.readString(file, StandardCharsets.UTF_8);
+		assertFalse(saved.contains("discord"), saved);
+		assertFalse(saved.contains("Alice"), saved);
+		assertTrue(saved.contains("combatTagSeconds=45"), saved);
 	}
 }

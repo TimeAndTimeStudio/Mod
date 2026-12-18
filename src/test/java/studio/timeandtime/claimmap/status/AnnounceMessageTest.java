@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Formatting of dashboard announcements: the optional leading label must read
- * cleanly both in game and in Discord, and whitespace/blank input must never
- * leave stray brackets or spaces.
+ * cleanly in game, and whitespace/blank input must never leave stray brackets
+ * or spaces.
  */
 class AnnounceMessageTest {
 

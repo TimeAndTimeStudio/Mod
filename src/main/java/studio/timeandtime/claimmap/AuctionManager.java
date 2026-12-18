@@ -65,8 +65,6 @@ public final class AuctionManager {
 		public Long closedAt;
 		public String winner;
 		public Long finalPrice;
-		/** Id of the Discord auction-board message, so later changes edit the same card. */
-		public String discordMessageId;
 
 		public boolean isActive() {
 			return ACTIVE.equals(status);
@@ -227,9 +225,9 @@ public final class AuctionManager {
 	}
 
 	/**
-	 * Receives auction lifecycle events so an external renderer (the Discord
-	 * auction board) can post a new card or edit the existing one. Kept free of
-	 * any Minecraft type so the manager stays unit-testable off the server.
+	 * Receives auction lifecycle events so the dashboard feed renderer can
+	 * record a new card or update the existing one. Kept free of any Minecraft
+	 * type so the manager stays unit-testable off the server.
 	 */
 	public interface Board {
 		void onPosted(Auction a);
@@ -237,7 +235,7 @@ public final class AuctionManager {
 		void onUpdated(Auction a);
 	}
 
-	/** Wires the Discord auction board; {@code null} disables board notifications. */
+	/** Wires the dashboard feed renderer; {@code null} disables board records. */
 	public void attachBoard(Board board) {
 		this.board = board;
 	}
@@ -259,20 +257,6 @@ public final class AuctionManager {
 			b.onUpdated(a);
 		} catch (RuntimeException e) {
 			ClaimMap.LOGGER.warn("[timesmp] Auction board update failed for {}: {}", a.id, e.getMessage());
-		}
-	}
-
-	/**
-	 * Stores the Discord message id backing an auction card and persists it, so
-	 * later status changes edit the same message even after a restart.
-	 */
-	public void setDiscordMessageId(String auctionId, String messageId) {
-		if (messageId == null || messageId.isBlank()) return;
-		synchronized (Market.LOCK) {
-			Auction a = byId(auctionId);
-			if (a == null) return;
-			a.discordMessageId = messageId;
-			save();
 		}
 	}
 

@@ -20,11 +20,10 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * The order/auction notification feed behind the web dashboard. Every time the
- * Discord boards post or edit a card ({@link studio.timeandtime.claimmap.OrderBoardDiscord},
- * {@link studio.timeandtime.claimmap.AuctionBoardDiscord}) the same embed is
- * recorded here, so the dashboard can show the notifications that appear in
- * Discord even when no Discord channel is configured.
+ * The order/auction notification feed behind the web dashboard. Every time an
+ * order or auction changes ({@link studio.timeandtime.claimmap.OrderBoardFeed},
+ * {@link studio.timeandtime.claimmap.AuctionBoardFeed}) the same embed is
+ * recorded here, so the dashboard "แชท & ประกาศ" page can show the card.
  *
  * <p>Newest first in memory (capped at {@link #MAX_ENTRIES}) and persisted as
  * JSONL, so the feed survives a server restart. The file is rewritten once it
@@ -46,7 +45,7 @@ public final class BoardFeed {
 
 	/**
 	 * Records one notification card. {@code kind} is "order" or "auction";
-	 * {@code embed} is the Discord embed object (title, color, fields).
+	 * {@code embed} is the embed object (title, color, fields).
 	 */
 	public void record(String kind, String id, JsonObject embed) {
 		if (embed == null) return;

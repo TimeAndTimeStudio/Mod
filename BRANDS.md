@@ -13,14 +13,14 @@
 
 | | main | openworld | ต่าง |
 |---|---:|---:|---:|
-| ไฟล์ Java (`src/main`) | 176 | 149 | −27 |
-| ไฟล์เทสต์ (`src/test`) | 75 | 66 | −9 |
-| ไฟล์ Mixin | 32 | 28 | −4 |
+| ไฟล์ Java (`src/main`) | 176 | 143 | −33 |
+| ไฟล์เทสต์ (`src/test`) | 75 | 59 | −16 |
+| ไฟล์ Mixin | 32 | 27 | −5 |
 | คำสั่งระดับบนสุด (top-level) | 29 | 24 | −5 |
-| `literal` ที่ไม่ซ้ำทั้งหมด | 92 | 76 | −16 |
-| เทสต์ที่รันได้ | 394 | 360 | −34 |
+| `literal` ที่ไม่ซ้ำทั้งหมด | 92 | 75 | −17 |
+| เทสต์ที่รันได้ | 394 | 335 | −59 |
 
-ผลรันจริงล่าสุด: main **394 / 0**, openworld **360 / 0**
+ผลรันจริงล่าสุด: main **394 / 0**, openworld **335 / 0**
 
 ```bash
 # วิธีวัดขนาด
@@ -66,7 +66,7 @@ add at cell claim here map remove tf tp transfer
 
 ## 3. ไฟล์ Mixin ที่ต่างกัน
 
-### มีเฉพาะ main (6 ไฟล์)
+### มีเฉพาะ main (7 ไฟล์)
 
 | ไฟล์ | ทำอะไร |
 |---|---|
@@ -76,6 +76,7 @@ add at cell claim here map remove tf tp transfer
 | `mixin/EndPortalBlockMixin` | บังคับ End portal ในโลกหลัก |
 | `mixin/ServerExplosionMixin` | ระเบิดไม่ทำลายบล็อกใน lobby |
 | `mixin/FarmlandTrampleMixin` | กันเหยียบฟาร์มแลนด์ |
+| `mixin/FlyingKickNoticeMixin` | แจ้งเตือนตอนผู้เล่นถูกเตะ (Discord) |
 
 ### มีเฉพาะ openworld (2 ไฟล์)
 
@@ -92,15 +93,15 @@ comm -23 /tmp/m.txt /tmp/o.txt   # main only
 comm -13 /tmp/m.txt /tmp/o.txt   # openworld only
 ```
 
-ผลลัพธ์ตรงกับตาราง: main-only 6, openworld-only 2, ที่เหลือเหมือนกัน 26 ไฟล์
+ผลลัพธ์ตรงกับตาราง: main-only 7, openworld-only 2, ที่เหลือเหมือนกัน 25 ไฟล์
 
 ---
 
 ## 4. Config key ที่ต่างกัน
 
-วัดจาก `ClaimMapConfig` ทั้งสองไฟล์ (162 vs 158 key)
+วัดจาก `ClaimMapConfig` ทั้งสองไฟล์ (157 vs 128 key)
 
-**มีเฉพาะ main** (8):
+**มีเฉพาะ main** (7):
 
 | key | ระบบ |
 |---|---|
@@ -111,7 +112,20 @@ comm -13 /tmp/m.txt /tmp/o.txt   # openworld only
 | `claimRideGuardMessage` | ข้อความแจ้งพาหนะ |
 | `claimRideSweepSeconds` | รอบตรวจพาหนะ |
 | `zoneAnnouncements` | ประกาศเจ้าของเขต |
-| `discordImageChannelId` | ช่อง Discord ของ `/img` |
+
+**คีย์ Discord ทั้งหมด (26 key) มีเฉพาะ main** — openworld ไม่มีระบบ Discord จึง retire คีย์เหล่านี้
+ออกจาก `timesmp.properties` ตั้งแต่โหลด (คีย์เดิมในไฟล์ของเจ้าของจะถูกลบอัตโนมัติ):
+
+```
+discordEnabled discordBotToken discordGuildId discordChatChannelId
+discordOrderChannelId discordAuctionChannelId discordAnticheatChannelId
+discordCommandChannelIds discordBridgeGameToDiscord discordBridgeDiscordToGame
+discordMessageMaxLength discordQueueCapacity discordStatusOnWeb discordSkinEnabled
+discordPlayerLinks discordSkinRoleIds discordSkinCooldownSeconds discordSkinMaxBytes
+discordSkinAllowedHosts discordWebhookChat discordWebhookNamePrefix
+discordRepostAsPlayer discordChatPrivateWhenOffline discordChatCleanupSeconds
+discordOfflineHideRole discordImageChannelId
+```
 
 **มีเฉพาะ openworld** (4):
 
@@ -146,7 +160,7 @@ comm -13 /tmp/c1.txt /tmp/c2.txt   # openworld only
 | ล็อก 1 ชม. ก่อนยกเลิก | `marketCancelLockSeconds` | `CANCEL_TOO_EARLY` ทั้งสองฝั่ง |
 | ออเดอร์ซื้อ/ขาย | `OrderBoard` | |
 | รายงานรายได้บนเว็บ | `status/IncomeReport` | หน้า `/economy` `/fees` (ไม่ใช่คำสั่งในเกม) |
-| ลิงก์ Discord | `LinkManager` | |
+| ผูกบัญชี Discord | `discordPlayerLinks` ใน `ClaimMapConfig` | main เท่านั้น (openworld ไม่มี Discord — ดู §4) |
 
 `AuctionManager` มีทั้งสองฝั่ง แต่ฝั่ง openworld ไม่มีโฉนดที่ดินให้ประมูล
 
@@ -182,7 +196,7 @@ comm -13 /tmp/c1.txt /tmp/c2.txt   # openworld only
 | รีสตาร์ทตามเวลา | `AutoRestartScheduler` |
 | โหลด/ปลดโหลดโลก | `worldIdleUnloadSeconds` `WorldScanner` |
 
-### หน้าเว็บ / Discord
+### หน้าเว็บ
 
 Dashboard ใช้ชุดเดียวกันทั้งหมด (`status/StatusHttpServer`, `StatusHistoryStore`, `ModrinthUpdater`, `ModUpdateService`, `AuditLog`, `EnergyMeter`, `PowerModel`, `HostMetrics`) ต่างกันแค่พอร์ตที่ตั้งใน config ของแต่ละเครื่อง
 

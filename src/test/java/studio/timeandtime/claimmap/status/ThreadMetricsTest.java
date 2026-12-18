@@ -12,8 +12,6 @@ class ThreadMetricsTest {
 
 	@Test
 	void mapsModThreadsToSubsystems() {
-		assertEquals("Discord", ThreadMetrics.group("timesmp-discord-rest-1"));
-		assertEquals("Discord", ThreadMetrics.group("timesmp-discord-gateway-net-2"));
 		assertEquals("World/Weather", ThreadMetrics.group("timesmp-realworld-net-1"));
 		assertEquals("Status web", ThreadMetrics.group("timesmp-status-http-1"));
 		assertEquals("Events", ThreadMetrics.group("timesmp-events-1"));

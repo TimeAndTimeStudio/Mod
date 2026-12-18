@@ -10,11 +10,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -275,56 +272,6 @@ public final class ClaimMapConfig {
 	/** Start the chat countdown this many seconds before restart; 0 = silent. */
 	public int autoRestartWarnSeconds = 60;
 
-	/** Discord bridge (off by default: token + guild + channel must be set). */
-	public boolean discordEnabled = false;
-	public String discordBotToken = "";
-	public String discordGuildId = "";
-	public String discordChatChannelId = "";
-	/** Dedicated channel for the order-board embed cards; empty disables the board posts. */
-	public String discordOrderChannelId = "";
-	/** Dedicated channel for auction embed cards (the auction board); empty disables the posts. */
-	public String discordAuctionChannelId = "1581310784162496564";
-	/** Dedicated channel for anti-cheat alerts; empty = fall back to {@link #discordChatChannelId}. */
-	public String discordAnticheatChannelId = "";
-	/** Comma separated channel ids allowed to run slash commands (empty = every channel in the guild). */
-	public String discordCommandChannelIds = "";
-	public boolean discordBridgeGameToDiscord = true;
-	public boolean discordBridgeDiscordToGame = true;
-	public int discordMessageMaxLength = 256;
-	public int discordQueueCapacity = 200;
-	public boolean discordStatusOnWeb = true;
-	public boolean discordSkinEnabled = true;
-	/** {@code discordId=playerName, discordId=playerName} — the only source of skin permissions. */
-	public String discordPlayerLinks = "";
-	public String discordSkinRoleIds = "";
-	public int discordSkinCooldownSeconds = 30;
-	public int discordSkinMaxBytes = 23_552;
-	public String discordSkinAllowedHosts = "";
-	/** When true, game chat is mirrored through per-player webhooks so each
-	 * message shows the player's name and skin instead of the bot. */
-	public boolean discordWebhookChat = true;
-	/** Prefix used to name the per-player webhooks in the channel. */
-	public String discordWebhookNamePrefix = "TimeSMP";
-	/** When true, a linked player's Discord message is deleted and reposted
-	 * through their per-player webhook so it appears under their MC name and
-	 * skin. Needs the bot's Manage Messages permission; unlinked users and
-	 * channels without the permission are left untouched. */
-	public boolean discordRepostAsPlayer = true;
-	/** When true, the chat channel is emptied and the chat/order/auction channels
-	 * are hidden from {@link #discordOfflineHideRole} while the server is offline,
-	 * then restored on the next start. Needs the bot's Manage Messages + Manage
-	 * Channels permissions. */
-	public boolean discordChatPrivateWhenOffline = true;
-	/** Time budget (seconds) for the offline chat wipe. The wipe empties the
-	 * channel regardless of message age and stops as soon as it is empty, so
-	 * this is only an upper bound; the JVM waits up to this long at shutdown.
-	 * Raise it if a very busy channel still has leftovers in the log. */
-	public int discordChatCleanupSeconds = 300;
-	/** Role (name or id) whose view is revoked while the server is offline.
-	 * The channel's {@code @everyone} overwrite is left untouched; empty targets
-	 * {@code @everyone} itself. */
-	public String discordOfflineHideRole = "Time SMP";
-
 	/** Aggregate plain (no-NBT) warehouse items per itemId (option A). */
 	public boolean warehouseAggregatePlain = true;
 	/** Events per warehouse shard before opening the next file (no total cap). */
@@ -347,77 +294,6 @@ public final class ClaimMapConfig {
 	public double statusPowerPsuEfficiency = 0.85;
 	public double statusPowerPricePerKwh = 4.0;
 	public String statusPowerCurrency = "THB";
-
-	/**
-	 * Parses {@code discordPlayerLinks} into {@code discordId -> playerName}.
-	 * Duplicate ids or names are skipped with a warning (one id per player).
-	 */
-	public Map<String, String> discordLinksById() {
-		Map<String, String> byId = new LinkedHashMap<>();
-		Map<String, String> byName = new HashMap<>();
-		if (discordPlayerLinks == null || discordPlayerLinks.isBlank()) return byId;
-		for (String part : discordPlayerLinks.split(",")) {
-			String entry = part.trim();
-			if (entry.isEmpty()) continue;
-			int eq = entry.indexOf('=');
-			if (eq <= 0 || eq >= entry.length() - 1) {
-				ClaimMap.LOGGER.warn("[timesmp] discordPlayerLinks: ignoring '{}' (expected discordId=playerName)", entry);
-				continue;
-			}
-			String id = entry.substring(0, eq).trim();
-			String name = entry.substring(eq + 1).trim();
-			if (!id.matches("\\d{5,25}")) {
-				ClaimMap.LOGGER.warn("[timesmp] discordPlayerLinks: ignoring '{}' (invalid Discord id)", entry);
-				continue;
-			}
-			if (byId.containsKey(id)) {
-				ClaimMap.LOGGER.warn("[timesmp] discordPlayerLinks: duplicate Discord id {} ignored", id);
-				continue;
-			}
-			if (byName.containsKey(name.toLowerCase(Locale.ROOT))) {
-				ClaimMap.LOGGER.warn("[timesmp] discordPlayerLinks: player {} is linked twice; keeping the first", name);
-				continue;
-			}
-			byId.put(id, name);
-			byName.put(name.toLowerCase(Locale.ROOT), id);
-		}
-		return byId;
-	}
-
-	/**
-	 * Adds or replaces a single {@code discordId -> playerName} link and persists
-	 * the config. An admin links players by hand from the web dashboard — there is
-	 * no 6-digit code and no in-game UI. The same player name is never linked to
-	 * two ids: an existing other-id link for this name is dropped. Synchronized on
-	 * the config monitor, the same one {@link #save()} uses, so a concurrent save
-	 * cannot clobber the change.
-	 */
-	public synchronized void addDiscordLink(String discordId, String playerName) {
-		Map<String, String> byId = new LinkedHashMap<>(discordLinksById());
-		byId.entrySet().removeIf(e -> !e.getKey().equals(discordId)
-				&& e.getValue().equalsIgnoreCase(playerName));
-		byId.put(discordId, playerName);
-		discordPlayerLinks = joinLinks(byId);
-		save();
-	}
-
-	/** Removes one {@code discordId -> playerName} link and persists the config. */
-	public synchronized boolean removeDiscordLink(String discordId) {
-		Map<String, String> byId = new LinkedHashMap<>(discordLinksById());
-		if (byId.remove(discordId) == null) return false;
-		discordPlayerLinks = joinLinks(byId);
-		save();
-		return true;
-	}
-
-	private static String joinLinks(Map<String, String> byId) {
-		StringBuilder sb = new StringBuilder();
-		for (Map.Entry<String, String> e : byId.entrySet()) {
-			if (sb.length() > 0) sb.append(',');
-			sb.append(e.getKey()).append('=').append(e.getValue());
-		}
-		return sb.toString();
-	}
 
 	public ClaimMapConfig() {
 		this(resolveConfigPath());
@@ -499,10 +375,20 @@ public final class ClaimMapConfig {
 				"antiXrayFakeDensity"}) {
 			props.remove(retired);
 		}
-		// Retired: the Discord image upload feature (and its private map-art channel)
-		// is gone, so these keys have no reader.
+		// Retired: the Discord integration is gone from this brand, so every
+		// discord* key has no reader and is dropped from an owner's file.
 		for (String retired : new String[] {
-				"discordImageChannelId", "imageMaxBytes", "imageMaxPerPlayer",
+				"discordEnabled", "discordBotToken", "discordGuildId",
+				"discordChatChannelId", "discordOrderChannelId", "discordAuctionChannelId",
+				"discordAnticheatChannelId", "discordCommandChannelIds",
+				"discordBridgeGameToDiscord", "discordBridgeDiscordToGame",
+				"discordMessageMaxLength", "discordQueueCapacity", "discordStatusOnWeb",
+				"discordSkinEnabled", "discordPlayerLinks", "discordSkinRoleIds",
+				"discordSkinCooldownSeconds", "discordSkinMaxBytes", "discordSkinAllowedHosts",
+				"discordWebhookChat", "discordWebhookNamePrefix", "discordRepostAsPlayer",
+				"discordChatPrivateWhenOffline", "discordChatCleanupSeconds",
+				"discordOfflineHideRole", "discordImageChannelId",
+				"imageMaxBytes", "imageMaxPerPlayer",
 				"imageMaxTiles", "imageUploadCooldownSeconds"}) {
 			props.remove(retired);
 		}
@@ -639,31 +525,6 @@ public final class ClaimMapConfig {
 		autoRestartEnabled = getBool("autoRestartEnabled", autoRestartEnabled);
 		autoRestartHours = getInt("autoRestartHours", autoRestartHours, 0, 168);
 		autoRestartWarnSeconds = getInt("autoRestartWarnSeconds", autoRestartWarnSeconds, 0, 600);
-		discordEnabled = getBool("discordEnabled", discordEnabled);
-		discordBotToken = props.getProperty("discordBotToken", discordBotToken).trim();
-		discordGuildId = props.getProperty("discordGuildId", discordGuildId).trim();
-		discordChatChannelId = props.getProperty("discordChatChannelId", discordChatChannelId).trim();
-		discordOrderChannelId = props.getProperty("discordOrderChannelId", discordOrderChannelId).trim();
-		discordAuctionChannelId = props.getProperty("discordAuctionChannelId", discordAuctionChannelId).trim();
-		discordAnticheatChannelId = props.getProperty("discordAnticheatChannelId", discordAnticheatChannelId).trim();
-		discordCommandChannelIds = props.getProperty("discordCommandChannelIds", discordCommandChannelIds).trim();
-		discordBridgeGameToDiscord = getBool("discordBridgeGameToDiscord", discordBridgeGameToDiscord);
-		discordBridgeDiscordToGame = getBool("discordBridgeDiscordToGame", discordBridgeDiscordToGame);
-		discordMessageMaxLength = getInt("discordMessageMaxLength", discordMessageMaxLength, 1, 1_800);
-		discordQueueCapacity = getInt("discordQueueCapacity", discordQueueCapacity, 1, 10_000);
-		discordStatusOnWeb = getBool("discordStatusOnWeb", discordStatusOnWeb);
-		discordSkinEnabled = getBool("discordSkinEnabled", discordSkinEnabled);
-		discordPlayerLinks = props.getProperty("discordPlayerLinks", discordPlayerLinks).trim();
-		discordSkinRoleIds = props.getProperty("discordSkinRoleIds", discordSkinRoleIds).trim();
-		discordSkinCooldownSeconds = getInt("discordSkinCooldownSeconds", discordSkinCooldownSeconds, 0, 86_400);
-		discordSkinMaxBytes = getInt("discordSkinMaxBytes", discordSkinMaxBytes, 1_024, 1_048_576);
-		discordSkinAllowedHosts = props.getProperty("discordSkinAllowedHosts", discordSkinAllowedHosts).trim();
-		discordWebhookChat = getBool("discordWebhookChat", discordWebhookChat);
-		discordWebhookNamePrefix = props.getProperty("discordWebhookNamePrefix", discordWebhookNamePrefix).trim();
-		discordRepostAsPlayer = getBool("discordRepostAsPlayer", discordRepostAsPlayer);
-		discordChatPrivateWhenOffline = getBool("discordChatPrivateWhenOffline", discordChatPrivateWhenOffline);
-		discordChatCleanupSeconds = getInt("discordChatCleanupSeconds", discordChatCleanupSeconds, 5, 1800);
-		discordOfflineHideRole = props.getProperty("discordOfflineHideRole", discordOfflineHideRole).trim();
 		warehouseAggregatePlain = getBool("warehouseAggregatePlain", warehouseAggregatePlain);
 		warehouseShardMaxEntries = getInt("warehouseShardMaxEntries", warehouseShardMaxEntries, 1_000, 10_000_000);
 		chatNotifyMarket = getBool("chatNotifyMarket", chatNotifyMarket);
@@ -751,10 +612,6 @@ public final class ClaimMapConfig {
 				"statusModUpdateEnabled", "statusModUpdateUrl",
 				"statusModUpdateTimeoutSeconds",
 				"autoRestartEnabled", "autoRestartHours", "autoRestartWarnSeconds",
-				"discordOrderChannelId",
-				"discordAuctionChannelId",
-				"discordChatPrivateWhenOffline", "discordChatCleanupSeconds",
-				"discordOfflineHideRole",
 				"warehouseAggregatePlain", "warehouseShardMaxEntries",
 				"chatNotifyMarket", "chatNotifyOutbid", "webNotifyServerSales",
 				"chatNotifyThrottleSeconds", "marketNoticeKeepDays",
@@ -870,11 +727,6 @@ public final class ClaimMapConfig {
 					case "autoRestartEnabled" -> Boolean.toString(autoRestartEnabled);
 					case "autoRestartHours" -> Integer.toString(autoRestartHours);
 					case "autoRestartWarnSeconds" -> Integer.toString(autoRestartWarnSeconds);
-					case "discordOrderChannelId" -> discordOrderChannelId;
-					case "discordAuctionChannelId" -> discordAuctionChannelId;
-					case "discordChatPrivateWhenOffline" -> Boolean.toString(discordChatPrivateWhenOffline);
-					case "discordChatCleanupSeconds" -> Integer.toString(discordChatCleanupSeconds);
-					case "discordOfflineHideRole" -> discordOfflineHideRole;
 					case "warehouseAggregatePlain" -> Boolean.toString(warehouseAggregatePlain);
 					case "warehouseShardMaxEntries" -> Integer.toString(warehouseShardMaxEntries);
 					case "chatNotifyMarket" -> Boolean.toString(chatNotifyMarket);
@@ -1022,31 +874,6 @@ public final class ClaimMapConfig {
 		props.setProperty("autoRestartEnabled", Boolean.toString(autoRestartEnabled));
 		props.setProperty("autoRestartHours", Integer.toString(autoRestartHours));
 		props.setProperty("autoRestartWarnSeconds", Integer.toString(autoRestartWarnSeconds));
-		props.setProperty("discordEnabled", Boolean.toString(discordEnabled));
-		props.setProperty("discordBotToken", discordBotToken);
-		props.setProperty("discordGuildId", discordGuildId);
-		props.setProperty("discordChatChannelId", discordChatChannelId);
-		props.setProperty("discordOrderChannelId", discordOrderChannelId);
-		props.setProperty("discordAuctionChannelId", discordAuctionChannelId);
-		props.setProperty("discordAnticheatChannelId", discordAnticheatChannelId);
-		props.setProperty("discordCommandChannelIds", discordCommandChannelIds);
-		props.setProperty("discordBridgeGameToDiscord", Boolean.toString(discordBridgeGameToDiscord));
-		props.setProperty("discordBridgeDiscordToGame", Boolean.toString(discordBridgeDiscordToGame));
-		props.setProperty("discordMessageMaxLength", Integer.toString(discordMessageMaxLength));
-		props.setProperty("discordQueueCapacity", Integer.toString(discordQueueCapacity));
-		props.setProperty("discordStatusOnWeb", Boolean.toString(discordStatusOnWeb));
-		props.setProperty("discordSkinEnabled", Boolean.toString(discordSkinEnabled));
-		props.setProperty("discordPlayerLinks", discordPlayerLinks);
-		props.setProperty("discordSkinRoleIds", discordSkinRoleIds);
-		props.setProperty("discordSkinCooldownSeconds", Integer.toString(discordSkinCooldownSeconds));
-		props.setProperty("discordSkinMaxBytes", Integer.toString(discordSkinMaxBytes));
-		props.setProperty("discordSkinAllowedHosts", discordSkinAllowedHosts);
-		props.setProperty("discordWebhookChat", Boolean.toString(discordWebhookChat));
-		props.setProperty("discordWebhookNamePrefix", discordWebhookNamePrefix);
-		props.setProperty("discordRepostAsPlayer", Boolean.toString(discordRepostAsPlayer));
-		props.setProperty("discordChatPrivateWhenOffline", Boolean.toString(discordChatPrivateWhenOffline));
-		props.setProperty("discordChatCleanupSeconds", Integer.toString(discordChatCleanupSeconds));
-		props.setProperty("discordOfflineHideRole", discordOfflineHideRole);
 		props.setProperty("warehouseAggregatePlain", Boolean.toString(warehouseAggregatePlain));
 		props.setProperty("warehouseShardMaxEntries", Integer.toString(warehouseShardMaxEntries));
 		props.setProperty("chatNotifyMarket", Boolean.toString(chatNotifyMarket));

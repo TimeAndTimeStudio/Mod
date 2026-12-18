@@ -12,7 +12,6 @@ import studio.timeandtime.claimmap.AdminService;
 import studio.timeandtime.claimmap.AuditLog;
 import studio.timeandtime.claimmap.ClaimMap;
 import studio.timeandtime.claimmap.ClaimMapConfig;
-import studio.timeandtime.claimmap.DiscordBridge;
 import studio.timeandtime.claimmap.Money;
 import studio.timeandtime.claimmap.TWhiteCommand;
 import studio.timeandtime.claimmap.Threads;
@@ -46,7 +45,7 @@ public final class StatusHttpServer {
 	private static final String CSS = "text/css; charset=utf-8";
 	private static final String JS = "application/javascript; charset=utf-8";
 	private static final int MAX_REQ_PER_SECOND = 20;
-	/** Longest leading label for a dashboard announcement (in-game / Discord). */
+	/** Longest leading label for a dashboard announcement (in-game). */
 	static final int MAX_ANNOUNCE_PREFIX = 40;
 	/** Longest announcement body accepted from the dashboard. */
 	static final int MAX_ANNOUNCE_MESSAGE = 800;
@@ -260,7 +259,6 @@ public final class StatusHttpServer {
 				case "/about", "/about.html" -> send(exchange, 200, HTML, page("about"));
 				case "/admin", "/admin.html" -> send(exchange, 200, HTML, page("admin"));
 				case "/api/admin/whitelist" -> send(exchange, 200, JSON, adminWhitelistJson());
-				case "/api/admin/discord/links" -> send(exchange, 200, JSON, adminDiscordLinksJson());
 				case "/api/admin/prices" -> send(exchange, 200, JSON, adminPricesJson());
 				case "/api/admin/economy" -> send(exchange, 200, JSON, adminEconomyJson());
 				case "/api/status" -> send(exchange, 200, JSON, collector.statusJson());
@@ -493,7 +491,6 @@ public final class StatusHttpServer {
 					sendCsv(exchange, "timesmp-purchases-" + safeSalesRange(query.get("range")) + ".csv",
 							market.purchasesCsv(query));
 				}
-				case "/api/discord" -> send(exchange, 200, JSON, discordJson());
 				case "/api/orders" -> {
 					if (orders == null) {
 						send(exchange, 503, TEXT, "orders api disabled");
@@ -600,33 +597,6 @@ public final class StatusHttpServer {
 						"{\"ok\":" + ok + ",\"message\":\"" + jsonEscape(r == null
 								? "เซิร์ฟเวอร์ยังไม่พร้อม" : r.message()) + "\"}");
 			}
-			case "/api/admin/discord/link" -> {
-				String discordId = stringField(body, "discordId");
-				String playerName = stringField(body, "playerName");
-				if (!discordId.matches("\\d{5,25}") || !playerName.matches("[A-Za-z0-9_]{2,16}")) {
-					auditWrite(action, path, ip, false, "invalid discord id or player name");
-					send(exchange, 400, JSON,
-							"{\"ok\":false,\"message\":\"Discord id ต้องเป็นตัวเลข และชื่อผู้เล่นต้องเป็น a-z 0-9 _ (2-16 ตัว)\"}");
-					break;
-				}
-				config.addDiscordLink(discordId, playerName);
-				auditWrite(action, path, ip, true, null);
-				send(exchange, 200, JSON, "{\"ok\":true,\"message\":\"เชื่อม "
-						+ jsonEscape(playerName) + " กับ Discord " + jsonEscape(discordId) + " แล้ว\"}");
-			}
-			case "/api/admin/discord/unlink" -> {
-				String discordId = stringField(body, "discordId");
-				if (!discordId.matches("\\d{5,25}")) {
-					auditWrite(action, path, ip, false, "invalid discord id");
-					send(exchange, 400, JSON, "{\"ok\":false,\"message\":\"Discord id ไม่ถูกต้อง\"}");
-					break;
-				}
-				boolean removed = config.removeDiscordLink(discordId);
-				auditWrite(action, path, ip, removed, removed ? null : "link not found");
-				send(exchange, removed ? 200 : 404, JSON,
-						"{\"ok\":" + removed + ",\"message\":\"" + (removed
-								? "ยกเลิกการเชื่อมแล้ว" : "ไม่พบการเชื่อมนี้") + "\"}");
-			}
 			case "/api/admin/announce" -> {
 				String prefix = stringField(body, "prefix");
 				String message = stringField(body, "message");
@@ -653,12 +623,7 @@ public final class StatusHttpServer {
 							.broadcastSystemMessage(announceComponent(fPrefix, fMessage), false));
 				}
 
-				// 2) Discord: plain channel message through the bridge.
-				ClaimMap instance = ClaimMap.instance();
-				DiscordBridge bridge = instance == null ? null : instance.discordBridge();
-				boolean discord = bridge != null && bridge.sendAnnouncement(fPrefix, fMessage);
-
-				// 3) Journal it as a chat line so the dashboard "แชท & ประกาศ"
+				// 2) Journal it as a chat line so the dashboard "แชท & ประกาศ"
 				// page keeps the same history as normal in-game chat.
 				var journal = ClaimMap.events();
 				if (journal != null) {
@@ -666,14 +631,11 @@ public final class StatusHttpServer {
 							null, null, null, null, null, fMessage);
 				}
 
-				boolean ok = inGame || discord;
-				auditWrite(action, path, ip, ok, ok ? null : "server and discord unavailable");
-				send(exchange, ok ? 200 : 503, JSON, "{\"ok\":" + ok
-						+ ",\"inGame\":" + inGame + ",\"discord\":" + discord
-						+ ",\"message\":\"" + jsonEscape(inGame ? (discord
-								? "ส่งในเกมและ Discord แล้ว" : "ส่งในเกมแล้ว (Discord ไม่พร้อม)")
-								: (discord ? "ส่ง Discord แล้ว (เซิร์ฟเวอร์เกมไม่พร้อม)"
-										: "ส่งไม่ได้: ทั้งเซิร์ฟเวอร์เกมและ Discord ไม่พร้อม")) + "\"}");
+				auditWrite(action, path, ip, inGame, inGame ? null : "server unavailable");
+				send(exchange, inGame ? 200 : 503, JSON, "{\"ok\":" + inGame
+						+ ",\"inGame\":" + inGame
+						+ ",\"message\":\"" + jsonEscape(inGame ? "ส่งในเกมแล้ว"
+								: "ส่งไม่ได้: เซิร์ฟเวอร์เกมไม่พร้อม") + "\"}");
 			}
 			case "/api/admin/money/give", "/api/admin/money/take" -> {
 				// Money moves only through the in-game /eco command (OP permission),
@@ -698,38 +660,6 @@ public final class StatusHttpServer {
 		log.write("web:" + ip, action, details, ip, ok);
 	}
 
-	private String discordJson() {
-		ClaimMap instance = ClaimMap.instance();
-		DiscordBridge bridge = instance == null ? null : instance.discordBridge();
-		JsonObject out = new JsonObject();
-		boolean enabled = config != null && config.discordEnabled;
-		out.addProperty("enabled", enabled);
-		out.addProperty("configured", config != null && !config.discordBotToken.isBlank());
-		if (bridge == null) {
-			out.addProperty("connected", false);
-			out.addProperty("state", enabled ? "starting" : "disabled");
-			out.addProperty("guildId", config == null ? "" : config.discordGuildId);
-			out.addProperty("botName", "");
-			out.addProperty("lastError", "");
-			out.addProperty("lastEventAt", 0L);
-			out.addProperty("gameToDiscord", config != null && config.discordBridgeGameToDiscord);
-			out.addProperty("discordToGame", config != null && config.discordBridgeDiscordToGame);
-			out.addProperty("linkedPlayers", 0);
-			return out.toString();
-		}
-		DiscordBridge.Status status = bridge.status();
-		out.addProperty("connected", status.connected());
-		out.addProperty("state", status.state());
-		out.addProperty("guildId", status.guildId());
-		out.addProperty("botName", status.botName());
-		out.addProperty("lastError", status.lastError());
-		out.addProperty("lastEventAt", status.lastEventAt());
-		out.addProperty("gameToDiscord", status.gameToDiscord());
-		out.addProperty("discordToGame", status.discordToGame());
-		out.addProperty("linkedPlayers", status.linkedPlayers());
-		return out.toString();
-	}
-
 	/** Lists the effective whitelist (server whitelist + twhite.txt) for the admin page. */
 	private String adminWhitelistJson() {
 		MinecraftServer srv = ClaimMap.getServer();
@@ -740,22 +670,6 @@ public final class StatusHttpServer {
 		JsonArray arr = new JsonArray();
 		for (String name : names) arr.add(name);
 		out.add("names", arr);
-		return out.toString();
-	}
-
-	/** Lists the current in-game-name to Discord-id links for the admin page. */
-	private String adminDiscordLinksJson() {
-		JsonObject out = new JsonObject();
-		JsonArray arr = new JsonArray();
-		if (config != null) {
-			for (Map.Entry<String, String> e : config.discordLinksById().entrySet()) {
-				JsonObject link = new JsonObject();
-				link.addProperty("discordId", e.getKey());
-				link.addProperty("playerName", e.getValue());
-				arr.add(link);
-			}
-		}
-		out.add("links", arr);
 		return out.toString();
 	}
 
@@ -898,7 +812,6 @@ public final class StatusHttpServer {
 				|| path.startsWith("/api/purchases")
 				|| path.startsWith("/api/market/activity")
 				|| path.equals("/api/mods/updates")
-				|| path.equals("/api/discord")
 				|| path.equals("/api/weather") || path.equals("/api/weather.csv")
 				|| path.equals("/api/warehouse") || path.equals("/api/warehouse.csv")
 				|| path.equals("/api/orders") || path.equals("/api/orders.csv")
@@ -910,8 +823,6 @@ public final class StatusHttpServer {
 		if ("/api/mods/update".equals(path)) return "web.mods.update";
 		if ("/api/admin/whitelist/add".equals(path)) return "web.whitelist.add";
 		if ("/api/admin/whitelist/remove".equals(path)) return "web.whitelist.remove";
-		if ("/api/admin/discord/link".equals(path)) return "web.discord.link";
-		if ("/api/admin/discord/unlink".equals(path)) return "web.discord.unlink";
 		if ("/api/admin/announce".equals(path)) return "web.announce";
 		String clean = path.replaceAll("[^A-Za-z0-9/_-]", "");
 		if (clean.startsWith("/")) clean = clean.substring(1);

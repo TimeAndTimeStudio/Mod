@@ -94,7 +94,6 @@ public final class ThreadMetrics {
 	 * mod thread into "Other".
 	 */
 	private static String modGroup(String n) {
-		if (n.contains("discord")) return "Discord";
 		if (n.contains("realworld")) return "World/Weather";
 		if (n.contains("skin")) return "Skins";
 		if (n.contains("prices")) return "Prices";
