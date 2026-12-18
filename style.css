@@ -206,39 +206,7 @@ main .shell {
 	background: var(--accent);
 }
 
-/* ---------- ปุ่มเมนูมือถือ ---------- */
-
-.nav-toggle {
-	display: none;
-	margin: 0;
-	padding: 10px 14px;
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
-	background: var(--panel-alt);
-	color: var(--ink);
-	cursor: pointer;
-	font: inherit;
-	font-size: 14px;
-	font-weight: 600;
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-}
-
-.nav-toggle .nav-ico {
-	display: block;
-	width: 18px;
-	height: 14.4px;
-	fill: currentColor;
-	flex: none;
-}
-
-.nav-toggle:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: 2px;
-}
-
-/* ---------- จอเล็ก: โลโก้ย่อ ปุ่มเมนูเต็มแถบ เมนูเรียงลงมา ---------- */
+/* ---------- จอเล็ก: โลโก้ย่อ เมนูเรียงลงมา (ยังแสดงตลอด) ---------- */
 
 @media (max-width: 720px) {
 	.site-head {
@@ -259,22 +227,13 @@ main .shell {
 		gap: 6px;
 	}
 
-	.nav-toggle {
-		display: inline-flex;
-		width: 100%;
-	}
-
+	/* เมนูไม่ถูกซ่อนอีกต่อไป — จอเล็กแค่เรียงเป็นแนวตั้ง กดถึงได้ทุกจอ */
 	.site-nav {
-		display: none;
 		flex-direction: column;
 		gap: 6px;
 		padding: 0;
 		background: none;
 		font-size: 15px;
-	}
-
-	.site-head.open .site-nav {
-		display: flex;
 	}
 
 	/* แนวตั้ง: กินเต็มความกว้าง ชิดซ้าย ไม่มี margin จากกฎเดสก์ท็อป */

@@ -693,32 +693,7 @@
 			parts.join(' · ') + '</p>';
 	}
 
-	/* ------------------------------------------------------ menu */
-
-	function initMenu() {
-		var toggle = document.querySelector('.nav-toggle');
-		var head = document.querySelector('.site-head');
-		if (!toggle || !head) return;
-
-		function setOpen(open) {
-			head.classList.toggle('open', open);
-			toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-			toggle.setAttribute('aria-label', open ? 'ปิดเมนู' : 'เปิดเมนู');
-			toggle.setAttribute('title', open ? 'ปิดเมนู' : 'เปิดเมนู');
-		}
-
-		toggle.addEventListener('click', function () {
-			setOpen(!head.classList.contains('open'));
-		});
-
-		document.addEventListener('keydown', function (event) {
-			if (event.key === 'Escape') setOpen(false);
-		});
-
-		window.addEventListener('resize', function () {
-			if (window.innerWidth > 720) setOpen(false);
-		});
-	}
+	/* เมนูแสดงตลอดทุกขนาดจอ — ไม่มีปุ่มเปิด/ปิดให้ต้องกดก่อน */
 
 	/** ปุ่มที่อยู่: กดแล้วคัดลอก — ข้อความบนปุ่มเปลี่ยนชั่วครู่เป็น "คัดลอกแล้ว" */
 	function initCopy() {
@@ -1048,7 +1023,6 @@
 	}
 
 	function boot() {
-		initMenu();
 
 		var page = null;
 
