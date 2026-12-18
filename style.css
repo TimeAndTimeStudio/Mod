@@ -632,6 +632,22 @@ section.flow > :last-child {
 	margin-bottom: 0;
 }
 
+/* ลูกที่เคยมีพื้นของตัวเอง (กล่องสัญญา/แถบสถานะ) ไม่ต้องมีพื้นซ้ำในกล่องรวม */
+section.flow > .donate-box {
+	margin: 0;
+	padding: 0;
+	background: none;
+}
+
+section.flow > .status-line {
+	margin: 0;
+}
+
+section.flow > .donate-box + .credit,
+section.flow > .credit {
+	margin-top: 18px;
+}
+
 /* บทความ: ทุกส่วนยังเป็นกล่องทึบเหมือนหน้าอื่น */
 article.post section {
 	padding: 20px 22px 22px;
@@ -644,7 +660,6 @@ article.post .intro {
 	margin-top: 0;
 }
 
-/* กล่องที่อยู่: ข้างในมีกล่องของตัวเองหลายชั้น จึงไม่ต้องมีกรอบซ้ำ */
 /* บล็อกที่อยู่: ห่อด้วยกล่องทึบใบเดียว แล้วข้างในเรียงลงมา (ไม่เว้นช่องไฟ
    ระหว่างแถบที่อยู่กับแถบเวอร์ชัน ไม่งั้นจะดูเป็นสองกล่องที่ขาดจากกัน) */
 section#join {

@@ -499,28 +499,41 @@
 	}
 
 	/**
-	 * วาดบล็อกทั้งหน้าโดยห่อบล็อกที่ไม่มีกล่องของตัวเอง (prose / ตาราง / credit)
-	 * รวมเป็นกล่องเดียว
+	 * วาดบล็อกทั้งหน้าโดยให้ทุกกลุ่มมีกล่องของตัวเอง
 	 *
-	 * ก่อนหน้านี้หน้าอย่าง /about/ และ /donate/ มีแต่ย่อหน้าลอย ๆ บนพื้นเว็บ
-	 * พอพื้นเว็บกับพื้นกล่องสีใกล้กัน หน้าจึงดูเหมือน "กล่องหาย" ทั้งหน้า
+	 * กฎ:
+	 *   - บล็อกที่สร้าง <section> เอง (section / posts / join) ปล่อยผ่าน
+	 *   - ย่อหน้าติดกันรวมเป็นกล่องเดียว (อ่านต่อเนื่อง ไม่แตกทีละย่อหน้า)
+	 *   - บล็อกอื่น (ตาราง / ป้ายสถานะ / สัญญา / หมายเหตุ) ได้กล่องของตัวเอง
+	 *
+	 * ก่อนหน้านี้ทุกอย่างถูกรวมเป็นกล่องเดียว หน้าอย่าง /donate/ จึงดูเหมือน
+	 * "กล่องหาย" — เห็นเป็นพื้นขาวผืนเดียวไม่มีกล่องให้อ่านเป็นสัดส่วน
 	 */
 	function renderBlocks(blocks, ctx) {
 		var out = '';
-		var loose = '';
-		for (var i = 0; i < (blocks || []).length; i++) {
-			var b = blocks[i];
-			if (b && isBoxed(b.type)) {
-				if (loose) {
-					out += '<section class="flow">' + loose + '</section>';
-					loose = '';
-				}
-				out += renderBlock(b, ctx);
-			} else {
-				loose += renderBlock(b, ctx);
+		var run = '';
+
+		function flush() {
+			if (run) {
+				out += '<section class="flow">' + run + '</section>';
+				run = '';
 			}
 		}
-		if (loose) out += '<section class="flow">' + loose + '</section>';
+
+		for (var i = 0; i < (blocks || []).length; i++) {
+			var b = blocks[i];
+			if (!b) continue;
+			if (isBoxed(b.type)) {
+				flush();
+				out += renderBlock(b, ctx);
+			} else if (b.type === 'prose') {
+				run += renderBlock(b, ctx);
+			} else {
+				flush();
+				out += '<section class="flow">' + renderBlock(b, ctx) + '</section>';
+			}
+		}
+		flush();
 		return out;
 	}
 
@@ -839,14 +852,15 @@
 			'>' + inline(address) + '</' + (host ? 'button' : 'span') + '>';
 		html += '<span class="aside-hint" aria-hidden="true">กดเพื่อคัดลอก</span>';
 
-		var meta = (join && join.meta) || [];
+		// แถบข้างใช้ meta จาก server ถ้ามี ไม่งั้นใช้ของบล็อก join เดิม
+		var meta = (cfg.server && cfg.server.meta) || (join && join.meta) || [];
 		for (var m = 0; m < meta.length; m++) {
 			html += '<p class="aside-meta">' + inline(meta[m].label) +
 				' <strong>' + inline(meta[m].value) + '</strong></p>';
 		}
 
-		// กล่องสถานะยิง API เฉพาะหน้าที่มีบล็อก join (ตอนนี้คือหน้าแรก)
-		if (host && join && join.address) {
+		// กล่องสถานะอยู่ในแถบข้างทุกหน้า — หน้าแรกไม่มีบล็อกที่อยู่แล้ว
+		if (host) {
 			html += '<div class="status-panel pending" data-address="' + attr(host) +
 				'" data-port="' + attr(port) + '">' +
 				'<p class="status-head"><span class="dot" aria-hidden="true"></span>' +
