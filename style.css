@@ -84,7 +84,7 @@ a:focus-visible {
 	padding: 0 20px;
 }
 
-/* ---------- พื้นหลังรูปเซิร์ฟเวอร์ (assets/shots/) ---------- */
+/* ---------- โครงหลัก ---------- */
 
 main {
 	position: relative;
@@ -95,7 +95,7 @@ main .shell {
 	z-index: 1;
 }
 
-/* รูปพื้นหลังตรงกลางด้านบนถูกเอาออกแล้ว — เว้นระยะบนแทน */
+/* ไม่มีรูปพื้นหลังด้านบนแล้ว — เว้นช่องว่างแทน */
 /* ---------- header ---------- */
 
 /* โลโก้กลางจอ แล้วเมนูเป็นแถบเดียว — ระยะห่างเท่ากันตลอด ไม่มี margin เฉพาะช่อง */
@@ -116,6 +116,8 @@ main .shell {
 	justify-content: center;
 	width: 100%;
 	margin: 0;
+	/* ระยะจากหัวเว็บถึงโลโก้ */
+	padding: 8px 0 0;
 }
 
 .logo a {
@@ -279,7 +281,7 @@ main .shell {
 	color: var(--ink);
 }
 
-/* ปุ่มปิดเป็นสี่เหลี่ยมทึบ ไม่มีขอบมน ให้เข้าชุดกับกล่องอื่นในเว็บ */
+/* ปุ่มปิดเป็นสี่เหลี่ยมทึบ ไม่มีขอบมน ไม่มีวงกลม */
 .nav-close {
 	display: flex;
 	align-items: center;
@@ -288,7 +290,7 @@ main .shell {
 	height: 36px;
 	padding: 0;
 	border: 0;
-	border-radius: var(--radius);
+	border-radius: 0;
 	background: var(--panel);
 	color: var(--ink-soft);
 	cursor: pointer;
