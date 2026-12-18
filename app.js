@@ -942,21 +942,19 @@
 					var players = data.players || {};
 					var current = players.online;
 					var max = players.max;
-					var names = (players.list || [])
-						.map(function (entry) {
-							return entry.name;
-						})
-						.filter(Boolean);
 					var total = current !== null && current !== undefined
 						? (max !== null && max !== undefined ? current + '/' + max : String(current))
 						: null;
+					// แสดงแค่จำนวนผู้เล่น — ไม่แสดงรายชื่อ
 					var message;
-					if (online) {
-						if (!current) message = 'ยังไม่มีคนเล่น' + (total ? ' · ' + total : '');
-						else if (names.length) message = (total || '') + ' · ' + names.join(', ');
-						else message = 'มีผู้เล่น ' + (total || '');
-					} else {
+					if (!online) {
 						message = 'ไม่ตอบสนอง';
+					} else if (!total) {
+						message = 'ไม่ทราบจำนวนผู้เล่น';
+					} else if (!current) {
+						message = 'ยังไม่มีคนเล่น · ' + total;
+					} else {
+						message = 'ผู้เล่น ' + total;
 					}
 
 					panel.className = 'status-panel ' + (online ? 'online' : 'offline');
