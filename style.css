@@ -16,6 +16,7 @@
 	--bg: #f7f4f0;
 	--panel: #ffffff;
 	--panel-alt: #efe9e2;
+	--page: #ebe5de;
 	--accent: #d2601a;
 	--accent-dark: #a8470f;
 	--accent-soft: #fdf0e4;
@@ -42,7 +43,7 @@ html {
 
 body {
 	margin: 0;
-	background: var(--bg);
+	background: var(--page);
 	color: var(--ink);
 	font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
 		"Noto Sans Thai", "Helvetica Neue", Arial, sans-serif;
@@ -122,75 +123,71 @@ main .shell {
 
 /* ---------- header ---------- */
 
-/* หัวเว็บเป็นกล่องทึบวางบนพื้นหลังรูป — ไม่ใช่เส้นคั่นเต็มความกว้าง */
+/* หัวเว็บ: โลโก้กลางจอแบบ 2b2t แล้วเมนูเป็นแถบกว้างเต็มกล่อง ไม่มีกรอบ */
 .site-head {
-	padding-top: 18px;
+	padding-top: 22px;
 	background: none;
 }
 
 .site-head .shell {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 8px 24px;
-	padding: 14px 20px;
-	background: var(--panel);
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
+	flex-direction: column;
+	align-items: stretch;
+	gap: 14px;
+}
+
+.site-head .site-head-row {
+	padding: 0;
 }
 
 .logo {
 	margin: 0;
-	font-size: 19px;
-	font-weight: 700;
-	letter-spacing: -0.01em;
 }
 
 .logo a {
-	display: inline-flex;
-	align-items: center;
-	gap: 10px;
+	display: block;
+	width: 260px;
+	max-width: 62vw;
 	color: var(--ink);
 	text-decoration: none;
 }
 
-/* กล่องไอคอน "T" — สี่เหลี่ยมสีส้ม ตัวอักษรสีพื้น */
-.logo-mark {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 28px;
-	height: 28px;
-	flex: none;
-	background: var(--accent);
-	color: var(--bg);
-	border-radius: 3px;
-	font-size: 17px;
-	font-weight: 700;
-	line-height: 1;
+/* โลโก้เป็นภาพ SVG ที่วาดขึ้นเอง — ไม่โหลดฟอนต์จากเน็ต */
+.logo img {
+	display: block;
+	width: 100%;
+	height: auto;
 }
 
-.logo .tag {
-	color: var(--accent);
-}
-
+/* เมนู: แถบเต็มความกว้างของกล่อง ช่องเท่ากัน ขอบแค่เส้นบาง ๆ ใต้แถบ ไม่มีกรอบรอบ */
 .site-nav {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px 18px;
+	justify-content: space-between;
+	gap: 0;
+	padding: 10px 4px;
+	background: var(--panel);
+	border-bottom: 1px solid var(--line-strong);
 	font-size: 14px;
 }
 
 .site-nav a {
+	flex: 1 1 0;
 	color: var(--ink-soft);
+	text-align: center;
 	text-decoration: none;
-	padding-bottom: 2px;
+	padding: 6px 10px;
 	border-bottom: 2px solid transparent;
 }
 
 .site-nav a:hover {
 	color: var(--accent-dark);
+	border-bottom-color: var(--accent);
+}
+
+.site-nav a[aria-current="page"] {
+	color: var(--ink);
+	font-weight: 700;
 	border-bottom-color: var(--accent);
 }
 
@@ -240,7 +237,6 @@ main .shell {
 		flex-direction: column;
 		gap: 0;
 		width: 100%;
-		margin-top: 12px;
 		border-top: 1px solid var(--line);
 		font-size: 15px;
 	}
@@ -267,14 +263,137 @@ main .shell {
 	}
 }
 
+/* ---------- โครงหน้า 2 คอลัมน์แบบ 2b2t ---------- */
+
+/* เนื้อหาซ้าย แผงข้างขวา — ขอบเขตความกว้างเท่ากันทุกกล่อง ไม่มีกรอบ */
+.layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 300px;
+	gap: 14px;
+	align-items: start;
+}
+
+.layout > article {
+	min-width: 0;
+}
+
+.aside {
+	min-width: 0;
+}
+
+/* แผงข้างยืดสูงเท่ากล่องเนื้อหา เพื่อให้กล่องทั้งสองฝั่งยาวเท่ากัน */
+.aside-box {
+	position: sticky;
+	top: 14px;
+	padding: 22px;
+	background: var(--panel);
+	font-size: 14px;
+	color: var(--ink-soft);
+}
+
+.aside-box h2 {
+	margin: 0 0 8px;
+	font-size: 17px;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+	color: var(--accent-dark);
+}
+
+.aside-desc {
+	margin: 0 0 14px;
+	line-height: 1.6;
+}
+
+.aside-box hr {
+	margin: 16px 0;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+
+.aside-label {
+	margin: 0;
+	font-size: 12px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+.aside-address {
+	display: block;
+	width: 100%;
+	margin: 6px 0 2px;
+	padding: 10px 12px;
+	border: 0;
+	background: var(--panel-alt);
+	color: var(--ink);
+	font: inherit;
+	font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+		"Liberation Mono", monospace;
+	font-size: 15px;
+	font-weight: 700;
+	text-align: center;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+button.aside-address {
+	cursor: pointer;
+}
+
+button.aside-address:hover {
+	color: var(--accent-dark);
+}
+
+button.aside-address:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.aside-hint {
+	display: block;
+	margin: 6px 0 14px;
+	font-size: 12px;
+	color: var(--muted);
+	text-align: center;
+}
+
+.aside-hint.copied {
+	color: var(--accent-dark);
+	font-weight: 600;
+}
+
+.aside-meta {
+	margin: 4px 0;
+	font-size: 13px;
+}
+
+.aside-meta strong {
+	color: var(--ink);
+}
+
+.aside-box .status-panel {
+	margin-top: 14px;
+	padding: 12px;
+	background: var(--panel-alt);
+}
+
+@media (max-width: 860px) {
+	.layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.aside-box {
+		position: static;
+	}
+}
+
 /* ---------- intro ---------- */
 
 .intro {
-	padding: 24px 24px 20px;
-	margin: 18px 0 16px;
+	padding: 22px 22px 18px;
+	margin: 0 0 14px;
 	background: var(--panel);
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
 }
 
 .intro h1 {
@@ -298,8 +417,6 @@ main .shell {
 .join {
 	display: grid;
 	gap: 0;
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
 	background: var(--panel);
 	overflow: hidden;
 }
@@ -405,11 +522,9 @@ button.address:focus-visible {
 /* ---------- notice ---------- */
 
 .notice {
-	margin-top: 16px;
+	margin-top: 14px;
 	padding: 12px 16px;
-	border: 1px solid var(--line);
 	border-left: 3px solid var(--accent);
-	border-radius: 0 var(--radius) var(--radius) 0;
 	background: var(--warn-soft);
 	font-size: 14px;
 	color: var(--ink-soft);
@@ -425,13 +540,11 @@ button.address:focus-visible {
 
 /* ---------- sections ---------- */
 
-/* ทุกส่วนเป็นกล่องทึบ มีช่องไฟระหว่างกล่อง ไม่มีเส้นคั่น */
+/* ทุกส่วนเป็นกล่องทึบแบบ 2b2t: พื้นเทาทึบ ไม่มีขอบ ไม่มีเส้นคั่น */
 section {
-	margin: 0 0 16px;
-	padding: 22px 24px 24px;
+	margin: 0 0 14px;
+	padding: 20px 22px 22px;
 	background: var(--panel);
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
 }
 
 /* บทความ: กล่องของแต่ละส่วนกว้างเต็มคอลัมน์ ไม่มีกรอบซ้ำซ้อน */
@@ -616,10 +729,8 @@ ul.rules li strong {
 /* ---------- donate ---------- */
 
 .donate-box {
-	margin-top: 16px;
-	border: 1px solid var(--line);
-	border-radius: var(--radius);
-	background: var(--panel);
+	margin-top: 14px;
+	background: var(--panel-alt);
 	padding: 16px 18px;
 }
 
@@ -669,10 +780,8 @@ ul.rules li strong {
 }
 
 .site-foot .shell {
-	padding: 18px 20px;
+	padding: 16px 20px;
 	background: var(--panel);
-	border: 1px solid var(--line-strong);
-	border-radius: var(--radius);
 }
 
 .site-foot p {

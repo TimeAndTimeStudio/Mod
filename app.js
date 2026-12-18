@@ -501,6 +501,7 @@
 		}
 		html += renderFaq(cfg, page);
 		paint(html, false);
+		renderAside(cfg, page, ctx);
 		applyMeta(cfg, page);
 		writeJsonLd(cfg, page);
 	}
@@ -512,6 +513,7 @@
 		article.innerHTML = html;
 		body.className = isPost ? 'post' : 'page';
 		initCopy();
+		initAsideCopy();
 	}
 
 	/* -------------------------------------------------------- blog */
@@ -550,6 +552,7 @@
 		}
 
 		paint(html, false);
+		renderAside(cfg, page, { monitor: {} });
 		applyMeta(cfg, page);
 		writeJsonLd(cfg, page);
 	}
@@ -582,6 +585,7 @@
 		}
 
 		paint(html, true);
+		renderAside(cfg, page, { monitor: {} });
 		applyMeta(cfg, page);
 		writeJsonLd(cfg, page);
 	}
@@ -623,14 +627,9 @@
 			nav.innerHTML = html;
 		}
 
+		// โลโก้เป็นภาพ SVG ใน HTML (assets/logo.svg) — ไม่เขียนทับด้วยข้อความ
 		var logo = document.querySelector('.logo a');
-		if (logo) {
-			logo.setAttribute('href', withBase('/'));
-			logo.innerHTML =
-				'<span class="logo-mark" aria-hidden="true">T</span>' +
-				'<span class="logo-text">' + inline(cfg.brand.name) +
-				' <span class="tag">' + inline(cfg.brand.tag) + '</span></span>';
-		}
+		if (logo) logo.setAttribute('href', withBase('/'));
 	}
 
 	function renderFooter(cfg) {
@@ -728,6 +727,108 @@
 				}
 			});
 		});
+	}
+
+	/** ปุ่มที่อยู่ในแถบข้าง: กดแล้วคัดลอก พร้อมเปลี่ยนคำใบ้ชั่วครู่ */
+	function initAsideCopy() {
+		var buttons = document.querySelectorAll('.aside-address[data-copy]');
+		Array.prototype.forEach.call(buttons, function (button) {
+			var text = button.getAttribute('data-copy') || '';
+			var hint = button.parentNode
+				? button.parentNode.querySelector('.aside-hint')
+				: null;
+			var original = hint ? hint.textContent : '';
+
+			function done(okCopy) {
+				if (!hint) return;
+				hint.textContent = okCopy ? 'คัดลอกแล้ว' : 'คัดลอกไม่ได้';
+				hint.className = 'aside-hint ' + (okCopy ? 'copied' : 'failed');
+				setTimeout(function () {
+					hint.textContent = original;
+					hint.className = 'aside-hint';
+				}, 2000);
+			}
+
+			function fallback() {
+				var area = document.createElement('textarea');
+				area.value = text;
+				area.setAttribute('readonly', 'readonly');
+				area.style.position = 'fixed';
+				area.style.top = '-1000px';
+				document.body.appendChild(area);
+				var picked = false;
+				try {
+					area.select();
+					picked = document.execCommand('copy');
+				} catch (e) {
+					picked = false;
+				}
+				document.body.removeChild(area);
+				done(!!picked);
+			}
+
+			button.addEventListener('click', function () {
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(text).then(function () {
+						done(true);
+					}, fallback);
+				} else {
+					fallback();
+				}
+			});
+		});
+	}
+
+	/* --------------------------------------------------- sidebar */
+
+	/**
+	 * แผงข้างแบบ 2b2t: กล่องที่อยู่ + สถานะ รวมเป็นกล่องเดียว สูงเท่ากล่องเนื้อหา
+	 * ใช้ข้อมูลชุดเดียวกับ blockJoin (monitor.json) ไม่ดึงซ้ำ
+	 */
+	function renderAside(cfg, page, ctx) {
+		var aside = document.getElementById('aside');
+		if (!aside) return;
+		var join = null;
+		for (var i = 0; i < (page.blocks || []).length; i++) {
+			if (page.blocks[i] && page.blocks[i].type === 'join') {
+				join = page.blocks[i];
+				break;
+			}
+		}
+		var monitor = ctx.monitor || {};
+		var host = String(monitor.address || '').trim();
+		var port = monitor.port || 25565;
+		var address = host ? host + ':' + port : 'ยังไม่ประกาศ';
+		var label = (join && join.address_label) || 'ที่อยู่เซิร์ฟเวอร์';
+
+		var html = '<div class="aside-box"><h2>Time SMP</h2>' +
+			'<p class="aside-desc">' + inline(cfg.site.description || '') + '</p><hr>' +
+			'<p class="aside-label">' + inline(label) + '</p>';
+
+		html += '<' + (host ? 'button' : 'span') + ' class="aside-address"' +
+			(host ? ' type="button" data-copy="' + attr(address) + '"' +
+				' title="กดเพื่อคัดลอก" aria-label="คัดลอกที่อยู่ ' + attr(address) + '"' : '') +
+			'>' + inline(address) + '</' + (host ? 'button' : 'span') + '>';
+		html += '<span class="aside-hint" aria-hidden="true">กดเพื่อคัดลอก</span>';
+
+		var meta = (join && join.meta) || [];
+		for (var m = 0; m < meta.length; m++) {
+			html += '<p class="aside-meta">' + inline(meta[m].label) +
+				' <strong>' + inline(meta[m].value) + '</strong></p>';
+		}
+
+		// กล่องสถานะยิง API เฉพาะหน้าที่มีบล็อก join (ตอนนี้คือหน้าแรก)
+		if (host && join && join.address) {
+			html += '<div class="status-panel pending" data-address="' + attr(host) +
+				'" data-port="' + attr(port) + '">' +
+				'<p class="status-head"><span class="dot" aria-hidden="true"></span>' +
+				'<strong>กำลังเช็ค...</strong><span class="status-note"></span></p>' +
+				'<p class="status-players">รอสักครู่</p></div>';
+		}
+
+		html += '</div>';
+		aside.innerHTML = html;
+		aside.className = 'aside';
 	}
 
 	/* ------------------------------------------------------ hero */
@@ -855,13 +956,12 @@
 		return null;
 	}
 
-	function needsMonitor(page) {
-		if (!page || !page.blocks) return false;
-		for (var i = 0; i < page.blocks.length; i++) {
-			var block = page.blocks[i];
-			if (block && block.type === 'join' && block.address) return true;
-		}
-		return false;
+	/**
+	 * ที่อยู่ในแถบข้างทุกหน้า (แบบ 2b2t) จึงอ่าน monitor.json ทุกหน้า
+	 * แต่กล่องสถานะที่ยิง API ยังมีเฉพาะหน้าที่มีบล็อก join — หน้าอื่นไม่ยิง API
+	 */
+	function needsMonitor() {
+		return true;
 	}
 
 	function needsBlog(page) {
