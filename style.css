@@ -171,48 +171,30 @@ main .shell {
 	border-bottom-color: var(--accent);
 }
 
-/* ---------- ปุ่มเมนูมือถือ — ขีดสามเส้น (hamburger) กดแล้วกลายเป็นกากบาท ---------- */
+/* ---------- ปุ่มเมนูมือถือ — กล่องไอконขึ้นก่อน แล้วค่อยคำว่าเมนู (เรียบ ไม่มีเอฟเฟกตอนชี้/กด) ---------- */
 
 .nav-toggle {
 	display: none;
 	margin-left: auto;
-	width: 42px;
-	height: 34px;
-	padding: 0;
+	padding: 8px 14px;
 	border: 1px solid var(--line-strong);
 	border-radius: var(--radius);
 	background: var(--panel-alt);
 	color: var(--ink);
 	cursor: pointer;
-	flex-direction: column;
+	font: inherit;
+	font-size: 14px;
+	font-weight: 600;
 	align-items: center;
-	justify-content: center;
-	gap: 5px;
+	gap: 8px;
 }
 
-.nav-toggle .bar {
+.nav-toggle .nav-ico {
 	display: block;
 	width: 18px;
-	height: 2px;
-	background: currentColor;
-	transition: transform 0.18s ease, opacity 0.18s ease;
-}
-
-.nav-toggle[aria-expanded="true"] .bar:nth-child(1) {
-	transform: translateY(7px) rotate(45deg);
-}
-
-.nav-toggle[aria-expanded="true"] .bar:nth-child(2) {
-	opacity: 0;
-}
-
-.nav-toggle[aria-expanded="true"] .bar:nth-child(3) {
-	transform: translateY(-7px) rotate(-45deg);
-}
-
-.nav-toggle:hover {
-	color: var(--accent-dark);
-	border-color: var(--accent);
+	height: 14.4px;
+	fill: currentColor;
+	flex: none;
 }
 
 .nav-toggle:focus-visible {
