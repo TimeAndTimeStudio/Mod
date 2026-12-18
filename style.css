@@ -620,11 +620,13 @@ button.address:focus-visible {
 	background: var(--panel);
 }
 
+/* overflow: hidden จำเป็น — หลอดวิ่งใช้ translateX ออกนอกกรอบ ถ้าไม่ตัดจะทะลุออกไปนอกกล่อง */
 .loading-bar {
 	display: block;
 	height: 10px;
 	margin: 0 0 12px;
 	background: var(--panel-alt);
+	overflow: hidden;
 	animation: loading-pulse 1.2s ease-in-out infinite;
 }
 
@@ -649,7 +651,7 @@ button.address:focus-visible {
 }
 
 @keyframes loading-slide {
-	0% { transform: translateX(-30%); }
+	0% { transform: translateX(-100%); }
 	100% { transform: translateX(240%); }
 }
 

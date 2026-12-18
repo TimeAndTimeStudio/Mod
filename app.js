@@ -1021,8 +1021,21 @@
 			'<p class="prose">' + inline(message) + '</p></section>';
 	}
 
+	/* กล่องโหลดต้องค้างให้เห็นอย่างน้อยหนึ่งวินาที — แม้ข้อมูลจะมาจากแคชและมาถึงทันที
+	   ไม่งั้นหน้าเว็บจะกะพริบ (โหลดขึ้นแล้วหายในเสี้ยววินาที) ซึ่งอ่านยากกว่าเดิม */
+	var MIN_LOADING_MS = 1000;
+
+	function holdLoading(started) {
+		var left = MIN_LOADING_MS - (Date.now() - started);
+		if (left <= 0) return Promise.resolve();
+		return new Promise(function (resolve) {
+			setTimeout(resolve, left);
+		});
+	}
+
 	function boot() {
 		initMenu();
+		var started = Date.now();
 
 		var page = null;
 
@@ -1062,6 +1075,11 @@
 					.then(function (posts) {
 						return [cfg, first[1], posts];
 					});
+			})
+			.then(function (result) {
+				return holdLoading(started).then(function () {
+					return result;
+				});
 			})
 			.then(function (result) {
 				var cfg = result[0];
