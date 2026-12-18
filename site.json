@@ -9,11 +9,11 @@
     "lang": "th",
     "locale": "th_TH",
     "name": "Time SMP Open World",
-    "title": "Time SMP Open World — เซิร์ฟ Minecraft โลกเดียว ไม่มีที่ดิน",
-    "description": "เซิร์ฟเวอร์ Minecraft Java 26.3 สไตล์ open world โลกเดียว ไม่มีที่ดิน ไม่มีโซนปลอดภัย แต่มีเศรษฐกิจและตลาดแบบ SMP โดย Time And Time Studio",
-    "og_description": "โลกเดียว ไม่มีที่ดิน ไม่มีโซนปลอดภัย มีเศรษฐกิจแบบ SMP — Minecraft Java 26.3 โดย Time And Time Studio",
+    "title": "Time SMP Open World — เซิร์ฟ Minecraft",
+    "description": "เซิร์ฟเวอร์ Minecraft Java 26.2 สไตล์ 2b2t แต่มีเศรษฐกิจและตลาดแบบ SMP โดย Time And Time Studio",
+    "og_description": "2b2t มีเศรษฐกิจแบบ SMP — Minecraft Java 26.2 โดย Time And Time Studio",
     "og_alt": "Time SMP Open World — โลกเดียว ไม่มีที่ดิน ไม่มีโซนปลอดภัย",
-    "keywords": "minecraft server, ไทย, open world, 2b2t, smp, anarchy, time smp, เซิร์ฟ minecraft, minecraft 26.3",
+    "keywords": "minecraft server, ไทย, open world, 2b2t, smp, anarchy, time smp, เซิร์ฟ minecraft, minecraft 26.2",
     "author": "Time And Time Studio",
     "theme_color": "#d2601a",
     "url": "https://timeandtimestudio.github.io/Mod/",
@@ -26,7 +26,7 @@
     },
     "icon_glyph": "TS",
     "icon_label": "TIME SMP",
-    "icon_subtitle": "โลกเดียว ไม่มีที่ดิน ไม่มีโซนปลอดภัย",
+    "icon_subtitle": "Time SMP แบบ 2b2t",
     "icons": {
       "favicon": "favicon.ico",
       "png32": "favicon-32.png",
@@ -56,8 +56,8 @@
     "nav": "บทความ",
     "title": "บทความ — Time SMP Open World",
     "heading": "บทความ",
-    "description": "บันทึกการพัฒนาเซิร์ฟเวอร์ Time SMP Open World — สิ่งที่เปลี่ยน เหตุผลที่เปลี่ยน และสิ่งที่จะเปลี่ยนต่อ",
-    "lede": "สิ่งที่เปลี่ยนในเซิร์ฟ พร้อมเหตุผลที่เปลี่ยน ไม่ใช่ประกาศสั้น ๆ ที่ไม่มีที่มา",
+    "description": "บันทึกการพัฒนาเซิร์ฟเวอร์ Time SMP Open World",
+    "lede": "สิ่งที่เปลี่ยนในเซิร์ฟ พร้อมเหตุผลที่เปลี่ยน",
     "empty": "ยังไม่มีบทความ",
     "read_more": "อ่านต่อ"
   },
@@ -88,9 +88,9 @@
       "slug": "/",
       "nav": true,
       "title": "Time SMP Open World — เข้าเกม",
-      "description": "วิธีเข้า Time SMP Open World ด้วย Minecraft Java Edition 26.3 — ไม่ต้องลงม็อด เพิ่มเซิร์ฟเวอร์ ตั้งรหัสผ่าน แล้วเข้าโลกหลัก",
+      "description": "วิธีเข้า Time SMP Open World ด้วย Minecraft Java Edition 26.2 — ไม่ต้องลงม็อด เพิ่มเซิร์ฟเวอร์ ตั้งรหัสผ่าน แล้วเข้าโลกหลัก",
       "h1": "เข้าเกม",
-      "lede": "ไม่ต้องลงม็อด ใช้ Minecraft Java Edition เวอร์ชัน 26.3",
+      "lede": "ไม่ต้องลงม็อด ใช้ Minecraft Java Edition เวอร์ชัน 26.2",
       "jsonld": "page",
       "blocks": [
         {
@@ -98,7 +98,7 @@
           "meta": [
             {
               "label": "เวอร์ชัน",
-              "value": "26.3"
+              "value": "26.2"
             },
             {
               "label": "ไคลเอนต์",
@@ -111,7 +111,7 @@
           ],
           "notice": {
             "strong": "ที่อยู่ข้างบนเป็นที่อยู่จริงที่ยิงเช็คได้.",
-            "text": "ถ้าสถานะขึ้นออฟไลน์ แปลว่าเซิร์ฟเวอร์ไม่ตอบในรอบล่าสุด ไม่ใช่ที่อยู่ผิด — ลองใหม่อีกครั้งภายหลัง"
+            "text": "ถ้าสถานะขึ้นออฟไลน์ แปลว่าเซิร์ฟเวอร์ไม่ตอบในรอบล่าสุด ไม่ใช่ที่อยู่ผิด หรือเซิฟปิดชั่วความ — ลองใหม่อีกครั้งภายหลัง"
           },
           "address": true
         },
@@ -128,8 +128,7 @@
                 },
                 {
                   "title": "ตั้งรหัสผ่าน",
-                  "text": "ระบบเก็บรหัสแบบ PBKDF2 ไม่เก็บเป็นข้อความธรรมดา ถ้าลืมต้องให้แอดมินปลดให้",
-                  "code": "/auth register <รหัสผ่าน> <รหัสผ่านอีกครั้ง>"
+                  "text": "เข้าเกมไปจะให้ตั้งรหัส ถ้าลืมต้องให้แอดมินปลดให้"
                 },
                 {
                   "title": "เข้าโลกหลัก",
