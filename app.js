@@ -1021,12 +1021,26 @@
 			'<p class="prose">' + inline(message) + '</p></section>';
 	}
 
-	/* กล่องโหลดต้องค้างให้เห็นอย่างน้อยหนึ่งวินาที — แม้ข้อมูลจะมาจากแคชและมาถึงทันที
-	   ไม่งั้นหน้าเว็บจะกะพริบ (โหลดขึ้นแล้วหายในเสี้ยววินาที) ซึ่งอ่านยากกว่าเดิม */
+	/* อนิเมชันโหลดต้องได้เล่นเต็มหนึ่งวินาทีทุกครั้งก่อนเนื้อหาจริงจะขึ้น
+	   แม้ข้อมูลจะมาจากแคชและมาถึงทันที — ไม่งั้นหน้าเว็บจะกะพริบ
+	   และถ้าเน็ตช้ากว่าหนึ่งวินาทีก็ขึ้นทันทีที่ข้อมูลมา ไม่ต้องรอเพิ่ม */
 	var MIN_LOADING_MS = 1000;
 
-	function holdLoading(started) {
-		var left = MIN_LOADING_MS - (Date.now() - started);
+	/* กล่องโหลดอยู่ใน HTML ตั้งแต่ก่อนสคริปต์รัน จึงเริ่มนับตั้งแต่นำทางมาแล้ว
+	   ไม่ใช่ตั้งแต่ boot() — ถ้านับจาก boot จะได้เวลาจริงน้อยกว่าหนึ่งวินาที */
+	var LOAD_STARTED_AT = (function () {
+		try {
+			if (typeof performance !== 'undefined' && performance.now) {
+				return Date.now() - performance.now();
+			}
+		} catch (e) {
+			/* performance ถูกปิด (บางเบราว์เซอร์โหมดส่วนตัว) — ใช้เวลาปัจจุบันแทน */
+		}
+		return Date.now();
+	})();
+
+	function holdLoading() {
+		var left = MIN_LOADING_MS - (Date.now() - LOAD_STARTED_AT);
 		if (left <= 0) return Promise.resolve();
 		return new Promise(function (resolve) {
 			setTimeout(resolve, left);
@@ -1035,7 +1049,6 @@
 
 	function boot() {
 		initMenu();
-		var started = Date.now();
 
 		var page = null;
 
@@ -1077,7 +1090,7 @@
 					});
 			})
 			.then(function (result) {
-				return holdLoading(started).then(function () {
+				return holdLoading().then(function () {
 					return result;
 				});
 			})
