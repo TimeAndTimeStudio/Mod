@@ -6,16 +6,15 @@
 
 <title>สนับสนุนค่าเซิร์ฟเวอร์ — Time SMP Open World</title>
 <meta name="description" content="เงินสนับสนุนของ Time SMP Open World ไปที่ค่าเซิร์ฟเวอร์โดยตรง — ไม่มีไอเท็มขาย ไม่มีสิทธิพิเศษ ไม่ข้ามคิว">
-<meta name="keywords" content="minecraft server, ไทย, open world, 2b2t, smp, anarchy, time smp, เซิร์ฟ minecraft, minecraft 26.3">
+<meta name="keywords" content="minecraft server, ไทย, open world, 2b2t, smp, anarchy, time smp, เซิร์ฟ minecraft, minecraft 26.2">
 <meta name="author" content="Time And Time Studio">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#d2601a">
 <meta name="color-scheme" content="light">
-<meta name="generator" content="tools/build.py">
+<meta name="generator" content="app.js">
 <link rel="canonical" href="https://timeandtimestudio.github.io/Mod/donate/">
 <link rel="alternate" hreflang="th" href="https://timeandtimestudio.github.io/Mod/donate/">
 <link rel="alternate" hreflang="x-default" href="https://timeandtimestudio.github.io/Mod/donate/">
-
 
 <meta property="og:type" content="website">
 <meta property="og:locale" content="th_TH">
@@ -39,7 +38,7 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="stylesheet" href="../style.css">
 
-<script type="application/ld+json">
+<script type="application/ld+json" id="jsonld">
 {
   "@context": "https://schema.org",
   "@graph": [
@@ -48,7 +47,7 @@
       "@id": "https://timeandtimestudio.github.io/Mod/#website",
       "url": "https://timeandtimestudio.github.io/Mod/",
       "name": "Time SMP Open World",
-      "description": "เซิร์ฟเวอร์ Minecraft Java 26.3 สไตล์ open world โลกเดียว ไม่มีที่ดิน ไม่มีโซนปลอดภัย แต่มีเศรษฐกิจและตลาดแบบ SMP โดย Time And Time Studio",
+      "description": "เซิร์ฟเวอร์ Minecraft Java 26.2 สไตล์ 2b2t แต่มีเศรษฐกิจและตลาดแบบ SMP โดย Time And Time Studio",
       "inLanguage": "th-TH",
       "publisher": {
         "@id": "https://timeandtimestudio.github.io/Mod/#org"
@@ -81,67 +80,40 @@
 }
 </script>
 </head>
-<body class="page">
+<body class="page" data-page="/donate/">
 
 <header class="site-head">
 	<div class="shell">
 		<p class="logo"><a href="../">Time SMP <span class="tag">Open World</span></a></p>
-		<nav class="site-nav">
-			<a href="/Mod/">เข้าเกม</a>
-			<a href="/Mod/rules/">กติกา</a>
-			<a href="/Mod/blog/">บทความ</a>
-			<a href="/Mod/about/">เกี่ยวกับ</a>
-			<a href="/Mod/donate/" aria-current="page">สนับสนุน</a>
-		</nav>
+		<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">เมนู</button>
+		<nav class="site-nav" id="site-nav"></nav>
 	</div>
 </header>
 
 <main id="top">
 <div class="shell">
 
-	<article class="page">
-	<div class="intro">
-		<h1>สนับสนุนค่าเซิร์ฟเวอร์</h1>
-		<p>
-			เงินที่ได้ไปที่เดียวคือค่าเซิร์ฟเวอร์โดยตรง ไม่ได้เอาไปจ่ายคน ไม่ได้เอาไปซื้อโค้ด ไม่ได้เอาไปลงโฆษณา
-		</p>
-	</div>
-
-		<div class="status-line">
-			<span class="pill">ยังไม่เปิดรับ</span>
-			<span>เมื่อเปิดแล้วจะลงบัญชีไว้ที่หน้านี้เท่านั้น</span>
+	<noscript>
+		<div class="notice">
+			<p>
+				<strong>หน้านี้ต้องใช้ JavaScript เพื่อแสดงเนื้อหา.</strong>
+				เปิด JavaScript ในเบราว์เซอร์แล้วโหลดหน้าใหม่
+			</p>
 		</div>
+	</noscript>
 
-		<div class="donate-box">
-			<h3>สัญญากับผู้สนับสนุน</h3>
-			<ul>
-				<li><strong>ไม่มีไอเท็ม</strong> — ซื้อของในเกมด้วยเงินจริงไม่ได้</li>
-				<li><strong>ไม่มีสิทธิพิเศษ</strong> — ไม่มียศ ไม่มีคำสั่งลับ ไม่มีที่ดินคุ้มครอง</li>
-				<li><strong>ไม่ข้ามคิว</strong> — คิวยังเรียงตามเวลาที่เชื่อมต่อเข้ามา</li>
-				<li><strong>ไม่ซื้อความเห็น</strong> — สนับสนุนแล้วยังวิจารณ์เซิร์ฟได้เต็มที่</li>
-			</ul>
-		</div>
-
-		<p class="credit">
-			ถ้ายังไม่พร้อมจ่าย การเล่นด้วยตัวเองก็ช่วยได้แล้ว — ตั้งร้านในตลาด ส่งออเดอร์ หรือชวนเพื่อนเข้ามาเล่นด้วยกัน
-		</p>
-	</article>
+	<article class="page" id="article"></article>
 
 </div>
 </main>
 
 <footer class="site-foot">
-	<div class="shell">
+	<div class="shell" id="foot">
 		<p>Time And Time Studio · Time SMP Open World</p>
-		<p>
-			<a href="https://github.com/TimeAndTimeStudio/Mod" rel="noopener">source code</a> (GPL-3.0-or-later)·
-			<a href="/Mod/blog/">บทความ</a>·
-			Minecraft เป็นเครื่องหมายการค้าของ Mojang Studios · ไม่ใช่บริการของ Mojang หรือ Microsoft
-		</p>
 	</div>
 </footer>
 
-
+<script src="../app.js" defer></script>
 
 </body>
 </html>

@@ -1,7 +1,7 @@
 {
   "name": "Time SMP Open World",
   "short_name": "Time SMP",
-  "description": "เซิร์ฟเวอร์ Minecraft Java 26.3 สไตล์ open world โลกเดียว ไม่มีที่ดิน ไม่มีโซนปลอดภัย แต่มีเศรษฐกิจและตลาดแบบ SMP โดย Time And Time Studio",
+  "description": "เซิร์ฟเวอร์ Minecraft Java 26.2 สไตล์ 2b2t แต่มีเศรษฐกิจและตลาดแบบ SMP โดย Time And Time Studio",
   "lang": "th",
   "dir": "ltr",
   "start_url": "./",

@@ -7,22 +7,27 @@
 <meta name="description" content="ไม่พบหน้าที่คุณต้องการ กลับไปที่หน้าแรกของ Time SMP Open World">
 <meta name="robots" content="noindex, follow">
 <meta name="theme-color" content="#d2601a">
-<meta name="generator" content="tools/build.py">
+<meta name="color-scheme" content="light">
+<meta name="generator" content="app.js">
 <link rel="icon" href="/Mod/favicon.ico" sizes="32x32">
 <link rel="icon" type="image/png" href="/Mod/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="/Mod/apple-touch-icon.png">
 <link rel="stylesheet" href="/Mod/style.css">
 </head>
-<body>
+<body class="page" data-page="/404/">
 
 <header class="site-head">
 	<div class="shell">
 		<p class="logo"><a href="/Mod/">Time SMP <span class="tag">Open World</span></a></p>
+		<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">เมนู</button>
+		<nav class="site-nav" id="site-nav"></nav>
 	</div>
 </header>
 
-<main>
+<main id="top">
 <div class="shell">
+
+	<article class="page" id="article">
 	<div class="error-page">
 		<h1>ไม่พบหน้านี้</h1>
 		<p>
@@ -34,14 +39,18 @@
 			<a href="/Mod/blog/">บทความ</a>
 		</p>
 	</div>
+	</article>
+
 </div>
 </main>
 
 <footer class="site-foot">
-	<div class="shell">
+	<div class="shell" id="foot">
 		<p>Time And Time Studio · Time SMP Open World</p>
 	</div>
 </footer>
+
+<script src="/Mod/app.js" defer></script>
 
 </body>
 </html>

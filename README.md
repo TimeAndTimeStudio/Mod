@@ -1,8 +1,13 @@
 # Time SMP Open World — เว็บไซต์
 
 หน้าเว็บสาธารณะของเซิร์ฟ **Time SMP Open World** (แบรนด์ open world เท่านั้น)
-HTML/CSS ล้วน — ไม่มี JavaScript ที่รันบนหน้าเว็บ (มีเฉพาะ JSON-LD), ไม่มีฟอนต์จากภายนอก
-หน้าเว็บถูก **สร้างจาก config** ด้วย `tools/build.py` จึงแก้เนื้อหาได้โดยไม่ต้องแตะ HTML
+
+**ไม่มีขั้นตอน build** — ไม่มีสคริปต์สร้างไฟล์ ไม่มีไฟล์ที่ถูกสร้างแล้วห้ามแก้
+หน้า HTML แต่ละไฟล์มีแค่ `<head>` (SEO) กับโครงเปล่า ๆ ของ header/main/footer
+ส่วนเนื้อหา เมนู footer และ JSON-LD ทั้งหมดถูกวาดโดย `app.js`
+ซึ่งอ่าน `site.json` / `blog.json` / `monitor.json` ตอนผู้ชมเปิดหน้า
+
+แก้ config แล้วเปิดหน้าใหม่ก็เห็นทันที ไม่ต้องรันอะไรทั้งสิ้น
 
 ## แก้เนื้อหา
 
@@ -12,29 +17,27 @@ HTML/CSS ล้วน — ไม่มี JavaScript ที่รันบนห
 | เมนูด้านบน / ชื่อแบรนด์ / footer | `site.json` → `nav`, `brand`, `footer` |
 | ที่อยู่เซิร์ฟเวอร์ / protocol ที่ยิงเช็ค | `monitor.json` |
 | บทความ | `blog.json` → เพิ่มรายการใน `posts` |
+| พื้นหลังรูปเซิร์ฟเวอร์ | `site.json` → `hero` + รูปใน `assets/shots/` |
 | สี / หน้าตา | `style.css` |
+| SEO (title, description, canonical) ของแต่ละหน้า | `site.json` → `pages[].title/description` |
 
-แก้แล้วรัน:
-
-```bash
-python3 tools/build.py          # สร้างทุกหน้าใหม่
-python3 tools/build.py --check  # ตรวจอย่างเดียว ไม่เขียนไฟล์
-```
-
-**ไฟล์ที่ build สร้างขึ้นห้ามแก้ด้วยมือ** — รอบถัดไปจะถูกเขียนทับ
+ค่าใน `site.json` ถูกเขียนลง `<title>` `<meta>` `canonical` และ JSON-LD ทุกครั้งที่เปิดหน้า
+ส่วนที่เขียนไว้ในไฟล์ HTML เป็น **ค่าสำรอง** สำหรับตอนที่ JavaScript ยังไม่รัน
+(เครื่องมือค้นหาที่ไม่รัน JS) — เมื่อแก้ `site.json` จึงไม่ต้องแก้ HTML ตาม
 
 ## หน้าที่มี
 
 | path | ไฟล์ | เนื้อหา |
 |---|---|---|
-| `/` | `index.html` | หน้าเข้าเกม: ที่อยู่ + สถานะ + วิธีเข้า + ความหมายของค่า + เรื่องชื่อผู้เล่น |
+| `/` | `index.html` | หน้าเข้าเกม: ที่อยู่ + สถานะ + วิธีเข้า + ความหมายของค่า + เรื่องชื่อผู้เล่น + คำถามที่พบบ่อย |
 | `/rules/` | `rules/index.html` | กติกา |
 | `/about/` | `about/index.html` | ที่มา, สิ่งที่เอาจาก 2b2t/SMP, คำสั่ง |
 | `/donate/` | `donate/index.html` | สนับสนุน, สิ่งที่สัญญา |
 | `/blog/` | `blog/index.html` | รายการบทความ |
-| `/blog/<slug>/` | `blog/<slug>/index.html` | บทความหนึ่งชิ้น |
+| `/blog/?p=<slug>` | `blog/index.html` (ไฟล์เดิม) | บทความหนึ่งชิ้น |
+| — | `404.html` | ไม่พบหน้า |
 
-ทุกหน้าอยู่ใน `site.json` → `pages` ยกเว้นบทความซึ่งมาจาก `blog.json`
+เนื้อหาของทุกหน้ามาจาก `site.json` → `pages` ยกเว้นบทความซึ่งมาจาก `blog.json`
 
 ## เพิ่มบทความ
 
@@ -42,7 +45,7 @@ python3 tools/build.py --check  # ตรวจอย่างเดียว ไ
 
 ```json
 {
-  "slug": "ชื่อไฟล์-hook",
+  "slug": "ชื่อ-บทความ",
   "title": "หัวข้อบทความ",
   "date": "2026-12-18",
   "tag": "ประกาศ",
@@ -52,26 +55,24 @@ python3 tools/build.py --check  # ตรวจอย่างเดียว ไ
     { "type": "heading", "text": "หัวข้อย่อย" },
     { "type": "list", "items": ["ข้อหนึ่ง", "ข้อสอง"] },
     { "type": "code", "text": "/main" },
-    { "type": "quote", "text": "คำพูดที่ยกมา" }
+    { "type": "quote", "text": "คำพูดที่ยกมา" },
+    { "type": "image", "src": "assets/shots/base.png", "alt": "ภาพตลาดกลาง" }
   ]
 }
 ```
 
-- `slug` ต้องเป็น `a-z` `0-9` และขีดกลาง (ใช้เป็นชื่อโฟลเดอร์)
+- `slug` ต้องเป็น `a-z` `0-9` และขีดกลาง — ใช้เป็นที่อยู่ `/blog/?p=<slug>`
+- ไม่ต้องสร้างโฟลเดอร์ ไม่ต้องรันอะไร รายการใหม่ขึ้นทันทีที่เปิด `/blog/`
 - รายการเรียงจาก `date` ใหม่ไปเก่าเอง ไม่ต้องเรียงในไฟล์
 - `lede` ถูกใช้เป็น `<meta name="description">` และ OG description
-- รองรับ `prose`, `heading`, `list`, `code`, `quote`, `table`
+- รองรับ `prose`, `heading`, `list`, `code`, `quote`, `table`, `image`
 
 ## ลบบทความ
 
-ลบออกจาก `blog.json` แล้วรัน `python3 tools/build.py`
+ลบรายการออกจาก `blog.json` — เสร็จแล้ว
 
-```bash
-python3 tools/build.py
-```
-
-`build.py` จะลบ `blog/<slug>/` ที่ไม่ได้อยู่ใน config แล้วเอง
-พร้อมเอาออกจาก `sitemap.xml` — ไม่ต้องลบโฟลเดอร์เอง และห้ามลบเองเพราะจะกลับมาใหม่รอบหน้าที่ build
+ไม่มีโฟลเดอร์หรือไฟล์ค้าง เพราะแต่ละบทความไม่เคยมีไฟล์เป็นของตัวเอง
+`/blog/?p=<slug>` ที่ถูกลบจะถอยกลับไปแสดงรายการบทความตามเดิม
 
 ## บล็อกที่ใช้ในหน้า (`site.json` → `pages[].blocks`)
 
@@ -87,18 +88,45 @@ python3 tools/build.py
 | `prose` | ย่อหน้าอ่านยาว |
 | `pill` | ป้ายสถานะ + คำอธิบาย |
 | `promises` | กล่องรายการสัญญา |
-| `credit` / `repo_credit` / `back` | เครดิตท้ายหน้า / เครดิตที่มีลิงก์ repo / ลิงก์กลับสารบัญ |
+| `credit` / `repo_credit` | เครดิตท้ายหน้า / เครดิตที่มีลิงก์ repo |
 
 ข้อความทุกค่าถูก escape ก่อน แล้วค่อยเปิด `code` `strong` `em` `b` `i` กลับ
 จึงแทรก `<script>` ผ่าน config ไม่ได้
+
+หน้าแรกตั้ง `"faq": true` แล้ว `app.js` จะวาดส่วนคำถามที่พบบ่อยจาก `site.json` → `faq`
+ให้ตรงกับ JSON-LD `FAQPage` ที่ใส่ไว้ (structured data ต้องตรงกับที่เห็นจริง)
+
+## พื้นหลังรูปเซิร์ฟเวอร์
+
+รูปเซิร์ฟเวอร์ถูกวางใน `assets/shots/` แล้วระบุใน `site.json` → `hero`
+ใช้เป็นพื้นหลังด้านบนของหน้าแรกแบบเดียวกับ 2b2t
+
+```json
+"hero": {
+  "images": ["assets/shots/01-base.png", "assets/shots/02-nether.png"],
+  "pages": ["/"],
+  "opacity": 0.6,
+  "position": "center 40%"
+}
+```
+
+รายละเอียดอยู่ที่ [`assets/shots/README.md`](assets/shots/README.md)
+ถ้าไม่มีไฟล์ใดโหลดได้ หน้าจะแสดงแบบปกติโดยไม่มีพื้นหลัง ไม่ใช่หน้าแตก
+
+## เมนูมือถือ
+
+จอแคบกว่า 720px เมนูจะถูกยุบเป็นปุ่ม **เมนู** ที่มุมขวาบน
+กดแล้วขยายรายการลงมาทั้งเส้น กดอีกครั้งหรือกด Esc เพื่อปิด
+จอกว้างเมนูแสดงเป็นแถบตามเดิม ไม่มีอะไรเปลี่ยน
 
 ## ระบบเช็คสถานะผู้เล่น
 
 หน้าเว็บยิง API ของ mcsrvstat.us เองตอนผู้ชมเปิดหน้า — ไม่มีสคริปต์รันบนเครื่อง
 
-กล่องสถานะเป็น HTML นิ่งที่ `build.py` สร้างไว้ พอเปิดหน้า script ที่ `build.py` ฝังไว้
-เฉพาะหน้าที่มีกล่องสถานะจะเรียก `https://api.mcsrvstat.us/3/{host}:{port}` แล้วอัปเดตกล่องด้วยผลจริง
-หน้าบทความไม่มี script นี้ อ่านจาก `blog.json` ล้วน
+`app.js` วาดกล่องสถานะจาก `monitor.json` (ที่อยู่ + พอร์ต) แล้วยิง
+`https://api.mcsrvstat.us/3/{host}:{port}` ทันที เขียนผลลงกล่องเดิม
+มีกล่องสถานะเฉพาะหน้าที่มีบล็อก `join` พร้อม `"address": true` คือหน้าแรก
+หน้าอื่นและหน้าบทความจึงไม่มีการเรียก API นี้เลย
 
 สิ่งที่แสดงมีแค่: ออนไลน์หรือไม่, มีผู้เล่นกี่คนจากกี่คน, และชื่อคนที่กำลังเล่น
 
@@ -109,36 +137,38 @@ python3 tools/build.py
 
 ## ไอคอน
 
-```bash
-python3 tools/icons.py
-```
+`favicon.ico`, `favicon-32.png`, `apple-touch-icon.png`, `icon-512.png`, `og.png`
+เป็นไฟล์ที่ commit ไว้แล้ว แก้ไขได้โดยเปลี่ยนไฟล์เหล่านั้นตรง ๆ
 
-สร้าง `favicon.ico`, `favicon-32.png`, `apple-touch-icon.png`, `icon-512.png`, `og.png`
-จากค่า `site.icon_glyph` / `icon_label` / `icon_subtitle` และสีใน `site.colors`
-
-ต้องมี Pillow ที่ build พร้อม raqm (HarfBuzz) — ไม่มีแล้วอักษรไทยจะเรียงผิด
-เพราะ Java 2D ไม่ทำ complex text shaping
+ฟอนต์ไทยใน `assets/fonts/` (Noto Sans Thai, สัญญาอนุญาต OFL แนบมาด้วย) คือวัตถุดิบที่ใช้ทำรูปเหล่านั้น
+ต้องใช้ Pillow ที่ build พร้อม raqm (HarfBuzz) เพราะ Java 2D ไม่ทำ complex text shaping
+แล้วอักษรไทยจะเรียงผิด
 
 ## SEO ที่ใส่ไว้ทุกหน้า
 
-- `title` / `description` ต่อหน้า (ตรวจความยาวด้วย `--check`)
+- `title` / `description` ต่อหน้า — เขียนใน HTML สำรอง และถูกเขียนทับจาก `site.json` ตอนเปิดหน้า
 - `canonical` + `hreflang` (`th`, `x-default`)
 - Open Graph + Twitter Card (บทความใช้ `og:type=article`)
 - JSON-LD: `WebSite`, `Organization` ทุกหน้า; `VideoGame` + `FAQPage` หน้าแรก;
   `Blog` หน้าสารบัญ; `BlogPosting` บทความ; `WebPage` หน้าปกติ
-- `robots.txt` + `sitemap.xml` (ทุกหน้าใน sitemap) + `manifest.webmanifest`
+- `robots.txt` + `sitemap.xml` + `manifest.webmanifest`
+
+**SEO มีเฉพาะหน้าที่มีจริง** — `sitemap.xml` ระบุเฉพาะ 5 หน้าที่มีไฟล์ HTML อยู่
+ไม่มี `/join/` ไม่มีโฟลเดอร์บทความ ไม่มี URL ที่เปิดแล้วเจอ 404
+ส่วนบทความเข้าถึงได้จากลิงก์ใน `/blog/` จึงไม่ต้องแก้ `sitemap.xml` ตอนเพิ่มหรือลบบทความ
 
 ## ย้ายไปโดเมนของตัวเอง
 
-แก้ `site.url` ใน `site.json` แล้วรัน `python3 tools/build.py`
+1. แก้ `site.url` ใน `site.json`
+2. แก้ `href` ที่ขึ้นต้น `/Mod/` ใน `404.html` ให้เป็น path ใหม่ (404 ถูกเสิร์ฟจากทุกระดับความลึก จึงต้องเขียน path เต็ม)
 
-`tools/build.py` เติม base path ให้ลิงก์ภายในเอง (ตอนนี้คือ `/Mod/`)
-ลิงก์ใน config เขียนเป็น `/rules/` ได้เลย ไม่ต้องใส่ `/Mod/`
+ลิงก์ภายในที่ `app.js` สร้างให้คำนวณจาก path ของ `style.css` เอง
+จึงไม่ต้องแก้ `/Mod/` ใน `app.js`, `site.json` หรือหน้า HTML อื่น ๆ
 
 ## กติกาการแก้
 
-- **ที่อยู่ในหน้าเว็บมาจาก `monitor.json`** — อย่าพิมพ์ที่อยู่ลงใน config ของหน้า
-  เพราะจะถูกเขียนทับรอบถัดไป
+- **ที่อยู่ในหน้าเว็บมาจาก `monitor.json`** — อย่าพิมพ์ที่อยู่ลงใน `site.json`
 - **อย่าใส่ IP ของแบรนด์อื่น** — เว็บนี้เป็นของ openworld เท่านั้น
-- ไม่ใส่ JavaScript และไม่ใส่ลิงก์บริจาคที่ยังไม่เปิด
-- รักษาความยาว title/description ให้ผ่าน `--check`
+- ไม่ใส่ลิงก์บริจาคที่ยังไม่เปิด
+- รักษาความยาว `title` ไม่เกิน 70 ตัวอักษร และ `description` ไม่เกิน 165 ตัวอักษร
+- ไม่ใส่อิโมจิในเนื้อหาหรือโค้ด

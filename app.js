@@ -1,0 +1,877 @@
+/* ============================================================
+   Time SMP Open World — app.js
+   ------------------------------------------------------------
+   อ่าน site.json / blog.json / monitor.json แล้ววาดหน้าในเบราว์เซอร์
+   ไม่มีขั้นตอน build: แก้ config แล้วเปิดหน้าใหม่ก็เห็นทันที
+
+   โครงหน้า HTML (index.html, rules/, about/, donate/, blog/, 404.html)
+   มีแค่ <head> สำหรับ SEO + โครง header/main/footer ที่ว่างเปล่า
+   ส่วนเนื้อหา เมนู footer และ JSON-LD ทั้งหมดมาจากไฟล์ config
+   ============================================================ */
+
+(function () {
+	'use strict';
+
+	var BLOG_PATH = '/blog/';
+
+	var body = document.body;
+	var PAGE = body.getAttribute('data-page') || '/';
+
+	/* ---------------------------------------------------------
+	   ฐาน path — GitHub Pages ของโปรเจกต์อยู่ใต้ /Mod/
+	   ไม่พิมพ์ /Mod/ ไว้ในโค้ด แต่คำนวณจาก path ของ style.css
+	   ซึ่งทุกหน้าชี้ไปไฟล์เดียวกันที่รากของเว็บ
+	   --------------------------------------------------------- */
+
+	var BASE = (function () {
+		var link = document.querySelector('link[rel="stylesheet"]');
+		var href = link ? link.getAttribute('href') : 'style.css';
+		try {
+			return new URL(href, document.baseURI).href.replace(/[^/]*$/, '');
+		} catch (e) {
+			return '/';
+		}
+	})();
+
+	function withBase(path) {
+		return BASE + String(path).replace(/^\/+/, '');
+	}
+
+	function loadJSON(path) {
+		return fetch(withBase(path), { cache: 'no-cache' }).then(function (res) {
+			if (!res.ok) throw new Error(path + ' → HTTP ' + res.status);
+			return res.json();
+		});
+	}
+
+	/* ---------------------------------------------------------
+	   escape — ค่าจาก config ถูก escape ก่อนเสมอ
+	   แล้วค่อยเปิดแท็กที่อนุญาตกลับ จึงแทรก <script> ไม่ได้
+	   --------------------------------------------------------- */
+
+	var ALLOWED = ['code', 'strong', 'em', 'b', 'i'];
+
+	function esc(value) {
+		return String(value === null || value === undefined ? '' : value)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;');
+	}
+
+	function attr(value) {
+		return esc(value).replace(/"/g, '&quot;');
+	}
+
+	function inline(value) {
+		var text = esc(value);
+		for (var i = 0; i < ALLOWED.length; i++) {
+			var tag = ALLOWED[i];
+			text = text
+				.split('&lt;' + tag + '&gt;').join('<' + tag + '>')
+				.split('&lt;/' + tag + '&gt;').join('</' + tag + '>');
+		}
+		return text;
+	}
+
+	/** ตัดแท็กออก เหลือข้อความล้วน — ใช้กับ meta และ JSON-LD */
+	function plain(value) {
+		return String(value === null || value === undefined ? '' : value)
+			.replace(/<[^>]+>/g, '')
+			.replace(/&quot;/g, '"')
+			.replace(/&#39;/g, "'")
+			.replace(/&lt;/g, '<')
+			.replace(/&gt;/g, '>')
+			.replace(/&amp;/g, '&');
+	}
+
+	/* --------------------------------------------------------- meta */
+
+	function setAttr(selector, name, value) {
+		var el = document.querySelector(selector);
+		if (el) el.setAttribute(name, value);
+	}
+
+	function setText(selector, value) {
+		var el = document.querySelector(selector);
+		if (el) el.textContent = value;
+	}
+
+	function pageUrl(site, slug) {
+		var root = String(site.url).replace(/\/$/, '');
+		return slug === '/' ? root + '/' : root + slug;
+	}
+
+	/** เขียน title/meta/canonical ทับของเดิม — site.json เป็นตัวเดียวของเนื้อหา */
+	function applyMeta(cfg, page) {
+		var site = cfg.site;
+		var url = page.url;
+
+		document.title = page.title;
+		setAttr('meta[name="description"]', 'content', page.description);
+		setAttr('meta[name="keywords"]', 'content', site.keywords);
+		setAttr('meta[name="author"]', 'content', site.author);
+		setAttr('meta[name="theme-color"]', 'content', site.theme_color);
+
+		setAttr('link[rel="canonical"]', 'href', url);
+		setAttr('link[rel="alternate"][hreflang="th"]', 'href', url);
+		setAttr('link[rel="alternate"][hreflang="x-default"]', 'href', url);
+
+		var ogTitle = page.title;
+		var ogDescription = page.og_description || page.description;
+		var isPost = page.kind === 'post';
+
+		setAttr('meta[property="og:type"]', 'content', isPost ? 'article' : 'website');
+		setAttr('meta[property="og:locale"]', 'content', site.locale);
+		setAttr('meta[property="og:site_name"]', 'content', site.name);
+		setAttr('meta[property="og:title"]', 'content', ogTitle);
+		setAttr('meta[property="og:description"]', 'content', ogDescription);
+		setAttr('meta[property="og:url"]', 'content', url);
+		setAttr('meta[property="og:image"]', 'content', site.url + site.icons.og);
+		setAttr('meta[property="og:image:alt"]', 'content', page.og_alt || site.og_alt);
+
+		setAttr('meta[name="twitter:title"]', 'content', ogTitle);
+		setAttr('meta[name="twitter:description"]', 'content', page.description);
+		setAttr('meta[name="twitter:image"]', 'content', site.url + site.icons.og);
+	}
+
+	/* ------------------------------------------------------ JSON-LD */
+
+	function jsonldGraph(cfg, page) {
+		var site = cfg.site;
+		var org = cfg.org;
+		var base = String(site.url).replace(/\/?$/, '/');
+		var icons = site.icons;
+		var kind = page.jsonld || 'page';
+
+		var graph = [
+			{
+				'@type': 'WebSite',
+				'@id': base + '#website',
+				url: site.url,
+				name: site.name,
+				description: site.description,
+				inLanguage: site.lang + '-TH',
+				publisher: { '@id': base + '#org' }
+			},
+			{
+				'@type': 'Organization',
+				'@id': base + '#org',
+				name: org.name,
+				url: org.url,
+				logo: {
+					'@type': 'ImageObject',
+					url: base + icons.large,
+					width: 512,
+					height: 512
+				}
+			}
+		];
+
+		if (kind === 'home') {
+			graph.push({
+				'@type': 'VideoGame',
+				'@id': base + '#server',
+				name: site.name,
+				description: site.description,
+				url: site.url,
+				image: base + icons.og,
+				gamePlatform: 'PC',
+				genre: 'Massively Multiplayer',
+				playMode: 'MultiPlayer',
+				operatingSystem: 'Windows, macOS, Linux',
+				applicationCategory: 'Game Server',
+				publisher: { '@id': base + '#org' }
+			});
+			if (cfg.faq && cfg.faq.length) {
+				graph.push({
+					'@type': 'FAQPage',
+					'@id': base + '#faq',
+					mainEntity: cfg.faq.map(function (item) {
+						return {
+							'@type': 'Question',
+							name: plain(item.q),
+							acceptedAnswer: { '@type': 'Answer', text: plain(item.a) }
+						};
+					})
+				});
+			}
+		} else if (kind === 'blog-index') {
+			graph.push({
+				'@type': 'Blog',
+				'@id': base + 'blog/#blog',
+				url: base + 'blog/',
+				name: page.title,
+				description: page.description,
+				inLanguage: site.lang + '-TH',
+				publisher: { '@id': base + '#org' }
+			});
+		} else if (kind === 'post') {
+			graph.push({
+				'@type': 'BlogPosting',
+				'@id': page.url + '#post',
+				url: page.url,
+				headline: page.h1,
+				description: page.description,
+				datePublished: page.date,
+				dateModified: page.date,
+				inLanguage: site.lang + '-TH',
+				author: { '@id': base + '#org' },
+				publisher: { '@id': base + '#org' },
+				mainEntityOfPage: page.url
+			});
+		} else {
+			graph.push({
+				'@type': 'WebPage',
+				'@id': page.url + '#page',
+				url: page.url,
+				name: page.h1,
+				description: page.description,
+				inLanguage: site.lang + '-TH',
+				isPartOf: { '@id': base + '#website' }
+			});
+		}
+
+		return { '@context': 'https://schema.org', '@graph': graph };
+	}
+
+	function writeJsonLd(cfg, page) {
+		var el = document.getElementById('jsonld');
+		if (!el) return;
+		el.textContent = JSON.stringify(jsonldGraph(cfg, page), null, 2);
+	}
+
+	/* ------------------------------------------------------- blocks */
+
+	function table(rows, head, gap) {
+		var html = '<table' + (gap ? ' class="table-gap"' : '') + '><tr>';
+		for (var i = 0; i < head.length; i++) {
+			html += '<th>' + inline(head[i]) + '</th>';
+		}
+		html += '</tr>';
+		for (var r = 0; r < rows.length; r++) {
+			var row = rows[r] || [];
+			html += '<tr><td>' + inline(row[0]) + '</td><td>' + inline(row[1]) + '</td></tr>';
+		}
+		return html + '</table>';
+	}
+
+	function statusPending(host, port) {
+		return (
+			'<div class="status-panel pending" data-address="' + attr(host) +
+			'" data-port="' + attr(port) + '">' +
+			'<p class="status-head"><span class="dot" aria-hidden="true"></span>' +
+			'<strong>กำลังเช็ค...</strong><span class="status-note"></span></p>' +
+			'<p class="status-players">รอสักครู่</p>' +
+			'</div>'
+		);
+	}
+
+	/** กล่องที่อยู่ + กล่องสถานะ — ที่อยู่มาจาก monitor.json เท่านั้น */
+	function blockJoin(b, ctx) {
+		var monitor = ctx.monitor || {};
+		var host = String(monitor.address || '').trim();
+		var port = monitor.port || 25565;
+		var html = '<section id="join"><div class="join">';
+
+		if (b.address) {
+			var label = b.address_label || 'ที่อยู่เซิร์ฟเวอร์';
+			var address = host ? host + ':' + port : 'ยังไม่ประกาศ';
+			html +=
+				'<div class="join-ip"><span class="label">' + inline(label) +
+				'</span><span class="address">' + inline(address) + '</span></div>';
+		}
+
+		var meta = b.meta || [];
+		html += '<div class="join-meta">';
+		for (var i = 0; i < meta.length; i++) {
+			html += '<div>' + inline(meta[i].label) +
+				' <strong>' + inline(meta[i].value) + '</strong></div>';
+		}
+		html += '</div></div>';
+
+		if (host) html += statusPending(host, port);
+
+		if (b.notice) {
+			html += '<div class="notice"><p><strong>' + inline(b.notice.strong) +
+				'</strong> ' + inline(b.notice.text) + '</p></div>';
+		}
+
+		if (b.links && b.links.length) {
+			html += '<p class="more-links">';
+			for (var l = 0; l < b.links.length; l++) {
+				html += '<a href="' + attr(b.links[l].href) + '">' +
+					inline(b.links[l].label) + '</a>';
+			}
+			html += '</p>';
+		}
+
+		return html + '</section>';
+	}
+
+	function blockLinks(b) {
+		var html = '<section><h2>' + inline(b.title) + '</h2><ul class="page-links">';
+		var items = b.items || [];
+		for (var i = 0; i < items.length; i++) {
+			html += '<li><a href="' + attr(items[i].href) + '">' + inline(items[i].label) +
+				'</a><span>' + inline(items[i].note || '') + '</span></li>';
+		}
+		return html + '</ul></section>';
+	}
+
+	function blockSection(b, ctx) {
+		var html = '<section><h2>' + inline(b.title) + '</h2>';
+		if (b.lede) html += '<p class="lede">' + inline(b.lede) + '</p>';
+		var inner = b.blocks || [];
+		for (var i = 0; i < inner.length; i++) {
+			html += renderBlock(inner[i], ctx);
+		}
+		return html + '</section>';
+	}
+
+	function blockSteps(b) {
+		var html = '<ol class="steps">';
+		var items = b.items || [];
+		for (var i = 0; i < items.length; i++) {
+			var step = items[i];
+			html += '<li><strong>' + inline(step.title) + '</strong>';
+			if (step.code) html += '<pre><code>' + inline(step.code) + '</code></pre>';
+			html += inline(step.text) + '</li>';
+		}
+		return html + '</ol>';
+	}
+
+	function blockTable(b) {
+		return table(b.rows || [], b.head || [], !!b.gap);
+	}
+
+	function blockNotice(b) {
+		return '<div class="notice"><p>' + inline(b.text) + '</p></div>';
+	}
+
+	function blockProse(b) {
+		return '<p class="prose">' + inline(b.text) + '</p>';
+	}
+
+	function blockPill(b) {
+		return '<div class="status-line"><span class="pill">' + inline(b.label) +
+			'</span><span>' + inline(b.note) + '</span></div>';
+	}
+
+	function blockPromises(b) {
+		var html = '<div class="donate-box"><h3>' + inline(b.title) + '</h3><ul>';
+		var items = b.items || [];
+		for (var i = 0; i < items.length; i++) {
+			html += '<li><strong>' + inline(items[i][0]) + '</strong> — ' +
+				inline(items[i][1]) + '</li>';
+		}
+		return html + '</ul></div>';
+	}
+
+	function blockCredit(b) {
+		return '<p class="credit">' + inline(b.text) + '</p>';
+	}
+
+	/** เครดิตที่มีลิงก์ repo — ประกอบเองจาก config ไม่รับ HTML ตรง ๆ */
+	function blockRepoCredit(b, cfg) {
+		var repo = cfg.org.repo;
+		var parts = String(b.text).split('{repo}');
+		var html = '<p class="credit">' + inline(parts[0]) +
+			'<a href="' + attr(repo) + '" rel="noopener">' +
+			inline(String(repo).replace('https://', '')) + '</a>';
+		if (parts.length > 1) html += inline(parts.slice(1).join('{repo}'));
+		return html + '</p>';
+	}
+
+	function blockPosts(b, ctx) {
+		var limit = parseInt(b.limit, 10) || 3;
+		var posts = (ctx.posts || []).slice(0, limit);
+		if (!posts.length) return '';
+		var blogCfg = ctx.cfg.blog || {};
+		var title = b.title || blogCfg.list_heading || 'บทความล่าสุด';
+		var html = '<section><h2>' + inline(title) + '</h2><ul class="page-links">';
+		for (var i = 0; i < posts.length; i++) {
+			html += '<li><a href="' + attr(withBase(BLOG_PATH + '?p=' + posts[i].slug)) +
+				'">' + inline(posts[i].title) + '</a><span>' + inline(posts[i].date) +
+				' · ' + inline(posts[i].tag || '') + '</span></li>';
+		}
+		return html + '</ul></section>';
+	}
+
+	/* -------------------------------------------------- blog blocks */
+
+	function blogBlocks(b, ctx) {
+		switch (b.type) {
+			case 'prose':
+				return blockProse(b);
+			case 'heading':
+				return '<h2>' + inline(b.text) + '</h2>';
+			case 'list': {
+				var items = b.items || [];
+				var html = '<ul class="post-list">';
+				for (var i = 0; i < items.length; i++) html += '<li>' + inline(items[i]) + '</li>';
+				return html + '</ul>';
+			}
+			case 'code':
+				return '<pre><code>' + inline(b.text) + '</code></pre>';
+			case 'quote':
+				return '<blockquote><p>' + inline(b.text) + '</p></blockquote>';
+			case 'table':
+				return table(b.rows || [], b.head || [], !!b.gap);
+			case 'image': {
+				var src = withBase(b.src);
+				var figure = '<figure class="post-image"><img src="' + attr(src) +
+					'" alt="' + attr(b.alt || '') + '" loading="lazy">';
+				if (b.caption) figure += '<figcaption>' + inline(b.caption) + '</figcaption>';
+				return figure + '</figure>';
+			}
+			default:
+				return '';
+		}
+	}
+
+	function renderBlock(b, ctx) {
+		if (!b) return '';
+		switch (b.type) {
+			case 'join':
+				return blockJoin(b, ctx);
+			case 'links':
+				return blockLinks(b);
+			case 'section':
+				return blockSection(b, ctx);
+			case 'steps':
+				return blockSteps(b);
+			case 'table':
+				return blockTable(b);
+			case 'notice':
+				return blockNotice(b);
+			case 'prose':
+				return blockProse(b);
+			case 'pill':
+				return blockPill(b);
+			case 'promises':
+				return blockPromises(b);
+			case 'credit':
+				return blockCredit(b);
+			case 'repo_credit':
+				return blockRepoCredit(b, ctx.cfg);
+			case 'posts':
+				return blockPosts(b, ctx);
+			default:
+				return blogBlocks(b, ctx);
+		}
+	}
+
+	/* ---------------------------------------------------- sections */
+
+	function renderFaq(cfg, page) {
+		if (!page.faq || !cfg.faq || !cfg.faq.length) return '';
+		var html = '<section id="faq"><h2>' +
+			inline(page.faq_heading || 'คำถามที่พบบ่อย') + '</h2><div class="faq">';
+		for (var i = 0; i < cfg.faq.length; i++) {
+			html += '<div class="faq-item"><h3>' + inline(cfg.faq[i].q) +
+				'</h3><p>' + inline(cfg.faq[i].a) + '</p></div>';
+		}
+		return html + '</div></section>';
+	}
+
+	function renderIntro(page) {
+		var html = '<div class="intro"><h1>' + inline(page.h1) + '</h1>';
+		if (page.lede) html += '<p>' + inline(page.lede) + '</p>';
+		html += '</div>';
+		if (page.meta && page.meta.length) {
+			html += '<div class="page-meta">';
+			for (var i = 0; i < page.meta.length; i++) {
+				if (page.meta[i]) html += '<span>' + inline(page.meta[i]) + '</span>';
+			}
+			html += '</div>';
+		}
+		return html;
+	}
+
+	function renderPage(cfg, page, ctx) {
+		var html = renderIntro(page);
+		var blocks = page.blocks || [];
+		for (var i = 0; i < blocks.length; i++) {
+			html += renderBlock(blocks[i], ctx);
+		}
+		html += renderFaq(cfg, page);
+		paint(html, false);
+		applyMeta(cfg, page);
+		writeJsonLd(cfg, page);
+	}
+
+	function paint(html, isPost) {
+		var article = document.getElementById('article');
+		if (!article) return;
+		article.className = isPost ? 'post' : 'page';
+		article.innerHTML = html;
+		body.className = isPost ? 'post' : 'page';
+	}
+
+	/* -------------------------------------------------------- blog */
+
+	function sortedPosts(blog) {
+		return (blog.posts || []).slice().sort(function (a, b) {
+			if (a.date === b.date) return 0;
+			return a.date < b.date ? 1 : -1;
+		});
+	}
+
+	function renderBlogList(cfg, posts) {
+		var b = cfg.blog;
+		var page = {
+			slug: BLOG_PATH,
+			title: b.title,
+			description: b.description,
+			h1: b.heading,
+			lede: b.lede,
+			jsonld: 'blog-index',
+			url: pageUrl(cfg.site, BLOG_PATH)
+		};
+
+		var html = renderIntro(page);
+		if (!posts.length) {
+			html += '<section><p class="prose">' + inline(b.empty) + '</p></section>';
+		} else {
+			html += '<section><h2>' + inline(b.list_heading || 'บทความล่าสุด') +
+				'</h2><ul class="page-links">';
+			for (var i = 0; i < posts.length; i++) {
+				html += '<li><a href="?p=' + attr(posts[i].slug) + '">' +
+					inline(posts[i].title) + '</a><span>' + inline(posts[i].date) +
+					' · ' + inline(posts[i].tag || '') + '</span></li>';
+			}
+			html += '</ul></section>';
+		}
+
+		paint(html, false);
+		applyMeta(cfg, page);
+		writeJsonLd(cfg, page);
+	}
+
+	function renderBlogPost(cfg, post) {
+		var site = cfg.site;
+		var url = String(site.url).replace(/\/$/, '') + BLOG_PATH + '?p=' + post.slug;
+		var description = plain(post.lede || post.title);
+		var blocks = post.blocks && post.blocks.length
+			? post.blocks
+			: [{ type: 'prose', text: post.lede || '' }];
+
+		var page = {
+			slug: BLOG_PATH + post.slug + '/',
+			title: post.title + ' — ' + site.name,
+			description: description,
+			og_description: description,
+			h1: post.title,
+			lede: post.lede || '',
+			meta: [post.date, post.tag || ''],
+			jsonld: 'post',
+			kind: 'post',
+			date: post.date,
+			url: url
+		};
+
+		var html = renderIntro(page);
+		for (var i = 0; i < blocks.length; i++) {
+			html += renderBlock(blocks[i], { cfg: cfg, posts: [], monitor: {} });
+		}
+
+		paint(html, true);
+		applyMeta(cfg, page);
+		writeJsonLd(cfg, page);
+	}
+
+	function renderBlog(cfg, blog) {
+		var posts = sortedPosts(blog);
+		var want = null;
+		try {
+			var query = new URLSearchParams(window.location.search).get('p');
+			if (query) {
+				for (var i = 0; i < posts.length; i++) {
+					if (posts[i].slug === query) {
+						want = posts[i];
+						break;
+					}
+				}
+			}
+		} catch (e) {
+			want = null;
+		}
+		if (want) renderBlogPost(cfg, want);
+		else renderBlogList(cfg, posts);
+	}
+
+	/* --------------------------------------------------- chrome */
+
+	function renderNav(cfg) {
+		var nav = document.getElementById('site-nav');
+		if (nav) {
+			var html = '';
+			for (var i = 0; i < cfg.nav.length; i++) {
+				var item = cfg.nav[i];
+				var active = item.href === PAGE ||
+					(item.href !== '/' && PAGE.indexOf(item.href) === 0);
+				html += '<a href="' + attr(withBase(item.href)) + '"' +
+					(active ? ' aria-current="page"' : '') + '>' +
+					inline(item.label) + '</a>';
+			}
+			nav.innerHTML = html;
+		}
+
+		var logo = document.querySelector('.logo a');
+		if (logo) {
+			logo.setAttribute('href', withBase('/'));
+			logo.innerHTML = inline(cfg.brand.name) +
+				' <span class="tag">' + inline(cfg.brand.tag) + '</span>';
+		}
+	}
+
+	function renderFooter(cfg) {
+		var foot = document.getElementById('foot');
+		if (!foot) return;
+
+		var parts = [
+			'<a href="' + attr(cfg.org.repo) + '" rel="noopener">' +
+			inline(cfg.footer.source_label) + '</a> (' + attr(cfg.org.license) + ')'
+		];
+		if (cfg.footer.blog && cfg.blog) {
+			parts.push('<a href="' + attr(withBase(BLOG_PATH)) + '">' +
+				inline(cfg.footer.blog) + '</a>');
+		}
+		parts.push(inline(cfg.footer.disclaimer));
+
+		foot.innerHTML = '<p>' + inline(cfg.footer.line1) + '</p><p>' +
+			parts.join(' · ') + '</p>';
+	}
+
+	/* ------------------------------------------------------ menu */
+
+	function initMenu() {
+		var toggle = document.querySelector('.nav-toggle');
+		var head = document.querySelector('.site-head');
+		if (!toggle || !head) return;
+
+		function setOpen(open) {
+			head.classList.toggle('open', open);
+			toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+			toggle.textContent = open ? 'ปิด' : 'เมนู';
+		}
+
+		toggle.addEventListener('click', function () {
+			setOpen(!head.classList.contains('open'));
+		});
+
+		document.addEventListener('keydown', function (event) {
+			if (event.key === 'Escape') setOpen(false);
+		});
+
+		window.addEventListener('resize', function () {
+			if (window.innerWidth > 720) setOpen(false);
+		});
+	}
+
+	/* ------------------------------------------------------ hero */
+
+	function pickImage(images, index, done) {
+		if (index >= images.length) {
+			done(null);
+			return;
+		}
+		var probe = new Image();
+		probe.onload = function () {
+			done(images[index]);
+		};
+		probe.onerror = function () {
+			pickImage(images, index + 1, done);
+		};
+		probe.src = withBase(images[index]);
+	}
+
+	/** ภาพเซิร์ฟเวอร์เป็นพื้นหลังหน้า — ใส่ไฟล์ใน assets/shots/ แล้วระบุใน site.json */
+	function applyHero(cfg) {
+		var hero = cfg.hero;
+		if (!hero || !hero.images || !hero.images.length) return;
+		var pages = hero.pages || ['/'];
+		if (pages.indexOf(PAGE) < 0) return;
+
+		pickImage(hero.images, 0, function (src) {
+			if (!src) return;
+			var main = document.getElementById('top');
+			if (!main) return;
+			var layer = document.createElement('div');
+			layer.className = 'hero';
+			layer.setAttribute('aria-hidden', 'true');
+			layer.style.backgroundImage = 'url("' + src + '")';
+			if (hero.position) layer.style.backgroundPosition = hero.position;
+			if (hero.opacity !== undefined && hero.opacity !== null) {
+				layer.style.setProperty('--hero-opacity', String(hero.opacity));
+			}
+			main.insertBefore(layer, main.firstChild);
+		});
+	}
+
+	/* ---------------------------------------------------- status */
+
+	function initStatus() {
+		var panels = document.querySelectorAll('.status-panel[data-address]');
+		if (!panels.length) return;
+		var api = 'https://api.mcsrvstat.us/3/';
+
+		Array.prototype.forEach.call(panels, function (panel) {
+			var host = panel.getAttribute('data-address');
+			var port = panel.getAttribute('data-port');
+			if (!host) return;
+
+			function fail(title, note, why) {
+				panel.className = 'status-panel offline';
+				panel.innerHTML =
+					'<p class="status-head"><span class="dot" aria-hidden="true"></span>' +
+					'<strong>' + title + '</strong>' +
+					'<span class="status-note">— ' + note + '</span></p>' +
+					(why ? '<p class="status-why">' + why + '</p>' : '');
+			}
+
+			fetch(api + host + ':' + port)
+				.then(function (res) {
+					return res.json();
+				})
+				.then(function (data) {
+					var online = !!data.online;
+					var players = data.players || {};
+					var current = players.online;
+					var max = players.max;
+					var names = (players.list || [])
+						.map(function (entry) {
+							return entry.name;
+						})
+						.filter(Boolean);
+					var total = current !== null && current !== undefined
+						? (max !== null && max !== undefined ? current + '/' + max : String(current))
+						: null;
+					var message;
+					if (online) {
+						if (!current) message = 'ยังไม่มีคนเล่น' + (total ? ' · ' + total : '');
+						else if (names.length) message = (total || '') + ' · ' + names.join(', ');
+						else message = 'มีผู้เล่น ' + (total || '');
+					} else {
+						message = 'ไม่ตอบสนอง';
+					}
+
+					var stamp = new Date().toISOString()
+						.replace('T', ' ')
+						.replace(/\.\d+Z$/, ' UTC');
+					var note = online ? 'เช็คล่าสุด ' + stamp : 'ลองล่าสุด ' + stamp;
+
+					panel.className = 'status-panel ' + (online ? 'online' : 'offline');
+					panel.innerHTML =
+						'<p class="status-head"><span class="dot" aria-hidden="true"></span>' +
+						'<strong>' + (online ? 'ออนไลน์' : 'ออฟไลน์') + '</strong>' +
+						'<span class="status-note">— ' + note + '</span></p>' +
+						'<p class="status-players">' + message + '</p>';
+				})
+				.catch(function () {
+					fail('ออฟไลน์', 'ต่อ API ไม่ได้', 'ไม่สามารถเช็คสถานะได้ในตอนนี้');
+				});
+		});
+	}
+
+	/* ------------------------------------------------------- boot */
+
+	function findPage(cfg) {
+		var pages = cfg.pages || [];
+		for (var i = 0; i < pages.length; i++) {
+			if (pages[i].slug === PAGE) {
+				// url ของหน้า config ยังไม่มี — คำนวณจาก site.url เหมือนที่ build เคยทำ
+				var found = {};
+				for (var key in pages[i]) {
+					if (Object.prototype.hasOwnProperty.call(pages[i], key)) {
+						found[key] = pages[i][key];
+					}
+				}
+				found.url = pageUrl(cfg.site, found.slug);
+				return found;
+			}
+		}
+		return null;
+	}
+
+	function needsMonitor(page) {
+		if (!page || !page.blocks) return false;
+		for (var i = 0; i < page.blocks.length; i++) {
+			var block = page.blocks[i];
+			if (block && block.type === 'join' && block.address) return true;
+		}
+		return false;
+	}
+
+	function needsBlog(page) {
+		if (PAGE === BLOG_PATH) return true;
+		if (!page || !page.blocks) return false;
+		for (var i = 0; i < page.blocks.length; i++) {
+			if (page.blocks[i] && page.blocks[i].type === 'posts') return true;
+		}
+		return false;
+	}
+
+	function showLoadError(message) {
+		var article = document.getElementById('article');
+		if (!article) return;
+		article.innerHTML =
+			'<section><h1>โหลดข้อมูลไม่สำเร็จ</h1>' +
+			'<p class="prose">เปิดหน้าใหม่อีกครั้ง ถ้ายังไม่ได้ ให้ลองใหม่ภายหลัง</p>' +
+			'<p class="prose">' + inline(message) + '</p></section>';
+	}
+
+	function boot() {
+		initMenu();
+
+		var page = null;
+
+		loadJSON('site.json')
+			.then(function (cfg) {
+				page = findPage(cfg);
+				return Promise.all([
+					Promise.resolve(cfg),
+					needsMonitor(page)
+						? loadJSON('monitor.json').catch(function () {
+								return {};
+						  })
+						: Promise.resolve({}),
+					needsBlog(page)
+						? loadJSON('blog.json').catch(function () {
+								return { posts: [] };
+						  })
+						: Promise.resolve({ posts: [] })
+				]);
+			})
+			.then(function (result) {
+				var cfg = result[0];
+				var monitor = result[1];
+				var blog = result[2];
+
+				renderNav(cfg);
+				renderFooter(cfg);
+
+				if (PAGE === BLOG_PATH) {
+					renderBlog(cfg, blog);
+				} else if (page) {
+					renderPage(cfg, page, {
+						cfg: cfg,
+						monitor: monitor,
+						posts: sortedPosts(blog)
+					});
+				}
+
+				applyHero(cfg);
+				initStatus();
+			})
+			.catch(function (error) {
+				showLoadError(error && error.message ? error.message : String(error));
+			});
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', boot);
+	} else {
+		boot();
+	}
+})();
