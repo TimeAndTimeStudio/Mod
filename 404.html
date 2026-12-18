@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="/Mod/favicon-32.png" sizes="32x32">
 <link rel="icon" type="image/png" href="/Mod/assets/icon.png" sizes="500x500">
 <link rel="apple-touch-icon" href="/Mod/apple-touch-icon.png">
-<link rel="stylesheet" href="/Mod/style.css?v=3">
+<link rel="stylesheet" href="/Mod/style.css?v=4">
 </head>
 <body class="page" data-page="/404/">
 
@@ -54,7 +54,25 @@
 </div>
 </footer>
 
-<script src="/Mod/app.js?v=3" defer></script>
+<script src="/Mod/app.js?v=4" defer></script>
+
+	<div class="nav-drawer" id="nav-drawer" hidden>
+		<div class="nav-backdrop" data-nav-close></div>
+		<div class="nav-panel" role="dialog" aria-modal="true" aria-label="เมนู">
+			<div class="nav-panel-head">
+				<p class="nav-panel-title">เมนู</p>
+				<button class="nav-close" type="button" data-nav-close aria-label="ปิดเมนู"><svg viewBox="0 0 512 512" aria-hidden="true" focusable="false"><path d="M256 48a208 208 0 1 1 0 416 208 208 0 1 1 0-416zm0 464A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM175 175c-9.4 9.4-9.4 24.6 0 33.9l47 47-47 47c-9.4 9.4-9.4 24.6 0 33.9s24.6 9.4 33.9 0l47-47 47 47c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-47-47 47-47c9.4-9.4 9.4-24.6 0-33.9s-24.6-9.4-33.9 0l-47 47-47-47c-9.4-9.4-24.6-9.4-33.9 0z"/></svg></button>
+			</div>
+			<div class="nav-panel-body">
+				<nav class="nav-panel-links" id="nav-drawer-links" aria-label="เมนูหลัก"></nav>
+			</div>
+			<div class="nav-panel-foot">
+				<p class="nav-panel-online"><strong>ออนไลน์</strong><span class="nav-panel-note">รอสักครู่</span></p>
+				<button class="nav-copy" type="button" data-nav-address hidden><span class="nav-copy-text"></span></button>
+				<p class="nav-copy-hint">กดเพื่อคัดลอก</p>
+			</div>
+		</div>
+	</div>
 
 </body>
 </html>

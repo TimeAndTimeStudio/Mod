@@ -669,6 +669,7 @@
 			}
 			nav.innerHTML = html;
 		}
+		syncDrawerNav();
 
 		// โลโก้เป็นภาพ PNG ใน HTML (assets/logo-crop.png) — ไม่เขียนทับด้วยข้อความ
 		var logo = document.querySelector('.logo a');
@@ -695,46 +696,132 @@
 
 	/* ------------------------------------------------------ menu */
 
-	/* ปุ่มเมนูต้องทำงานทุกหน้า รวมหน้าบทความ (?p=slug) ซึ่งใช้เชลล์เดียวกัน
-	   จึงผูกเหตุการณ์ที่ document แบบ delegation ไม่ใช่ที่ตัวปุ่มโดยตรง */
+	/* เมนูแบบ 2b2t: จอใหญ่เห็นแถบเมนูตลอด จอเล็กเหลือปุ่มสามขีด
+	   กดแล้วเปิดลิ้นชักเลื่อนเข้าจากซ้าย พร้อมฉากหลังเบลอ */
 	function initMenu() {
 		var toggle = document.querySelector('.nav-toggle');
-		var head = document.querySelector('.site-head');
-		if (!toggle || !head) return;
-		// boot() อาจถูกเรียกซ้ำ (เช่น มีสคริปต์อื่นสั่ง) — ผูกเหตุการณ์ครั้งเดียวพอ
-		if (toggle.getAttribute('data-menu-ready') === 'true') return;
-		toggle.setAttribute('data-menu-ready', 'true');
+		var drawer = document.getElementById('nav-drawer');
+		if (!toggle || !drawer) return;
+		if (drawer.getAttribute('data-menu-ready') === 'true') return;
+		drawer.setAttribute('data-menu-ready', 'true');
 
-		function setOpen(open) {
-			head.classList.toggle('open', open);
+		var panel = drawer.querySelector('.nav-panel');
+		var open = false;
+
+		function setOpen(want) {
+			open = !!want;
+			if (open) {
+				drawer.hidden = false;
+				// ให้เบราว์เซอร์วาดสถานะเริ่มต้นก่อน อนิเมชันเลื่อนเข้าจึงเล่นจริง
+				drawer.offsetWidth;
+				drawer.classList.add('open');
+			} else {
+				drawer.classList.remove('open');
+			}
 			toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
 			toggle.setAttribute('aria-label', open ? 'ปิดเมนู' : 'เปิดเมนู');
-			toggle.setAttribute('title', open ? 'ปิดเมนู' : 'เปิดเมนู');
+			document.body.classList.toggle('nav-open', open);
 		}
 
-		/* คลิกที่ปุ่ม (หรือไอคอน/ข้อความในปุ่ม) ให้สลับเมนู
-		   ใช้ delegation กับ document เพื่อให้ทำงานได้ทุกหน้า รวมหน้าบทความ
-		   โดยไม่ไปกันการคลิกลิงก์อื่น — preventDefault เรียกเฉพาะตอนโดนปุ่มเท่านั้น */
-		document.addEventListener('click', function (event) {
-			var hit = event && event.target;
-			while (hit && hit !== document) {
-				if (hit === toggle) {
-					if (typeof event.preventDefault === 'function') event.preventDefault();
-					if (typeof event.stopPropagation === 'function') event.stopPropagation();
-					setOpen(!head.classList.contains('open'));
+		// ปิดแล้วค่อยซ่อน ไม่งั้นอนิเมชันเลื่อนออกไม่ทันเห็น
+		drawer.addEventListener('transitionend', function (event) {
+			if (!open && event.target === panel) drawer.hidden = true;
+		});
+
+		toggle.addEventListener('click', function (event) {
+			if (event && typeof event.preventDefault === 'function') event.preventDefault();
+			setOpen(!open);
+		});
+
+		drawer.addEventListener('click', function (event) {
+			var target = event.target;
+			while (target && target !== drawer) {
+				if (target.getAttribute && target.getAttribute('data-nav-close') !== null) {
+					setOpen(false);
 					return;
 				}
-				hit = hit.parentNode;
+				target = target.parentNode;
 			}
 		});
 
 		document.addEventListener('keydown', function (event) {
-			if (event.key === 'Escape') setOpen(false);
+			if (event.key === 'Escape' && open) setOpen(false);
 		});
 
 		window.addEventListener('resize', function () {
-			if (window.innerWidth > 720) setOpen(false);
+			if (window.innerWidth > 720 && open) setOpen(false);
 		});
+
+		initMenuCopy(drawer);
+	}
+
+	/** ที่อยู่ในลิ้นชัก: กดแล้วคัดลอก เหมือนปุ่มที่อยู่ในแถบข้าง */
+	function initMenuCopy(drawer) {
+		var button = drawer.querySelector('[data-nav-address]');
+		if (!button) return;
+		var hint = drawer.querySelector('.nav-copy-hint');
+
+		button.addEventListener('click', function () {
+			var text = button.getAttribute('data-copy') || '';
+			var label = button.querySelector('.nav-copy-text');
+			function done(okCopy) {
+				if (hint) hint.textContent = okCopy ? 'คัดลอกแล้ว' : 'คัดลอกไม่ได้';
+				setTimeout(function () {
+					if (hint) hint.textContent = 'กดเพื่อคัดลอก';
+					if (label) label.textContent = text;
+				}, 2000);
+			}
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(text).then(function () {
+					done(true);
+				}, function () {
+					done(false);
+				});
+			} else {
+				done(false);
+			}
+		});
+	}
+
+	/** เมนูในลิ้นชักใช้รายการเดียวกับแถบเมนูบนหัวเว็บ */
+	function syncDrawerNav() {
+		var src = document.getElementById('site-nav');
+		var dst = document.getElementById('nav-drawer-links');
+		if (src && dst) dst.innerHTML = src.innerHTML;
+	}
+
+	/** จำนวนผู้เล่นในลิ้นชัก อัปเดตจากกล่องสถานะในแถบข้าง */
+	function syncDrawerStatus() {
+		var drawer = document.getElementById('nav-drawer');
+		if (!drawer) return;
+		var line = drawer.querySelector('.nav-panel-online');
+		var note = line ? line.querySelector('.nav-panel-note') : null;
+		var panel = document.querySelector('.status-panel');
+		if (!line || !note || !panel) return;
+
+		var online = panel.classList.contains('online');
+		var players = panel.querySelector('.status-players');
+		var count = players ? players.textContent : '';
+		line.className = 'nav-panel-online ' + (online ? 'online' : 'offline');
+		line.firstChild;
+		var strong = line.querySelector('strong');
+		if (strong) strong.textContent = online ? 'ออนไลน์' : 'ออฟไลน์';
+		// จำนวนผู้เล่นอยู่บรรทัดเดียว ไม่ต้องมีรายชื่อ เหมือนกล่องสถานะ
+		note.textContent = count || 'รอสักครู่';
+	}
+
+	/** ที่อยู่ในลิ้นชักได้ค่าจากแถบข้าง (monitor.json) */
+	function syncDrawerAddress() {
+		var drawer = document.getElementById('nav-drawer');
+		if (!drawer) return;
+		var button = drawer.querySelector('[data-nav-address]');
+		var source = document.querySelector('.aside-address[data-copy]');
+		if (!button || !source) return;
+		var text = source.getAttribute('data-copy') || '';
+		button.setAttribute('data-copy', text);
+		var label = button.querySelector('.nav-copy-text');
+		if (label) label.textContent = text;
+		button.hidden = !text;
 	}
 
 	/** ปุ่มที่อยู่: กดแล้วคัดลอก — ข้อความบนปุ่มเปลี่ยนชั่วครู่เป็น "คัดลอกแล้ว" */
@@ -890,6 +977,10 @@
 		html += '</div>';
 		aside.innerHTML = html;
 		aside.className = 'aside';
+
+		// ลิ้นชักใช้ที่อยู่และจำนวนผู้เล่นชุดเดียวกับแถบข้าง
+		syncDrawerAddress();
+		syncDrawerStatus();
 	}
 
 	/* ------------------------------------------------------ hero */
@@ -950,6 +1041,7 @@
 					'<p class="status-head"><span class="dot" aria-hidden="true"></span>' +
 					'<strong>' + title + '</strong></p>' +
 					(why ? '<p class="status-why">' + why + '</p>' : '');
+				syncDrawerStatus();
 			}
 
 			fetch(api + host + ':' + port)
@@ -981,9 +1073,11 @@
 						'<p class="status-head"><span class="dot" aria-hidden="true"></span>' +
 						'<strong>' + (online ? 'ออนไลน์' : 'ออฟไลน์') + '</strong></p>' +
 						'<p class="status-players">' + message + '</p>';
+					syncDrawerStatus();
 				})
 				.catch(function () {
 					fail('ออฟไลน์', 'ต่อ API ไม่ได้', 'ไม่สามารถเช็คสถานะได้ในตอนนี้');
+					syncDrawerStatus();
 				});
 		});
 	}
@@ -1132,6 +1226,7 @@
 
 				applyHero(cfg);
 				initStatus();
+				syncDrawerStatus();
 			})
 			.catch(function (error) {
 				showLoadError(error && error.message ? error.message : String(error));
