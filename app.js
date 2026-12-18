@@ -653,7 +653,8 @@
 		function setOpen(open) {
 			head.classList.toggle('open', open);
 			toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-			toggle.textContent = open ? 'ปิด' : 'เมนู';
+			toggle.setAttribute('aria-label', open ? 'ปิดเมนู' : 'เปิดเมนู');
+			toggle.setAttribute('title', open ? 'ปิดเมนู' : 'เปิดเมนู');
 		}
 
 		toggle.addEventListener('click', function () {
