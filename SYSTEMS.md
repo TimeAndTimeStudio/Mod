@@ -39,6 +39,8 @@
 | วาร์ปหาผู้เล่น | ✓ | ✓ | `/tpa` `/tpaccept` `/tpdeny` `/tpacancel` |
 | จุดตายครั้งล่าสุด | ✓ | — | `/sb deaths` (อันดับผู้ตายมากสุด) มีทั้งสองฝั่ง · `/d` (พิกัดจุดตายล่าสุด) มีเฉพาะ main |
 | หลายโลก / หลายมิติ + ป้ายชื่อโลก | ✓ | ✓ | `/main` + `/lobby` (ลงทะเบียนตามชื่อโลกอัตโนมัติ) |
+| จุดเกิดตอนตาย (เตียง → สุ่มในโลกหลัก → lobby) | ✓ | ✓ | `RespawnChoice` + `WorldSpawnProtection` (หลังตายไม่เขียนทับเตียงแล้ว) |
+| ผ่านประตู Nether/End ระหว่างต่อสู้ไม่ถือว่าหนีการต่อสู้ | ✓ | ✓ | `mixin/CombatPortalEscapeMixin` + `CombatTagManager.exemptNextLevelChange` |
 | เลือกโลกผ่าน GUI | ✓ | — | `/wo` |
 | โลก `find` (โหลดโดย `setup.sh` จากรีลีส `findmap`) | ✓ | — | คำสั่ง `/find` สร้างตอนรันจากชื่อโลก (`WorldManager.registerWorldCommand`) ไม่ใช่ `literal` ในโค้ด |
 | สนาม End (EndArena) | ✓ | — | `world/EndArenaManager` |
