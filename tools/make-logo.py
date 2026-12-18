@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""สร้างโลโก้ Time SMP Open World เป็น SVG (ตัวพิกเซล ไม่โหลดฟอนต์จากเน็ต)
+"""สร้างโลโก้ Time SMP Open World เป็น SVG
 
-รูปทรง: กรอบสี่เหลี่ยม + ตัว T ทางซ้าย, คำ OPEN / WORLD ทางขวา คั่นด้วยแถบ
-ทุกคำกว้างเท่ากัน (จัดกึ่งกลาง) และกรอบสูงเท่ากับบล็อกข้อความ จึงไม่มีที่ว่างเอียง
+อ้างอิงภาพดีไซน์ต้นฉบับ (ดีไซน์ที่ยังไม่ได้ตั้งชื่อ.png):
+  - กรอบสี่เหลี่ยมสีส้ม + ตัว T อยู่ทางซ้าย (พื้นในกรอบโปร่งใส)
+  - คำ OPEN สีครีม ด้านบน
+  - แถบคั่นสีส้ม มีขั้นบันไดด้านซ้าย
+  - คำ WORLD สีส้มแซลมอน ด้านล่าง
+ตัวอักษรเป็นพิกเซล 5x7 วาดเอง — ไม่โหลดฟอนต์จากเน็ต
 
 ใช้: python3 tools/make-logo.py
 """
@@ -19,19 +23,15 @@ FONT = {
     "D": ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
 }
 
-ACCENT = "#d2601a"
-CREAM = "#f2c48b"
-SALMON = "#e8834a"
-PANEL = "#efe9e2"
+ACCENT = "#f26522"   # กรอบ, T, แถบคั่น
+CREAM = "#f8c68b"    # OPEN
+SALMON = "#f5823f"   # WORLD
 
-CELL = 16          # ขนาดพิกเซล
-FRAME = 180        # ด้านของกรอบสี่เหลี่ยม
-GAP = 36           # ระยะระหว่างกรอบกับข้อความ
-LEAD = 12          # ความหนาแถบคั่น
+CELL = 15            # ขนาดพิกเซลของตัวอักษร
 
 
 def word_width(text, cell):
-    """ความกว้างจริงของคำ (ไม่มีช่องไฟท้ายคำ)"""
+    """ความกว้างจริงของคำ (ไม่นับช่องไฟท้ายคำ)"""
     return (len(text) * 6 - 1) * cell
 
 
@@ -58,68 +58,88 @@ def word_svg(text, x, y, cell, color):
     return "\n\t".join(out)
 
 
+def frame_svg(x, y, size, stroke):
+    """กรอบสี่เหลี่ยม + ตัว T (พื้นในกรอบโปร่งใส)"""
+    out = [
+        '<rect x="%g" y="%g" width="%g" height="%g" fill="none" stroke="%s" '
+        'stroke-width="%g"/>' % (x + stroke / 2, y + stroke / 2, size - stroke,
+                                 size - stroke, ACCENT, stroke)
+    ]
+    # T: คานนอน + เส้นตั้ง (กึ่งกลางคาน)
+    bar_w = size * 0.60
+    bar_h = size * 0.12
+    stem_w = bar_h
+    bar_x = x + (size - bar_w) / 2
+    bar_y = y + size * 0.26
+    out.append('<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>'
+               % (bar_x, bar_y, bar_w, bar_h, ACCENT))
+    out.append('<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>'
+               % (bar_x + (bar_w - stem_w) / 2, bar_y + bar_h, stem_w,
+                  size * 0.38, ACCENT))
+    return "\n\t".join(out)
+
+
 def main():
+    # ----- โลโก้เต็ม: กรอบ + T + OPEN / WORLD -----
+    # ระยะต่าง ๆ คิดจาก "บล็อกข้อความ" แล้วจัดกรอบให้สูงเท่ากัน (เหมือนภาพต้นฉบับ)
+    block_h = 7 * CELL                      # ความสูงของคำหนึ่งคำ
+    gap_word = 18                            # ระยะคำบน -> แถบคั่น
+    gap_bar = 16                             # ระยะแถบคั่น -> คำล่าง
+    divider_h = 14
+
+    frame_size = 300
+    frame_stroke = 30
+    height = frame_size
+    open_y = 21
+    divider_y = open_y + block_h + gap_word
+    world_y = divider_y + divider_h + gap_bar
+
+    # แถบคั่นกว้างกว่าคำ WORLD เล็กน้อย (ตามภาพต้นฉบับ) และมีขั้นบันไดซ้าย
     open_w = word_width("OPEN", CELL)
     world_w = word_width("WORLD", CELL)
-    block_w = max(open_w, world_w)
-    block_h = 7 * CELL
+    divider_x = 382
+    divider_w = world_w + 16
+    step_w = 25
+    step_y = divider_y + divider_h - 6
 
-    text_x = FRAME + GAP
+    # สองคำจัดกึ่งกลางร่วมกัน เหนือ/ใต้แถบคั่น
+    center = divider_x + divider_w / 2
+    open_x = center - open_w / 2
+    world_x = center - world_w / 2
 
-    # ระยะขอบของบล็อกข้อความ = ครึ่งพิกเซลรอบด้าน
-    m = CELL // 2
-    width = text_x + block_w + m
-    top_y = m
-    bar_y = top_y + block_h + m
-    lower_y = bar_y + LEAD + m
-    height = lower_y + block_h + m  # ต้องพอดี ไม่ให้คำล่างล้นออกนอก viewBox
+    width = divider_x + divider_w + 10
 
-    # จัดสองคำให้อยู่กลางบล็อกเดียวกัน และกรอบอยู่กลางความสูง
-    open_x = text_x + (block_w - open_w) // 2
-    frame_y = (height - FRAME) // 2
+    assert world_y + block_h <= height, (world_y + block_h, height)
+    assert max(open_x + open_w, world_x + world_w) <= width
 
-    s = []
-    s.append(
+    s = [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" '
         'width="%d" height="%d" role="img" aria-label="Time SMP Open World">'
-        % (width, height, width, height)
-    )
-    s.append("\t<title>Time SMP Open World</title>")
-
-    # กรอบ + ตัว T (กึ่งกลางกรอบพอดี)
-    b = FRAME // 10  # ความหนากรอบ
-    s.append(
-        '\t<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>'
-        % (0, frame_y, FRAME, FRAME, ACCENT)
-    )
-    s.append(
-        '\t<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>'
-        % (b / 2, frame_y + b / 2, FRAME - b, FRAME - b, PANEL)
-    )
-    bar_w = FRAME // 2
-    bar_h = FRAME // 10
-    stem_w = bar_h
-    s.append(
-        '\t<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>'
-        % (FRAME / 2 - bar_w / 2, frame_y + b * 1.6, bar_w, bar_h, ACCENT)
-    )
-    s.append(
-        '\t<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>'
-        % (FRAME / 2 - stem_w / 2, frame_y + b * 1.6 + bar_h, stem_w,
-           FRAME - b * 3.2 - bar_h, ACCENT)
-    )
-
-    # OPEN / WORLD + แถบคั่น
-    s.append("\t" + word_svg("OPEN", open_x, top_y, CELL, CREAM))
-    s.append(
-        '\t<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>'
-        % (text_x, bar_y, block_w, LEAD, ACCENT)
-    )
-    s.append("\t" + word_svg("WORLD", text_x, lower_y, CELL, SALMON))
-    s.append("</svg>")
-
+        % (width, height, width, height),
+        "\t<title>Time SMP Open World</title>",
+        # พื้นหลังโปร่งใส: ภาพต้นฉบับพื้นดำเพราะเป็น PNG ทึบ ไม่ต้องคัดลอกมาด้วย
+        "\t" + frame_svg(0, 0, frame_size, frame_stroke),
+        "\t" + word_svg("OPEN", open_x, open_y, CELL, CREAM),
+        '<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>'
+        % (divider_x, divider_y, divider_w, divider_h, ACCENT),
+        '<rect x="%g" y="%g" width="%g" height="%g" fill="%s"/>'
+        % (divider_x, step_y, step_w, divider_h, ACCENT),
+        "\t" + word_svg("WORLD", world_x, world_y, CELL, SALMON),
+        "</svg>",
+    ]
     open("assets/logo.svg", "w", encoding="utf-8").write("\n".join(s) + "\n")
     print("wrote assets/logo.svg (%dx%d)" % (width, height))
+
+    # ----- ไอคอน: กรอบ + T อย่างเดียว (สี่เหลี่ยมจัตุรัส) -----
+    icon = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" '
+        'width="100" height="100" role="img" aria-label="Time SMP">',
+        "\t<title>Time SMP</title>",
+        "\t" + frame_svg(0, 0, 100, 10),
+        "</svg>",
+    ]
+    open("assets/icon.svg", "w", encoding="utf-8").write("\n".join(icon) + "\n")
+    print("wrote assets/icon.svg (100x100)")
 
 
 if __name__ == "__main__":
