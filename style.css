@@ -185,7 +185,11 @@ main .shell {
 	z-index: 6;
 	touch-action: manipulation;
 	margin: 0;
-	padding: 10px 14px;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 11px 14px;
 	border: 1px solid var(--line-strong);
 	border-radius: var(--radius);
 	background: var(--panel-alt);
@@ -194,9 +198,6 @@ main .shell {
 	font: inherit;
 	font-size: 14px;
 	font-weight: 600;
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
 }
 
 .nav-toggle .nav-ico {
@@ -205,6 +206,10 @@ main .shell {
 	height: 14.4px;
 	fill: currentColor;
 	flex: none;
+}
+
+.nav-toggle:hover {
+	color: var(--accent-dark);
 }
 
 .nav-toggle:focus-visible {
@@ -274,15 +279,17 @@ main .shell {
 	color: var(--ink);
 }
 
+/* ปุ่มปิดเป็นสี่เหลี่ยมทึบ ไม่มีขอบมน ให้เข้าชุดกับกล่องอื่นในเว็บ */
 .nav-close {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 34px;
-	height: 34px;
+	width: 36px;
+	height: 36px;
 	padding: 0;
 	border: 0;
-	background: none;
+	border-radius: var(--radius);
+	background: var(--panel);
 	color: var(--ink-soft);
 	cursor: pointer;
 }
@@ -294,7 +301,8 @@ main .shell {
 }
 
 .nav-close:hover {
-	color: var(--accent-dark);
+	color: var(--bg);
+	background: var(--accent);
 }
 
 .nav-panel-body {
@@ -406,6 +414,7 @@ main .shell {
 		width: 190px;
 	}
 
+	/* ปุ่มเมนูมีแถวของตัวเองใต้โลโก้ ไม่ไปเบียดชื่อเมนู (แบบ 2b2t) */
 	.site-head-row {
 		flex-direction: column;
 		align-items: stretch;
@@ -417,7 +426,7 @@ main .shell {
 		width: 100%;
 	}
 
-	/* แถบเมนูบนหัวเว็บซ่อนบนจอเล็ก — เมนูย้ายไปอยู่ในลิ้นชักแทน */
+	/* แถบเมนูบนหัวเว็บซ่อนบนจอเล็ก — รายการเมนูย้ายไปอยู่ในลิ้นชัก */
 	.site-nav {
 		display: none;
 	}
