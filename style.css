@@ -143,21 +143,18 @@ main .shell {
 	border: 0;
 }
 
-/* ---------- พื้นหลังด้านบน ----------
-   รูปภาพจาก assets/shots/bg.webp (1600x900) วางเป็นแถบสูงตามวัสดุ
-   ปิดไว้เป็น "พื้นหลัง" ล้วน — ไม่บล็อกการกดปุ่มและไม่รับโฟกัส */
+/* ---------- พื้นหลังเต็มจอแบบ 2b2t ----------
+   รูปภาพจาก assets/shots/bg.webp (1600x900) คลุมทั้งหน้าจอและค้างอยู่กับที่
+   ตอนเลื่อน (fixed) — เป็นพื้นหลังล้วน ไม่บล็อกการกดปุ่มและไม่รับโฟกัส
+   z-index: -1 ให้กล่องเนื้อหา (ซึ่งไม่ได้กำหนด position) ทับรูปไว้ */
 .hero {
-	position: absolute;
-	z-index: 0;
-	top: 0;
-	left: 50%;
-	transform: translateX(-50%);
-	width: 100%;
-	height: var(--hero-h, 520px);
+	position: fixed;
+	inset: 0;
+	z-index: -1;
 	background-image: image-set(url("assets/shots/bg.webp") type("image/webp"),
 			url("assets/shots/bg.jpg") type("image/jpeg"));
 	background-repeat: no-repeat;
-	background-position: center top;
+	background-position: center;
 	background-size: cover;
 	pointer-events: none;
 }
@@ -167,46 +164,70 @@ main .shell {
 .site-head-row {
 	display: flex;
 	align-items: stretch;
-	justify-content: space-between;
-	gap: 6px;
+	justify-content: flex-start;
+	/* ช่องติดกันสนิท — แถบต่อเนื่องเส้นเดียวเหมือน 2b2t ไม่มีแถบสีขาวเว้นรอบ */
+	gap: 0;
 	width: 100%;
+	min-height: 54px;
 	/* หัวเว็บต้องอยู่เหนือเนื้อหา ปุ่มเมนูจึงกดได้เสมอ */
 	position: relative;
 	z-index: 5;
+	/* แถบเมนูสีเข้มทึบแบบ .navigation-web ของ 2b2t */
+	background: var(--ink);
 }
 
 /* แถบเมนู: แถวเดียวแพร่เต็มความกว้าง หน้าตาเหมือนกันทุกขนาดจอ
-   เว้นระยะช่องด้วย gap ไม่ใช้ margin เฉพาะช่อง */
+   ไม่มี padding ไม่มี gap — ปุ่มสีเต็มชิดขอบแถบทั้งสองฝั่ง */
 .site-nav {
 	display: flex;
 	flex: 1 1 auto;
-	gap: 6px;
+	gap: 0;
 	min-width: 0;
-	padding: 6px;
-	background: var(--panel);
-	font-size: 14px;
+	padding: 0;
+	background: transparent;
+	font-size: 15px;
 }
 
+/* เมนูปกติ กว้างเท่าข้อความและเรียงชิดซ้าย — แบบ .navigation-web ของ 2b2t
+   ส่วนปุ่มสนับสนุนถูกดันไปชิดขวาด้วย margin-left: auto */
 .site-nav a {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	flex: 1 1 0;
+	flex: 0 0 auto;
 	min-width: 0;
 	/* คำสั้นไม่ตัดขึ้นบรรทัดใหม่ — ยอมให้ช่องหดแทน */
 	white-space: nowrap;
-	color: var(--ink-soft);
+	color: var(--bg);
 	text-align: center;
 	text-decoration: none;
-	padding: 12px 8px;
-	background: var(--panel-alt);
+	padding: 0 18px;
+	background: transparent;
 	border: 0;
 }
 
-/* หน้าถัดไปที่อยากให้คนกด: "สนับสนุน" ยกเป็นปุ่มส้มทึบตลอดเวลา */
+/* หน้าปัจจุบันต้องชนะสถานะชี้ — จึงวางกฎ hover ไว้ก่อน */
+.site-nav a:hover {
+	color: #fff;
+	background: rgba(255, 255, 255, 0.08);
+}
+
+/* หน้าปัจจุบัน = ช่องสีสว่างทึบแบบ .active ของ 2b2t */
+.site-nav a[aria-current="page"] {
+	color: var(--ink);
+	font-weight: 700;
+	background: var(--bg);
+}
+
+/* หน้าถัดไปที่อยากให้คนกด: "สนับสนุน" เป็นบล็อกสีส้มทึบเต็มความสูง
+   กว้างขั้นต่ำ 160px ชิดขวาสุดของแถบ — แบบปุ่ม Shop ของ 2b2t */
 .site-nav a.nav-cta {
+	flex: 0 0 auto;
+	min-width: 160px;
+	margin-left: auto;
 	color: var(--bg);
 	font-weight: 700;
+	font-size: 17px;
 	background: var(--accent);
 }
 
@@ -216,55 +237,46 @@ main .shell {
 }
 
 /* ตอนกดอยู่ (อยู่หน้าสนับสนุนเอง) เปลี่ยนเป็นคนละสีทันที
-   พื้นหมึกเข้ม + ตัวหนังสือครีม — ต่างจากส้มตอนยังไม่ได้กดอย่างชัดเจน */
+   พื้นครีม + ตัวหนังสือหมึก — ต่างจากส้มตอนยังไม่ได้กดอย่างชัดเจน */
 .site-nav a.nav-cta[aria-current="page"] {
-	background: var(--ink);
-	color: var(--cream);
+	background: var(--cream);
+	color: var(--ink);
 }
 
 .site-nav a.nav-cta[aria-current="page"]:hover {
-	background: var(--ink);
-	color: var(--cream);
+	background: var(--cream);
+	color: var(--ink);
 }
 
-.site-nav a:hover {
-	color: var(--accent-dark);
-	background: var(--warn-soft);
-}
-
-/* หน้าปัจจุบัน = ช่องสีส้มทึบแบบปุ่ม Home ของ 2b2t */
-.site-nav a[aria-current="page"] {
-	color: var(--bg);
-	font-weight: 700;
-	background: var(--accent);
-}
-
-/* ---------- ปุ่มจุดสามจุด: เปิดเมนูเต็ม ----------
-   แสดงเฉพาะเมื่อแถบเมนูย่อไม่พอ (ดู @media ด้านล่าง) */
+/* ---------- ปุ่มสามขีด: เปิดเมนูเต็ม ----------
+   แสดงเฉพาะบนจอเล็ก (ดู @media ด้านล่าง)
+   กว้างเท่าความสูงของแถบ = สี่เหลี่ยมจัตุรัส 1:1 */
 .nav-more {
 	display: none;
 	align-items: center;
 	justify-content: center;
 	flex: 0 0 auto;
-	width: 46px;
+	align-self: stretch;
+	aspect-ratio: 1 / 1;
+	min-width: 54px;
 	padding: 0;
 	border: 0;
 	border-radius: var(--radius);
-	background: var(--panel);
-	color: var(--ink-soft);
+	background: transparent;
+	color: var(--bg);
 	cursor: pointer;
 	touch-action: manipulation;
 }
 
 .nav-more svg {
-	width: 22px;
-	height: 22px;
+	width: 24px;
+	height: 24px;
 	fill: currentColor;
 }
 
 .nav-more:hover {
-	color: var(--accent-dark);
-	background: var(--warn-soft);
+	color: #fff;
+	background: rgba(255, 255, 255, 0.1);
 }
 
 .nav-more:focus-visible {
@@ -480,20 +492,9 @@ main .shell {
 		height: 32px;
 	}
 
-	/* พื้นหลังเล็กลงตามจอ ไม่ให้กินพื้นที่เนื้อหาจนหมด */
-	.hero {
-		height: 340px;
-	}
-
-	/* แถบเมนูยังเป็นแถวเดียวเหมือนจอใหญ่ แค่ช่องแคบลงและเกิดจุดสามจุดแทน */
+	/* แถบเมนูยังเป็นแถวเดียวเหมือนจอใหญ่ แค่ตัวอักษรเล็กลง */
 	.site-nav {
-		font-size: 13px;
-		gap: 4px;
-		padding: 4px;
-	}
-
-	.site-nav a {
-		padding: 11px 6px;
+		font-size: 14px;
 	}
 
 	/* จอเล็ก: ซ่อน "บทความ" กับ "เกี่ยวกับ" เหลือแค่ปุ่มสนับสนุน */
@@ -501,9 +502,21 @@ main .shell {
 		display: none;
 	}
 
+	/* ปุ่มสนับสนุนกินพื้นที่ที่เหลือทั้งหมดจนชิดขอบขวาของแถบ */
+	.site-nav a.nav-cta {
+		flex: 1 1 auto;
+		min-width: 0;
+		font-size: 16px;
+	}
+
+	/* แถบเตี้ยลงเล็กน้อย — ปุ่มสามขีดยังเป็น 1:1 ตามความสูงแถบ */
+	.site-head-row {
+		min-height: 46px;
+	}
+
 	.nav-more {
 		display: inline-flex;
-		width: 42px;
+		min-width: 46px;
 	}
 }
 

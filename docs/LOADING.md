@@ -10,7 +10,7 @@
    - ชื่อเมนู "บทความ / เกี่ยวกับ / สนับสนุน" อยู่ใน HTML อยู่แล้ว จึงเห็นทันที
    - เครื่องหมายหน้าปัจุบัน (แถบสีส้ม) ก็ฝังใน HTML ด้วย จึงขึ้นตั้งแต่เฟรมแรก
    - หน้า article มีแต่กล่อง "กำลังโหลด..." พร้อมแถบวิ่ง
-2. app.js รัน (defer) → initMenu() ผูกปุ่มจุดสามจุด/ลิ้นชัก
+2. app.js รัน (defer) → initMenu() ผูกปุ่มสามขีด/ลิ้นชัก
 3. ยิง fetch แบบขนานกัน 3 ตัว: site.json + blog.json + monitor.json
 4. รอจนครบ MIN_LOADING_MS = 1000 ms นับจาก "ตอนเปิดหน้า" ไม่ใช่ตอน boot()
 5. ครบแล้ว → renderNav / renderFooter / renderBlog / renderPage / initStatus
