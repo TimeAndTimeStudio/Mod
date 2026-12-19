@@ -164,70 +164,46 @@ main .shell {
 .site-head-row {
 	display: flex;
 	align-items: stretch;
-	justify-content: flex-start;
-	/* ช่องติดกันสนิท — แถบต่อเนื่องเส้นเดียวเหมือน 2b2t ไม่มีแถบสีขาวเว้นรอบ */
-	gap: 0;
+	justify-content: space-between;
+	gap: 6px;
 	width: 100%;
-	min-height: 54px;
 	/* หัวเว็บต้องอยู่เหนือเนื้อหา ปุ่มเมนูจึงกดได้เสมอ */
 	position: relative;
 	z-index: 5;
-	/* แถบเมนูสีเข้มทึบแบบ .navigation-web ของ 2b2t */
-	background: var(--ink);
 }
 
 /* แถบเมนู: แถวเดียวแพร่เต็มความกว้าง หน้าตาเหมือนกันทุกขนาดจอ
-   ไม่มี padding ไม่มี gap — ปุ่มสีเต็มชิดขอบแถบทั้งสองฝั่ง */
+   เว้นระยะช่องด้วย gap ไม่ใช้ margin เฉพาะช่อง */
 .site-nav {
 	display: flex;
 	flex: 1 1 auto;
-	gap: 0;
+	gap: 6px;
 	min-width: 0;
-	padding: 0;
-	background: transparent;
-	font-size: 15px;
+	padding: 6px;
+	background: var(--panel);
+	font-size: 14px;
 }
 
-/* เมนูปกติ กว้างเท่าข้อความและเรียงชิดซ้าย — แบบ .navigation-web ของ 2b2t
-   ส่วนปุ่มสนับสนุนถูกดันไปชิดขวาด้วย margin-left: auto */
 .site-nav a {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	flex: 0 0 auto;
+	flex: 1 1 0;
 	min-width: 0;
 	/* คำสั้นไม่ตัดขึ้นบรรทัดใหม่ — ยอมให้ช่องหดแทน */
 	white-space: nowrap;
-	color: var(--bg);
+	color: var(--ink-soft);
 	text-align: center;
 	text-decoration: none;
-	padding: 0 18px;
-	background: transparent;
+	padding: 12px 8px;
+	background: var(--panel-alt);
 	border: 0;
 }
 
-/* หน้าปัจจุบันต้องชนะสถานะชี้ — จึงวางกฎ hover ไว้ก่อน */
-.site-nav a:hover {
-	color: #fff;
-	background: rgba(255, 255, 255, 0.08);
-}
-
-/* หน้าปัจจุบัน = ช่องสีสว่างทึบแบบ .active ของ 2b2t */
-.site-nav a[aria-current="page"] {
-	color: var(--ink);
-	font-weight: 700;
-	background: var(--bg);
-}
-
-/* หน้าถัดไปที่อยากให้คนกด: "สนับสนุน" เป็นบล็อกสีส้มทึบเต็มความสูง
-   กว้างขั้นต่ำ 160px ชิดขวาสุดของแถบ — แบบปุ่ม Shop ของ 2b2t */
+/* หน้าถัดไปที่อยากให้คนกด: "สนับสนุน" ยกเป็นปุ่มส้มทึบตลอดเวลา */
 .site-nav a.nav-cta {
-	flex: 0 0 auto;
-	min-width: 160px;
-	margin-left: auto;
 	color: var(--bg);
 	font-weight: 700;
-	font-size: 17px;
 	background: var(--accent);
 }
 
@@ -248,9 +224,21 @@ main .shell {
 	color: var(--ink);
 }
 
+.site-nav a:hover {
+	color: var(--accent-dark);
+	background: var(--warn-soft);
+}
+
+/* หน้าปัจจุบัน = ช่องสีส้มทึบแบบปุ่ม Home ของ 2b2t */
+.site-nav a[aria-current="page"] {
+	color: var(--bg);
+	font-weight: 700;
+	background: var(--accent);
+}
+
 /* ---------- ปุ่มสามขีด: เปิดเมนูเต็ม ----------
    แสดงเฉพาะบนจอเล็ก (ดู @media ด้านล่าง)
-   กว้างเท่าความสูงของแถบ = สี่เหลี่ยมจัตุรัส 1:1 */
+   สูงเท่าแถบเมนูและกว้างเท่าสูง = สี่เหลี่ยมจัตุรัส 1:1 */
 .nav-more {
 	display: none;
 	align-items: center;
@@ -258,12 +246,12 @@ main .shell {
 	flex: 0 0 auto;
 	align-self: stretch;
 	aspect-ratio: 1 / 1;
-	min-width: 54px;
+	min-width: 46px;
 	padding: 0;
 	border: 0;
 	border-radius: var(--radius);
-	background: transparent;
-	color: var(--bg);
+	background: var(--panel);
+	color: var(--ink-soft);
 	cursor: pointer;
 	touch-action: manipulation;
 }
@@ -275,8 +263,8 @@ main .shell {
 }
 
 .nav-more:hover {
-	color: #fff;
-	background: rgba(255, 255, 255, 0.1);
+	color: var(--accent-dark);
+	background: var(--warn-soft);
 }
 
 .nav-more:focus-visible {
@@ -492,9 +480,15 @@ main .shell {
 		height: 32px;
 	}
 
-	/* แถบเมนูยังเป็นแถวเดียวเหมือนจอใหญ่ แค่ตัวอักษรเล็กลง */
+	/* แถบเมนูยังเป็นแถวเดียวเหมือนจอใหญ่ แค่ช่องแคบลง */
 	.site-nav {
-		font-size: 14px;
+		font-size: 13px;
+		gap: 4px;
+		padding: 4px;
+	}
+
+	.site-nav a {
+		padding: 11px 6px;
 	}
 
 	/* จอเล็ก: ซ่อน "บทความ" กับ "เกี่ยวกับ" เหลือแค่ปุ่มสนับสนุน */
@@ -502,21 +496,16 @@ main .shell {
 		display: none;
 	}
 
-	/* ปุ่มสนับสนุนกินพื้นที่ที่เหลือทั้งหมดจนชิดขอบขวาของแถบ */
+	/* ปุ่มสนับสนุนถูกจำกัด max-width ไว้แค่นั้น — ไม่กินทั้งแถบ
+	   ที่เหลือยังเป็นแถบสีขาวว่างตามเดิม */
 	.site-nav a.nav-cta {
 		flex: 1 1 auto;
 		min-width: 0;
-		font-size: 16px;
-	}
-
-	/* แถบเตี้ยลงเล็กน้อย — ปุ่มสามขีดยังเป็น 1:1 ตามความสูงแถบ */
-	.site-head-row {
-		min-height: 46px;
+		max-width: 160px;
 	}
 
 	.nav-more {
 		display: inline-flex;
-		min-width: 46px;
 	}
 }
 
