@@ -22,6 +22,8 @@
 	--accent-dark: #a8470f;
 	--accent-soft: #fdf0e4;
 	--warn-soft: #fff4e8;
+	/* ครีมจากแบรนด์ — ใช้เป็นตัวหนังสือบนปุ่มที่กำลังกดอยู่ */
+	--cream: #f8c68b;
 	--radius: 0px;
 }
 
@@ -160,19 +162,7 @@ main .shell {
 	pointer-events: none;
 }
 
-/* ผ้าคลุมสีพื้นเว็บให้ตัวหนังสืออ่านออก แล้วค่อย ๆ จางจนหมด */
-.hero::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	background: linear-gradient(
-		to bottom,
-		rgba(247, 244, 240, 0.18) 0%,
-		rgba(247, 244, 240, 0.55) 45%,
-		rgba(247, 244, 240, 0.92) 78%,
-		var(--page) 100%
-	);
-}
+/* ไม่มีผ้าคลุมไล่สี — รูปพื้นหลังแสดงเต็มรูปตามที่สั่ง */
 
 .site-head-row {
 	display: flex;
@@ -225,10 +215,16 @@ main .shell {
 	background: var(--accent-dark);
 }
 
-/* ตอนอยู่หน้าสนับสนุนเอง ใช้สีเข้มขึ้นเพื่อบอกว่าอยู่หน้านี้แล้ว */
+/* ตอนกดอยู่ (อยู่หน้าสนับสนุนเอง) เปลี่ยนเป็นคนละสีทันที
+   พื้นหมึกเข้ม + ตัวหนังสือครีม — ต่างจากส้มตอนยังไม่ได้กดอย่างชัดเจน */
 .site-nav a.nav-cta[aria-current="page"] {
-	background: var(--accent-dark);
-	color: var(--bg);
+	background: var(--ink);
+	color: var(--cream);
+}
+
+.site-nav a.nav-cta[aria-current="page"]:hover {
+	background: var(--ink);
+	color: var(--cream);
 }
 
 .site-nav a:hover {
@@ -396,6 +392,18 @@ main .shell {
 	font-weight: 700;
 }
 
+/* ปุ่มสนับสนุนในลิ้นชักใช้สีชุดเดียวกับแถบเมนู */
+.nav-panel-links a.nav-cta {
+	background: var(--accent);
+	color: var(--bg);
+	font-weight: 700;
+}
+
+.nav-panel-links a.nav-cta[aria-current="page"] {
+	background: var(--ink);
+	color: var(--cream);
+}
+
 .nav-panel-foot {
 	padding: 16px 18px;
 }
@@ -486,6 +494,11 @@ main .shell {
 
 	.site-nav a {
 		padding: 11px 6px;
+	}
+
+	/* จอเล็ก: ซ่อน "บทความ" กับ "เกี่ยวกับ" เหลือแค่ปุ่มสนับสนุน */
+	.site-nav a:not(.nav-cta) {
+		display: none;
 	}
 
 	.nav-more {
