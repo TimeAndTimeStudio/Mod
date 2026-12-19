@@ -22,8 +22,6 @@
 	--accent-dark: #a8470f;
 	--accent-soft: #fdf0e4;
 	--warn-soft: #fff4e8;
-	/* ครีมจากแบรนด์ — ใช้เป็นตัวหนังสือบนปุ่มที่กำลังกดอยู่ */
-	--cream: #f8c68b;
 	--radius: 0px;
 }
 
@@ -200,28 +198,28 @@ main .shell {
 	border: 0;
 }
 
-/* หน้าถัดไปที่อยากให้คนกด: "สนับสนุน" ยกเป็นปุ่มส้มทึบตลอดเวลา */
+/* ปุ่มสนับสนุน: ยังไม่ได้กด = พื้นหมึกเข้ม (ยังดูเด่นกว่าช่องเมนูอื่น)
+   กดแล้ว (อยู่หน้าสนับสนุนเอง) จึงค่อยเปลี่ยนเป็นส้ม */
 .site-nav a.nav-cta {
 	color: var(--bg);
 	font-weight: 700;
-	background: var(--accent);
+	background: var(--ink);
 }
 
 .site-nav a.nav-cta:hover {
 	color: var(--bg);
-	background: var(--accent-dark);
+	background: var(--ink-soft);
 }
 
-/* ตอนกดอยู่ (อยู่หน้าสนับสนุนเอง) เปลี่ยนเป็นคนละสีทันที
-   พื้นครีม + ตัวหนังสือหมึก — ต่างจากส้มตอนยังไม่ได้กดอย่างชัดเจน */
+/* กดแล้ว = ส้มทึบ ต่างจากตอนยังไม่ได้กดอย่างชัดเจน */
 .site-nav a.nav-cta[aria-current="page"] {
-	background: var(--cream);
-	color: var(--ink);
+	background: var(--accent);
+	color: var(--bg);
 }
 
 .site-nav a.nav-cta[aria-current="page"]:hover {
-	background: var(--cream);
-	color: var(--ink);
+	background: var(--accent-dark);
+	color: var(--bg);
 }
 
 .site-nav a:hover {
@@ -392,16 +390,17 @@ main .shell {
 	font-weight: 700;
 }
 
-/* ปุ่มสนับสนุนในลิ้นชักใช้สีชุดเดียวกับแถบเมนู */
+/* ปุ่มสนับสนุนในลิ้นชักใช้สีชุดเดียวกับแถบเมนู
+   (ตอนกดอยู่ใช้กฎหน้าปัจจุบันด้านบน = ส้มทึบเหมือนกัน) */
 .nav-panel-links a.nav-cta {
-	background: var(--accent);
+	background: var(--ink);
 	color: var(--bg);
 	font-weight: 700;
 }
 
-.nav-panel-links a.nav-cta[aria-current="page"] {
-	background: var(--ink);
-	color: var(--cream);
+.nav-panel-links a.nav-cta:hover {
+	background: var(--ink-soft);
+	color: var(--bg);
 }
 
 .nav-panel-foot {
@@ -496,12 +495,13 @@ main .shell {
 		display: none;
 	}
 
-	/* ปุ่มสนับสนุนถูกจำกัด max-width ไว้แค่นั้น — ไม่กินทั้งแถบ
-	   ที่เหลือยังเป็นแถบสีขาวว่างตามเดิม */
+	/* ปุ่มสนับสนุนชิดขวาสุดของแถบ ถูกจำกัด max-width ไว้แค่นั้น
+	   ที่เหลือเป็นแถบสีขาวว่างทางซ้าย */
 	.site-nav a.nav-cta {
 		flex: 1 1 auto;
 		min-width: 0;
 		max-width: 160px;
+		margin-left: auto;
 	}
 
 	.nav-more {
