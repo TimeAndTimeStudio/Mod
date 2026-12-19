@@ -663,7 +663,10 @@
 				var item = cfg.nav[i];
 				var active = item.href === PAGE ||
 					(item.href !== '/' && PAGE.indexOf(item.href) === 0);
-				html += '<a href="' + attr(withBase(item.href)) + '"' +
+				// รายการสุดท้าย (สนับสนุน) เป็นปุ่มเด่นสีส้ม ไม่ว่าจะอยู่หน้าไหน
+				var cta = String(item.href).indexOf('/donate') === 0;
+				html += '<a' + (cta ? ' class="nav-cta"' : '') +
+					' href="' + attr(withBase(item.href)) + '"' +
 					(active ? ' aria-current="page"' : '') + '>' +
 					inline(item.label) + '</a>';
 			}
@@ -671,7 +674,7 @@
 		}
 		syncDrawerNav();
 
-		// โลโก้เป็นภาพ PNG ใน HTML (assets/logo-crop.png) — ไม่เขียนทับด้วยข้อความ
+		// หัวเว็บไม่มีรูปโลโก้แล้ว — แค่ตั้งลิงก์กลับหน้าหลักให้ถูก base
 		var logo = document.querySelector('.logo a');
 		if (logo) logo.setAttribute('href', withBase('/'));
 	}
@@ -694,12 +697,21 @@
 			parts.join(' · ') + '</p>';
 	}
 
+	/** ปุ่มนี้ยังแสดงอยู่บนจอตอนนี้หรือไม่ (ใช้แทนการเดาความกว้างจอ) */
+	function isVisible(el) {
+		if (!el) return false;
+		if (typeof el.offsetParent !== 'undefined' && el.offsetParent === null) {
+			return false;
+		}
+		return true;
+	}
+
 	/* ------------------------------------------------------ menu */
 
-	/* เมนูแบบ 2b2t: จอใหญ่เห็นแถบเมนูตลอด จอเล็กเหลือปุ่มสามขีด
+	/* แถบเมนูหน้าตาเดียวกันทุกขนาดจอ — จอแคบเกิดปุ่มจุดสามจุดแทนช่องที่ย่อไม่พอ
 	   กดแล้วเปิดลิ้นชักเลื่อนเข้าจากซ้าย พร้อมฉากหลังเบลอ */
 	function initMenu() {
-		var toggle = document.querySelector('.nav-toggle');
+		var toggle = document.querySelector('.nav-more');
 		var drawer = document.getElementById('nav-drawer');
 		if (!toggle || !drawer) return;
 		if (drawer.getAttribute('data-menu-ready') === 'true') return;
@@ -748,8 +760,9 @@
 			if (event.key === 'Escape' && open) setOpen(false);
 		});
 
+		// จอใหญ่ขึ้นจนจุดสามจุดหายไปแล้ว = ปิดลิ้นชัก
 		window.addEventListener('resize', function () {
-			if (window.innerWidth > 720 && open) setOpen(false);
+			if (open && !isVisible(toggle)) setOpen(false);
 		});
 
 		initMenuCopy(drawer);
@@ -981,6 +994,10 @@
 		// ลิ้นชักใช้ที่อยู่และจำนวนผู้เล่นชุดเดียวกับแถบข้าง
 		syncDrawerAddress();
 		syncDrawerStatus();
+
+		// ปุ่มคัดลอกในแถบข้างเพิ่งถูกวาดตรงนี้ — ผูกเหตุการณ์หลังวาดเสร็จ
+		// (paint() เรียก initAsideCopy ก่อน renderAside ปุ่มนี้จึงยังไม่มีผู้ฟัง)
+		initAsideCopy();
 	}
 
 	/* ---------------------------------------------------- status */
