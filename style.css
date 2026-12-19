@@ -163,7 +163,9 @@ main .shell {
 	display: flex;
 	align-items: stretch;
 	justify-content: space-between;
-	gap: 6px;
+	/* ไม่มี gap — ปุ่มสามขีด (สีขาว) ต่อกับแถบเมนู (สีขาว) เป็นแถบเดียวต่อเนื่อง
+	   ห่างกันแม้ 1px ก็เห็นเป็นเส้นพื้นหลังคนละสี */
+	gap: 0;
 	width: 100%;
 	/* หัวเว็บต้องอยู่เหนือเนื้อหา ปุ่มเมนูจึงกดได้เสมอ */
 	position: relative;
